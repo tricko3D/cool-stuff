@@ -57,7 +57,7 @@ def draw(paint, coat, tick):
     ground = BACK * (1 - under) + FLOOR * under; flat = np.where(wall[..., None], ground, flat)
     # Ink: contour where depth or her outline breaks, thin lines between parts and on hard folds.
     outline = maximum_filter(((jump(z) > .05) & maximum_filter(her, 3)).astype(np.float32), 2)
-    part = (jump(i) > .02) * maximum_filter(her, 3) * (jump(z) > .0015); fold = step(.30, .60, jump(n)) * her * (1 - eyes[..., 0])
+    part = (jump(i) > .02) * maximum_filter(her, 3) * (jump(z) > .0015) * (jump(n) > .12); fold = step(.30, .60, jump(n)) * her * (1 - eyes[..., 0])
     ink = np.maximum(outline, np.maximum(part * .7, fold * .45))[..., None] * (1 - maximum_filter(eyes, (3, 3, 1)))
     dark = INK * (1 - maximum_filter(gun, (3, 3, 1))) + GUN_INK * maximum_filter(gun, (3, 3, 1))
     flat = flat * (1 - ink) + dark * ink
