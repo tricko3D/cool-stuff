@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIG MPX Gen 2 inspector</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="labels" hidden><svg id="leaders" width="100%" height="100%"></svg></div>
+<div id="tip" hidden></div>
+<div id="loading"><span>Loading MPX. The first visit can take a minute.</span><i></i></div>
+
+<header>
+  <h1>SIG MPX Gen 2</h1>
+  <p>9 mm, 8 in barrel</p>
+  <button id="open-prompts">How it was made</button>
+</header>
+
+<aside id="panel" aria-label="Controls">
+  <button id="fold-panel" aria-label="Show or hide controls">Controls</button>
+  <div class="groups">
+    <section>
+      <h2>Action</h2>
+      <button data-action="charge"><span>Rack charging handle</span><kbd>C</kbd></button>
+      <button data-action="lockOpen"><span>Lock bolt open</span><kbd>L</kbd></button>
+      <button data-action="boltRelease"><span>Release bolt</span><kbd>B</kbd></button>
+      <button data-action="toggleMagazine"><span>Drop magazine</span><kbd>M</kbd></button>
+      <button data-action="unload"><span>Unload</span><kbd>U</kbd></button>
+      <button data-action="cover"><span>Port cover</span><kbd>O</kbd></button>
+    </section>
+    <section>
+      <h2>Stock</h2>
+      <button data-action="fold"><span>Fold</span><kbd>F</kbd></button>
+      <button data-action="telescope"><span>Telescope</span><kbd>T</kbd></button>
+    </section>
+    <section>
+      <h2>Jam the next shot</h2>
+      <div class="row">
+        <button data-action="fault" data-value="dud">Dud</button>
+        <button data-action="fault" data-value="stovepipe">Stovepipe</button>
+        <button data-action="fault" data-value="doubleFeed">Double feed</button>
+      </div>
+      <button data-action="clearFault"><span>Clear jam</span><kbd>J</kbd></button>
+    </section>
+    <section>
+      <h2>Look inside</h2>
+      <div class="row">
+        <button data-action="mode" data-value="xray" aria-pressed="false">X-ray</button>
+        <button data-action="mode" data-value="cutaway" aria-pressed="false">Cutaway</button>
+        <button data-action="labels" aria-pressed="false">Labels</button>
+      </div>
+      <label>Take apart<input id="explode" type="range" min="0" max="1" step="0.01" value="0"></label>
+    </section>
+    <section>
+      <h2>Time</h2>
+      <label>Speed <output id="speed-text">1×</output><input id="speed" type="range" min="-2.5" max="0" step="0.05" value="0"></label>
+      <div class="row">
+        <button data-action="pause" aria-pressed="false">Pause</button>
+        <button data-action="step">Step 1 ms</button>
+      </div>
+    </section>
+    <section>
+      <h2>Camera</h2>
+      <div class="row wrap">
+        <button data-action="view" data-value="right">Right</button>
+        <button data-action="view" data-value="left">Left</button>
+        <button data-action="view" data-value="port">Port</button>
+        <button data-action="view" data-value="controls">Controls</button>
+        <button data-action="view" data-value="muzzle">Muzzle</button>
+        <button data-action="view" data-value="top">Top</button>
+      </div>
+      <div class="row">
+        <button data-action="mute" aria-pressed="false">Mute</button>
+        <button data-action="reset">Reset</button>
+      </div>
+    </section>
+  </div>
+</aside>
+
+<footer>
+  <div id="ammo">
+    <strong id="rounds">35</strong><em id="capacity"></em>
+    <div id="chamber"><i></i><span id="chamber-text"></span></div>
+  </div>
+  <div id="selector" role="group" aria-label="Fire mode">
+    <button data-action="selector" data-value="safe" data-mode-light="safe">Safe</button>
+    <button data-action="selector" data-value="semi" data-mode-light="semi">Semi</button>
+    <button data-action="selector" data-value="auto" data-mode-light="auto">Auto</button>
+  </div>
+  <button data-action="reload" class="large"><span>Reload</span><kbd>R</kbd></button>
+  <button data-action="fire" class="large primary"><span>Fire</span><kbd>Space</kbd></button>
+</footer>
+<div id="status" role="status"></div>
+<div id="performance"></div>
+<dialog id="prompts" aria-labelledby="prompts-title">
+  <div class="bar">
+    <h2 id="prompts-title">How this was made</h2>
+    <button id="close-prompts">Close</button>
+  </div>
+  <h3>Time to make the gun: about 5 h 13 min of work by Claude</h3>
+  <p>Measured from the session logs.</p>
+  <ul id="time">
+    <li><span>Research and plan</span><b>11 min</b><i style="width:7%"></i></li>
+    <li><span>Exterior model in CAD</span><b>1 h 54 min</b><i style="width:71%"></i></li>
+    <li><span>Game mesh, rounder fillets, textures and materials</span><b>2 h 40 min</b><i style="width:100%"></i></li>
+    <li><span>Moving internals</span><b>28 min</b><i style="width:18%"></i></li>
+  </ul>
+  <h3>Tools</h3>
+  <p>What each one did for the gun.</p>
+  <dl>
+    <dt>Claude Code</dt><dd>Ran the whole job: research, code, renders and checks. Fable 5.2 did the research and the first exterior; Opus 5.6 did the rest.</dd>
+    <dt>build123d 0.13</dt><dd>Modelled every part of the gun as parametric CAD in Python, inside and out.</dd>
+    <dt>CAD Khana 0.2</dt><dd>Built the CAD parts and checked that the exterior parts don't overlap.</dd>
+    <dt>Bloodshot, with Blood</dt><dd>Made the metal, polymer and rubber textures, edge wear and markings, the lighter game meshes, and the studio test renders.</dd>
+    <dt>Blender 5.3</dt><dd>Unwrapped the UVs, baked surface detail into maps, exported the game model, and checked the moving parts for collisions.</dd>
+    <dt>KTX-Software 4.4</dt><dd>Compressed the textures to KTX2 for the GPU.</dd>
+    <dt>glTF Transform 4.5</dt><dd>Used by CAD Khana to export the CAD model as GLB.</dd>
+    <dt>NumPy, Pillow, scikit-image</dt><dd>Traced the outlines in the manual's drawings and scored the model's silhouette against them.</dd>
+    <dt>PyMuPDF</dt><dd>Read the text of SIG's operator's manual.</dd>
+  </dl>
+  <div class="bar">
+    <h3>Prompts</h3>
+    <button id="copy-prompts">Copy all</button>
+  </div>
+  <p>The main prompts that shaped the gun, word for word.</p>
+  <ol></ol>
+</dialog>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
