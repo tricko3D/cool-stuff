@@ -3,7 +3,7 @@
 namespace bloodshot.market
 
 @derive(Copy)
-priv struct Settings { street: bool, map: bool, yaw: f32, pitch: f32, zoom: f32, aim_y: f32, fine: bool, samples: u32, clean: u32, light: bool }
+priv struct Settings { street: bool, map: bool, yaw: f32, pitch: f32, zoom: f32, aim_y: f32, fine: bool, samples: u32, clean: u32, light: bool, sun: f32 }
 
 priv fn prop(name: str, l: Larder, fine: bool) -> Build needs { std.tasks.Tasks, std.sys.Stdio } fails { bloodshot.Error } {
     let b = Build.start(9u32, fine)
@@ -110,8 +110,9 @@ priv fn controls(mut params: bloodshot.FilmParams) -> (Settings, str, str) fails
     let aim = num(mut params, "aim_y", 0.0, -5.0, 20.0, "Raise the aim point, metres")?
     let samples = num(mut params, "samples", 32.0, 1.0, 4096.0, "Light paths per pixel")?
     let clean = num(mut params, "denoise", 2.0, 0.0, 6.0, "Denoiser passes")?
+    let sun = num(mut params, "sun", 1.0, 0.0, 4.0, "Strength of the sun; 0 gives the shadow side alone")?
     let detail = params.choice(bloodshot.ChoiceParam { name: "detail", initial: "full", choices: ["full", "draft"], domain: .Look, help: "draft is coarser for quick looks" })?
-    (Settings { street: view != "prop", map: view == "map", yaw: yaw.to_f32(), pitch: pitch.to_f32(), zoom: zoom.to_f32(), aim_y: aim.to_f32(), fine: detail == "full", samples: samples.to_u32(), clean: clean.to_u32(), light: false }, view.clone(), name.clone())
+    (Settings { street: view != "prop", map: view == "map", yaw: yaw.to_f32(), pitch: pitch.to_f32(), zoom: zoom.to_f32(), aim_y: aim.to_f32(), fine: detail == "full", samples: samples.to_u32(), clean: clean.to_u32(), light: false, sun: sun.to_f32() }, view.clone(), name.clone())
 }
 
 impl bloodshot.Painter for Studio {
@@ -126,7 +127,7 @@ impl bloodshot.Painter for Studio {
         // Light bounced back from the sunlit side of the street.
         let out = p3(-0.52, 0.62, 0.58).unit(); let u = UP.cross(out).unit(); let v = u.cross(out)
         stage.scene3d.silk(r.panel, out.mul(130.0).add(p3(0.0, 0.0, -8.0)), u.mul(110.0), v.mul(110.0), p3(1.0, 0.84, 0.66).mul(6.5))
-        stage.scene3d.directional(r.panel, sun_toward().mul(-1.0), 0.55, p3(1.0, 0.87, 0.68).mul(8.0))
+        if c.sun > 0.0 { stage.scene3d.directional(r.panel, sun_toward().mul(-1.0), 0.55, p3(1.0, 0.87, 0.68).mul(8.0 * c.sun)) }
         for q in r.puts { for p in r.stock.pieces[q.what] {
             let m = if p.print is .Some(k) { r.stock.prints[k].clone() } else { look_of(r, p.class) }
             stage.scene3d.instance(p.mesh, q.at, m)
