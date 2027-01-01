@@ -54,10 +54,17 @@ def thin(mask):
             cut = (count >= 2) & (count <= 6) & (turns == 1) & (u == 0) & (v == 0); a[y[cut], x[cut]] = False; gone += cut.sum()
         if not gone: break
     out[box] = a[1:-1, 1:-1]; return out
-def stroke(mask, width, soft):
+def trim(line, steps):
+    """Shorten loose ends, which removes the small spurs that thinning leaves. Closed outlines stay as they are."""
+    line = np.pad(line, 1)
+    for _ in range(steps):
+        y, x = np.nonzero(line); ends = sum(line[y + dy, x + dx].astype(np.int8) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) <= 2; line[y[ends], x[ends]] = False
+    return line[1:-1, 1:-1]
+def stroke(mask, width, soft, spurs=0):
     """An even pen line along a mask of edge pixels."""
     if not mask.any(): return mask.astype(np.float32)
-    return step(.30, .70, gaussian_filter((distance_transform_edt(~thin(gaussian_filter(mask.astype(np.float32), soft) > .42)) <= width / 2).astype(np.float32), soft))
+    line = trim(thin(gaussian_filter(mask.astype(np.float32), soft) > .42), spurs)
+    return step(.30, .70, gaussian_filter((distance_transform_edt(~line) <= width / 2).astype(np.float32), soft))
 
 def draw(paint, coat, tick):
     al, n, z, i, df, mt = (load(paint, tick, k) for k in ('albedo', 'normal', 'depth', 'id', 'diffuse', 'matte')); z = z[..., 0]; S = z.shape[0] / 1440
@@ -85,7 +92,7 @@ def draw(paint, coat, tick):
     ground = BACK * (1 - under) + FLOOR * under; flat = np.where(wall[..., None], ground, flat)
     # Ink: contour where depth or her outline breaks, thin lines between parts and on hard folds.
     near = maximum_filter(her, 3); dz, dn = jump(z), jump(n); calm = ~maximum_filter(eyes[..., 0] > .1, 5)
-    outline = stroke(chain((dz > .05) & near, (dz > .025) & near, 40 * S), 4.6 * S, 1.0 * S)
+    outline = stroke(chain((dz > .05) & near, (dz > .025) & near, 40 * S), 4.6 * S, 1.0 * S, round(9 * S))
     part = (jump(i) > .02) & (dz > .0015) & (dn > .12); inner = chain(((dn > .5) | part & (dn > .25)) & her & calm, ((dn > .34) | part) & her & calm, 46 * S)
     ink = np.maximum(outline, stroke(inner, 3.0 * S, .8 * S) * .75)[..., None] * (1 - maximum_filter(eyes, (3, 3, 1)))
     dark = INK * (1 - maximum_filter(gun, (3, 3, 1))) + GUN_INK * maximum_filter(gun, (3, 3, 1))
