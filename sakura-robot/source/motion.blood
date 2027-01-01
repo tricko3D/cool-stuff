@@ -360,7 +360,7 @@ priv fn napping(t: f32) -> Act {
     let g = a.clone(); add_to(mut g, S_SHIFT, [0.0, -0.03, 0.0]); put_row(mut g, S_HEAD, [20.0, 2.0, 2.0]); put_row(mut g, S_EARS, [0.0, 10.0, -4.0, 0.0, 10.0, 4.0]); key(mut k, 4.38, g)
     let g2 = a.clone(); put_row(mut g2, S_HEAD, [-18.0, 2.0, -2.0]); put_row(mut g2, S_EARS, [0.0, 4.0, 8.0, 0.0, 4.0, 10.0]); key(mut k, 4.66, g2)
     let g3 = a.clone(); put_row(mut g3, S_HEAD, [12.0, 2.0, 4.0]); key(mut k, 4.94, g3); key(mut k, 5.6, a)
-    let s = between(k, t); alive(mut s, t, 0.7)
+    let s = between(k, t); alive(mut s, t, 0.7 * swell(t, 0.0, 0.5, 5.1, 5.6))
     let act = posed(s); act.face = if t > 2.0 && t < 4.02 { 2 } else { 0 }; act
 }
 /// The gun goes twice around her trigger finger and lands back in both hands.
@@ -369,18 +369,25 @@ priv fn twirling(t: f32) -> Act {
     let a = stance("ready"); key(mut k, 0.0, a)
     let o = S_HANDS + HAND_ROW
     // Muzzle up beside her, left hand off.
-    let up = a.clone(); put_row(mut up, S_GUN, [-0.275, 1.19, 0.40, -0.16, 0.95, 0.20, 0.14, 0.22, -0.96]); elbow_to(mut up, 1, [-0.6, -0.8, 0.1])
+    let up = a.clone(); put_row(mut up, S_GUN, [-0.275, 1.19, 0.40, -0.13, 0.96, 0.25, -0.35, 0.19, -0.92]); elbow_to(mut up, 1, [-1.0, -0.5, 0.1])
     in_room(mut up, 0, [0.30, 0.95, 0.20, 0.35, -0.55, 0.75, -0.55, -0.75, -0.2, 0.7, -0.3, -0.6], EASY_CURLS)
-    put_row(mut up, S_SHIFT, [0.016, -0.03, 0.0, -2.0, 0.0, 2.0, -2.0, 0.0, -2.0, -2.0, 0.0, -2.0, -6.0, 4.0, 0.0, -10.0, 4.0, 2.0]); put_row(mut up, S_EARS, [0.0, 8.0, -6.0, 0.0, 8.0, 6.0]); key(mut k, 0.42, up)
-    let q = up.clone(); add_to(mut q, S_SHIFT, [0.0, 0.012, 0.0]); add_to(mut q, S_GUN, [-0.01, 0.03, 0.02])
+    put_row(mut up, S_SHIFT, [0.016, -0.03, 0.0, -2.0, 0.0, 2.0, -2.0, 0.0, -2.0, -2.0, 0.0, -2.0, -6.0, 4.0, 0.0, -10.0, 4.0, 2.0]); put_row(mut up, S_EARS, [0.0, 8.0, -6.0, 0.0, 8.0, 6.0]); 
+    // The stock swings past the outside of her forearm on the way up, and again on the way down.
+    let pass = between([Key { at: 0.0, s: a.clone() }, Key { at: 1.0, s: up.clone() }], 0.5); put_row(mut pass, S_GUN + 3, [0.75, 0.53, 0.4, -0.54, 0.84, -0.09]); elbow_to(mut pass, 1, [-0.9, -0.5, 0.1]); key(mut k, 0.22, pass); key(mut k, 0.42, up)
+    let q = up.clone(); put_row(mut q, S_GUN + 3, [-0.16, 0.95, 0.20, 0.14, 0.22, -0.96]); add_to(mut q, S_SHIFT, [0.0, 0.012, 0.0]); add_to(mut q, S_GUN, [0.06, 0.0, 0.01])
     // Only the first finger stays in the guard while it turns.
     put_row(mut q, o, [0.100, -0.050, 0.066, 0.05, 0.05, -1.0, 0.0, -1.0, -0.05, -0.6, -0.8, 0.1]); put_row(mut q, o + 25, [4.0, 6.0, 6.0, 0.0, 66.0, 74.0, 40.0, 0.0, 70.0, 76.0, 40.0, 0.0, 74.0, 78.0, 40.0, 0.0, 20.0, 20.0, 20.0, 30.0])
-    key(mut k, 0.64, q); let q2 = q.clone(); add_to(mut q2, S_GUN, [0.0, 0.015, 0.0]); put_row(mut q2, S_HEAD, [-14.0, 0.0, 6.0]); key(mut k, 1.10, q2); key(mut k, 1.58, q)
+    elbow_to(mut q, 1, [-1.0, -0.3, 0.1]); // The hand turns evenly round the grip: straight blending would flip it over in two frames.
+    let ends: Vec<Key> = [Key { at: 0.0, s: up.clone() }, Key { at: 1.0, s: q.clone() }]
+    let early = between(ends, 1.0 / 3.0); put_row(mut early, o + 3, [0.983, 0.184, 0.006, 0.097, -0.492, -0.865])
+    let later = between(ends, 2.0 / 3.0); put_row(mut later, o + 3, [0.672, 0.321, -0.668, -0.133, -0.835, -0.535])
+    key(mut k, 0.49, early); key(mut k, 0.565, later); key(mut k, 0.64, q); let q2 = q.clone(); add_to(mut q2, S_GUN, [0.0, 0.015, 0.0]); put_row(mut q2, S_HEAD, [-14.0, 0.0, 6.0]); key(mut k, 1.10, q2); key(mut k, 1.58, q)
+    key(mut k, 1.655, later); key(mut k, 1.725, early)
     let back = up.clone(); add_to(mut back, S_GUN, [0.0, -0.025, 0.0]); put_row(mut back, S_EARS, [0.0, 14.0, -10.0, 0.0, 14.0, 10.0]); key(mut k, 1.80, back)
-    let near = a.clone(); let l = S_HANDS; add_to(mut near, l, [0.0, -0.05, -0.02]); fist(mut near, 0, 0.1); key(mut k, 2.22, near); key(mut k, 2.6, a)
+    key(mut k, 1.99, pass); let near = a.clone(); let l = S_HANDS; add_to(mut near, l, [0.0, -0.05, -0.02]); fist(mut near, 0, 0.1); key(mut k, 2.22, near); key(mut k, 2.6, a)
     let s = between(k, t)
     s[S_SPIN] = 720.0 * ramp((t - 0.60) / 1.02)
-    alive(mut s, t, 0.5); posed(s)
+    alive(mut s, t, 0.5 * swell(t, 0.0, 0.4, 2.2, 2.6)); posed(s)
 }
 /// Her ears take turns: one listens, the other rests, then both snap up.
 priv fn perking(t: f32) -> Act {
@@ -389,7 +396,7 @@ priv fn perking(t: f32) -> Act {
     let b = a.clone(); put_row(mut b, S_NECK, [6.0, 2.0, 6.0, 10.0, 2.0, 9.0]); put_row(mut b, S_EARS, [0.0, 16.0, -14.0, 8.0, -14.0, -46.0]); add_to(mut b, S_SHIFT, [0.010, 0.0, 0.0, 0.0, 0.0, 2.0]); key(mut k, 0.30, b); let b2 = b.clone(); add_to(mut b2, S_EARS, [0.0, -5.0, 4.0]); key(mut k, 0.62, b2); key(mut k, 0.90, b)
     let c = a.clone(); put_row(mut c, S_NECK, [-4.0, 2.0, -6.0, -8.0, 2.0, -9.0]); put_row(mut c, S_EARS, [-8.0, -14.0, 46.0, 0.0, 16.0, 14.0]); add_to(mut c, S_SHIFT, [-0.014, 0.0, 0.0, 0.0, 0.0, -3.0]); key(mut k, 1.18, c); let c2 = c.clone(); add_to(mut c2, S_EARS + 3, [0.0, -5.0, -4.0]); key(mut k, 1.48, c2); key(mut k, 1.72, c)
     let d = a.clone(); put_row(mut d, S_NECK, [2.0, -3.0, 0.0, 3.0, -4.0, 0.0]); put_row(mut d, S_EARS, [0.0, 18.0, -12.0, 0.0, 18.0, 12.0]); add_to(mut d, S_SHIFT, [0.0, 0.008, 0.0]); key(mut k, 1.94, d); key(mut k, 2.2, d); key(mut k, 2.8, a)
-    let s = between(k, t); alive(mut s, t, 0.7); posed(s)
+    let s = between(k, t); alive(mut s, t, 0.7 * swell(t, 0.0, 0.4, 2.4, 2.8)); posed(s)
 }
 /// Look left, look right, all clear: good gun.
 priv fn patting(t: f32) -> Act {
