@@ -39,16 +39,16 @@ into a pose, and keyed clips are curves between such rows, with both arms solved
 
 Six helper joints per side keep bending parts full: shoulder cap, elbow, wrist, hip, knee and forearm. They take a share of their
 neighbour's turn in `solve` (rig.blood), so clips never set them. The forearm shell takes 35% of the hand's twist, and the jacket
-shoulders and every hose bend over three joints instead of two.
+shoulders, the belly plates and every hose bend over three joints instead of two.
 
 ## Anime look
 
 `--set anime=paint` and `--set anime=coat` render the passes, `tools/anime.py` draws the picture (numpy, scipy, Pillow):
 
     BLOODSHOT_AOV_DIR=target/paint BLOODSHOT_AOV=albedo,normal,depth,id,diffuse,matte ./target/sakura --stills target/p \
-        --at f0,f1,f2 --size 2560x1440 --set view=turn --set clip=walk --set anime=paint
+        --at f0,f1,f2 --size 3840x2160 --set view=turn --set clip=walk --set anime=paint
     (the same with coat)
-    python tools/anime.py target/paint target/coat target/out 720
+    python tools/anime.py target/paint target/coat target/out 1080 4
 
 Render the passes at twice the final size; passes are named by frame. `anime=off`, the default, is her normal look.
 

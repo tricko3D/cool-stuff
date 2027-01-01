@@ -360,6 +360,11 @@ pub fn wrist_weight(p: bloodshot.V3, side: u64) -> (u64, u64, f32) {
     let t = lo(hi(((p.x - 508.0) * 0.28 + (p.y - 735.0) * 0.96) / 35.0, 0.0), 1.0)
     if t < 0.5 { (side + FOREARM_JOINT, side + WRIST_JOINT, t * 2.0) } else { (side + WRIST_JOINT, side + HAND, t * 2.0 - 1.0) }
 }
+/// The belly plates: the lowest stay with the hips, the middle ones with the spine, the top ones with the chest. p is in sheet units.
+pub fn waist_weight(p: bloodshot.V3) -> (u64, u64, f32) {
+    let t = lo(hi((698.0 - p.y) / 64.0, 0.0), 2.0)
+    if t < 1.0 { (HIPS, SPINE, ramp(t)) } else { (SPINE, CHEST_J, ramp(t - 1.0)) }
+}
 /// Boots bend across the ball of the foot, in front of the strap. p is in sheet units.
 pub fn boot_weight(p: bloodshot.V3, side: u64) -> (u64, u64, f32) { (side + FOOT, side + TOES, ramp((150.0 - p.z) / 34.0)) }
 /// The two joints a hose runs between, and the one that shares their turn in the middle.

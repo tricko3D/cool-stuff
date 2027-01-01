@@ -2,9 +2,10 @@
 anime.py <paint passes dir> <coat passes dir> <out dir> [height]   one PNG per sampled frame, in time order.
 Render the passes with --set anime=paint and --set anime=coat, BLOODSHOT_AOV=albedo,normal,depth,id,diffuse,matte, at twice the final size."""
 import glob, os, struct, sys, zlib
+from multiprocessing import Pool
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter, label, maximum_filter, minimum_filter, median_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter, label, maximum_filter, minimum_filter, median_filter
 
 SUN = np.array([-4.6, 6.45, 7.4]); SUN /= np.linalg.norm(SUN)
 HALF = SUN + [0, 0, 1]; HALF /= np.linalg.norm(HALF)
@@ -33,20 +34,47 @@ def jump(a):
     return np.max([jump(a[..., k]) for k in range(a.shape[-1])], 0)
 def srgb(c): c = np.clip(c, 0, 1); return np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
 
+def big(mask, size):
+    """Drop islands smaller than size pixels."""
+    spots, n = label(mask, np.ones((3, 3))); return (np.bincount(spots.ravel()) >= size)[spots] & mask
+def shape(mask, size, soft):
+    """A clean hard shape from a noisy mask: no specks, no pinholes, a smooth boundary about one pixel wide."""
+    mask = gaussian_filter(mask.astype(np.float32), soft) > .5; mask = big(mask, size); mask = ~big(~mask, size); return step(.34, .66, gaussian_filter(mask.astype(np.float32), soft * .7))
+def chain(strong, weak, size):
+    """Line pixels: weak ones count only where they join a strong one, so lines run on without gaps and stray specks go."""
+    spots, n = label(weak, np.ones((3, 3))); keep = np.zeros(n + 1, bool); keep[np.unique(spots[strong & weak])] = True; keep[0] = False; return big(keep[spots], size)
+def thin(mask):
+    """One pixel wide centre line of a mask (Zhang and Suen)."""
+    ys, xs = np.nonzero(mask); box = np.s_[max(ys.min() - 2, 0):ys.max() + 3, max(xs.min() - 2, 0):xs.max() + 3]; out = np.zeros_like(mask); a = np.pad(mask[box], 1)
+    for _ in range(12):
+        gone = 0
+        for turn in (0, 1):
+            y, x = np.nonzero(a); p = [a[y + dy, x + dx].astype(np.int8) for dy, dx in ((-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1))]
+            count = sum(p); turns = sum((p[k] == 0) & (p[(k + 1) % 8] == 1) for k in range(8)); u, v = ((p[0] * p[2] * p[4], p[2] * p[4] * p[6]) if turn == 0 else (p[0] * p[2] * p[6], p[0] * p[4] * p[6]))
+            cut = (count >= 2) & (count <= 6) & (turns == 1) & (u == 0) & (v == 0); a[y[cut], x[cut]] = False; gone += cut.sum()
+        if not gone: break
+    out[box] = a[1:-1, 1:-1]; return out
+def stroke(mask, width, soft):
+    """An even pen line along a mask of edge pixels."""
+    if not mask.any(): return mask.astype(np.float32)
+    return step(.30, .70, gaussian_filter((distance_transform_edt(~thin(gaussian_filter(mask.astype(np.float32), soft) > .42)) <= width / 2).astype(np.float32), soft))
+
 def draw(paint, coat, tick):
-    al, n, z, i, df, mt = (load(paint, tick, k) for k in ('albedo', 'normal', 'depth', 'id', 'diffuse', 'matte')); z = z[..., 0]
+    al, n, z, i, df, mt = (load(paint, tick, k) for k in ('albedo', 'normal', 'depth', 'id', 'diffuse', 'matte')); z = z[..., 0]; S = z.shape[0] / 1440
     eyes, visor, gun = (mt[..., k:k + 1] for k in range(3)); wall = np.abs(i - i[4, 4]).max(-1) < .002; her = ~wall
     # How far each spot faces the sun comes from the surface, smoothed inside her outline, so bands stay clean. The traced light only adds cast shadows.
     w = her.astype(np.float32); sw = gaussian_filter(w, 2.5) + 1e-4; face = (np.stack([gaussian_filter(n[..., k] * w, 2.5) for k in range(3)], -1) / sw[..., None]) @ SUN
     own = np.clip(n @ SUN, 0, 1); sun = df.mean(-1) / np.maximum(al.mean(-1), .02) / 180
-    cast = gaussian_filter(median_filter((sun < .22 * own).astype(np.float32), 7), 1) * (own > .12)
-    lit = (step(.30, .34, face) * (1 - step(.45, .55, cast)))[..., None]
-    colour = srgb(al); colour = np.stack([median_filter(colour[..., k], 3) for k in range(3)], -1)
+    lit = shape((face > .32) & ~((gaussian_filter((sun < .22 * own).astype(np.float32), 2 * S) > .5) & (own > .12)) | wall, 260 * S * S, 1.8 * S)[..., None]
+    colour = srgb(al); colour = np.stack([median_filter(colour[..., k], 5) for k in range(3)], -1)
+    # Screw heads and print too small to read would only sparkle: they take the colour around them.
+    k = max(2, round(2 * S)); wide = np.stack([median_filter(colour[::k, ::k, c], 9) for c in range(3)], -1).repeat(k, 0).repeat(k, 1)[:z.shape[0], :z.shape[1]]
+    odd = np.abs(colour - wide).max(-1) > .10; odd = maximum_filter(odd & ~big(odd, 150 * S * S), 3) & her & (gun[..., 0] < .5); colour[odd] = wide[odd]
     colour = colour ** .86; colour = colour + (1 - colour) * .10 * (colour.mean(-1, keepdims=True) > .45)
     flat = colour * (lit + (1 - lit) * (SHADE * (1 - gun) + GUN_SHADE * gun))
     edge = 1 - np.clip(n[..., 2:3], 0, 1); soft = np.stack([gaussian_filter(n[..., k], 1.2) for k in range(3)], -1)
     shine = np.clip(soft @ HALF, 0, 1)[..., None]
-    spot = step(.955, .965, shine) * lit * (1 - visor) * (1 - eyes); rim = step(.66, .70, edge) * (n[..., :1] > .1) * (1 - visor)
+    spot = shape(shine[..., 0] > .96, 90 * S * S, 1.5 * S)[..., None] * lit * (1 - visor) * (1 - eyes); rim = shape((edge[..., 0] > .68) & (n[..., 0] > .1) & her, 120 * S * S, 1.2 * S)[..., None] * her[..., None] * (1 - visor)
     flat = flat * (1 - gun * 0) + (1 - flat) * (.55 * spot + .28 * rim) * (1 - .75 * gun)
     sx = n[..., :1] * .8 + n[..., 1:2]
     glass = np.array([.12, .07, .10]) + np.array([.30, .17, .25]) * (((sx > .30) & (sx < .50)) | ((sx > .55) & (sx < .60)))
@@ -56,21 +84,28 @@ def draw(paint, coat, tick):
     under = gaussian_filter(np.isin(spots, near[near > 0]).astype(np.float32), 1.5)[..., None]
     ground = BACK * (1 - under) + FLOOR * under; flat = np.where(wall[..., None], ground, flat)
     # Ink: contour where depth or her outline breaks, thin lines between parts and on hard folds.
-    outline = maximum_filter(((jump(z) > .05) & maximum_filter(her, 3)).astype(np.float32), 2)
-    part = (jump(i) > .02) * maximum_filter(her, 3) * (jump(z) > .0015) * (jump(n) > .12); fold = step(.30, .60, jump(n)) * her * (1 - eyes[..., 0])
-    ink = np.maximum(outline, np.maximum(part * .7, fold * .45))[..., None] * (1 - maximum_filter(eyes, (3, 3, 1)))
+    near = maximum_filter(her, 3); dz, dn = jump(z), jump(n); calm = ~maximum_filter(eyes[..., 0] > .1, 5)
+    outline = stroke(chain((dz > .05) & near, (dz > .025) & near, 40 * S), 4.6 * S, 1.0 * S)
+    part = (jump(i) > .02) & (dz > .0015) & (dn > .12); inner = chain(((dn > .5) | part & (dn > .25)) & her & calm, ((dn > .34) | part) & her & calm, 46 * S)
+    ink = np.maximum(outline, stroke(inner, 3.0 * S, .8 * S) * .75)[..., None] * (1 - maximum_filter(eyes, (3, 3, 1)))
     dark = INK * (1 - maximum_filter(gun, (3, 3, 1))) + GUN_INK * maximum_filter(gun, (3, 3, 1))
     flat = flat * (1 - ink) + dark * ink
     # The clear jacket: a pale edge and a faint veil where it is in front of her.
     m = load(coat, tick, 'matte')[..., :1] - eyes; m = np.clip(m, 0, 1); cn = load(coat, tick, 'normal'); cn = np.stack([gaussian_filter(cn[..., k], 1.5) for k in range(3)], -1)
     ce = 1 - np.clip(cn[..., 2:3], 0, 1); glint = step(.965, .975, np.clip(cn @ HALF, 0, 1))[..., None]
-    rimmed = maximum_filter(m, (3, 3, 1)) - minimum_filter(m, (3, 3, 1))
+    body = gaussian_filter((m[..., 0] > .5).astype(np.float32), 1.5 * S) > .5; rimmed = stroke(big(jump(body.astype(np.float32)) > 0, 60 * S), 2.2 * S, 1.0 * S)[..., None]
     a = np.clip(m * (.10 + .26 * step(.52, .58, ce) + .6 * glint), 0, .8); flat = flat * (1 - a) + np.array([1, .95, .975]) * a
     a = np.clip(rimmed * .7, 0, 1) * her[..., None] ; flat = flat * (1 - a * .5) + np.array([.62, .36, .50]) * a * .5
     a = np.clip(rimmed * .7, 0, 1) * wall[..., None]; return flat * (1 - a) + np.array([.62, .36, .50]) * a
 
+def page(job):
+    paint, coat, out, tall, k, t = job; p = draw(paint, coat, t); im = Image.fromarray((np.clip(p, 0, 1) * 255 + .5).astype(np.uint8)); im.resize((round(im.width * tall / im.height), tall), Image.LANCZOS).save(f'{out}/{k:04d}.png')
+
 if __name__ == '__main__':
+    # anime.py <paint dir> <coat dir> <out dir> [height] [frames drawn at once, about 3 GB each for 4K passes]
     paint, coat, out = sys.argv[1:4]; tall = int(sys.argv[4]) if len(sys.argv) > 4 else 720; os.makedirs(out, exist_ok=True)
-    ticks = sorted((os.path.basename(p)[:-11] for p in glob.glob(f'{paint}/*_albedo.exr')), key=lambda t: int(t[1:]))
-    for k, t in enumerate(ticks):
-        p = draw(paint, coat, t); im = Image.fromarray((np.clip(p, 0, 1) * 255 + .5).astype(np.uint8)); im.resize((round(im.width * tall / im.height), tall), Image.LANCZOS).save(f'{out}/{k:04d}.png')
+    ticks = sorted((os.path.basename(p)[:-11] for p in glob.glob(f'{paint}/*_albedo.exr')), key=lambda t: int(t[1:])); jobs = [(paint, coat, out, tall, k, t) for k, t in enumerate(ticks)]
+    if len(sys.argv) > 5:
+        with Pool(int(sys.argv[5])) as pool: pool.map(page, jobs, chunksize=1)
+    else:
+        for job in jobs: page(job)
