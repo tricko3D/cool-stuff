@@ -10,15 +10,14 @@ priv fn aimed(at: bloodshot.V3, muzzle: bloodshot.V3, top: bloodshot.V3) -> bloo
 }
 /// Her trigger hand around the pistol grip. The trigger finger lies along the receiver unless she is firing.
 pub fn hold_grip(mut p: Pose, gun: bloodshot.Transform3D, elbow: bloodshot.V3) {
-    let (s, c) = std.f32.sin_cos(6.0f32 * std.f32.PI / 180.0)
-    let forward = bloodshot.v3(0.968, -0.25, 0.0)
-    let fingers = forward.mul(c).add(bloodshot.v3(0.0, 0.0, s))
-    let palm = forward.mul(s).add(bloodshot.v3(0.0, 0.0, -c))
-    let at = bloodshot.v3(0.0185, -0.088, 0.047).add(forward.mul(0.012))
+    // Found by searching for the hand placement that lets the fingers meet the front and the thumb the far side.
+    let fingers = bloodshot.v3(0.998, -0.018, -0.049)
+    let palm = bloodshot.v3(-0.048, 0.085, -0.995)
+    let at = bloodshot.v3(0.027, -0.0984, 0.0461)
     grasp(mut p, RIGHT, gun.point(at), gun.vector(fingers), gun.vector(palm), elbow)
     close(mut p, RIGHT, 0, gun, [-10.0, 0.0, 0.0, 0.0], [45.0, 30.0, 20.0, 24.0], 0.5)
-    for d in 1u64..4u64 { close(mut p, RIGHT, d, gun, [0.0, 0.0, 0.0, -4.0], [95.0, 100.0, 75.0, 4.0], 1.0) }
-    close(mut p, RIGHT, 4, gun, [40.0, -20.0, 0.0, -30.0], [115.0, 50.0, 50.0, 45.0], 0.9)
+    for d in 1u64..4u64 { close(mut p, RIGHT, d, gun, [0.0, 0.0, 0.0, -4.0], [75.0, 70.0, 60.0, 4.0], 1.0) }
+    close(mut p, RIGHT, 4, gun, [10.0, 10.0, -20.0, 0.0], [50.0, 55.0, 25.0, 35.0], 0.9)
 }
 /// Her support hand around the handguard, x metres ahead of the bore origin. roll moves the palm from straight
 /// underneath toward the side by her body, lean turns the fingers toward the muzzle. Radians.
@@ -68,8 +67,8 @@ pub fn act(name: str) -> Act {
         p.turn[HIPS] = tilt(-6.0, 0.0, 3.0); p.turn[SPINE] = tilt(2.0, -2.0, -3.0); p.turn[CHEST_J] = tilt(3.0, -2.0, -3.0)
         p.turn[NECK_J] = tilt(4.0, 0.0, 3.0); p.turn[HEAD] = tilt(8.0, 2.0, 5.0)
         plant(mut p, LEFT, 0.13, 0.04, 0.0, 14.0, 0.0); plant(mut p, RIGHT, -0.10, -0.01, 0.0, -10.0, 0.0)
-        let gun = aimed(at3(-0.214, 1.328, 0.03), at3(0.05, 0.725, -0.687), at3(0.721, -0.531, -0.446))
-        hold_grip(mut p, gun, at3(-0.23, -0.93, 0.28)); relaxed(mut p, LEFT)
+        let gun = aimed(at3(-0.184, 1.315, 0.036), at3(-0.015, 0.475, -0.88), at3(0.693, -0.629, -0.352))
+        hold_grip(mut p, gun, at3(0.12, -0.72, 0.69)); relaxed(mut p, LEFT)
         p.turn[LEFT + UPPER_ARM] = tilt(0.0, 4.0, 2.0); p.turn[LEFT + LOWER_ARM] = spin(at3(-1.0, 0.0, 0.0), 10.0)
         return Act { pose: move p, gun: .Some(gun) }
     }
