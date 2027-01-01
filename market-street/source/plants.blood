@@ -107,7 +107,7 @@ pub fn vegetable(k: Veg, seed: u32, fine: bool) -> Build {
             b.ball(p3(0.0, 0.016, 0.168), p3(0.017, 0.016, 0.009), 10, n, .Produce)
             for j in 0..6 { b.blade(Blade { base: p3(0.0, 0.016, 0.172), dir: p3((j.to_f32() - 2.5) * 0.16, 0.16, 1.0), len: b.span(0.09, 0.16), width: 0.026, droop: 0.4, ruffle: 0.25, widest: 0.7, stem: rgb(130u8, 168u8, 66u8), tip: rgb(74u8, 132u8, 44u8), shift: 0.3, stalk: 0.15 }) }
         }
-        .Potato => { let r = b.span(0.026, 0.036); b.ball(p3(0.0, r * 0.9, 0.0), p3(r * b.span(0.95, 1.2), r, r * b.span(1.2, 1.6)), 14, plain(rgb(182u8, 128u8, 78u8), 0.85, 0.5), .Produce) }
+        .Potato => { let r = b.span(0.026, 0.036); b.ball(p3(0.0, r * 0.9, 0.0), p3(r * b.span(0.85, 1.25), r * b.span(0.8, 1.0), r * b.span(1.2, 1.75)), 14, Coat { dirt: 1.0, drift: 0.5, ..plain([rgb(176u8, 142u8, 98u8), rgb(158u8, 122u8, 82u8), rgb(192u8, 160u8, 112u8)][(seed % 3u32).to_u64()], 0.92, 0.5) }, .Produce) }
         .Tomato => {
             let r = b.span(0.028, 0.035)
             b.ball(p3(0.0, r * 0.86, 0.0), p3(r, r * 0.88, r), 16, plain(rgb(208u8, 44u8, 26u8), 0.25, 0.25), .Produce)
@@ -192,10 +192,10 @@ pub fn Build.fill(mut b: Build, l: Larder, k: Veg, w: f32, d: f32, y: f32, pile:
             let z = ((j.to_f32() + 0.5) / nz.to_f32() - 0.5) * (d - inset * sz) + b.span(-0.12, 0.12) * sz
             let dome = pile * (1.0 - 0.6 * ramp(fabs(x) / (w * 0.5))) * (1.0 - 0.4 * ramp(fabs(z) / (d * 0.5)))
             let lift = y + dome + layer.to_f32() * (if sx < 0.05 { 0.026 } else { 0.044 })
-            let turn = if lying { b.span(-0.5, 0.5) + (if b.rand() < 0.12 { 2.6 } else { 0.0 }) } else { b.rand() * TAU }
+            let turn = if lying { b.span(-0.5, 0.5) * (if k == .Leek { 0.3 } else { 0.7 }) + (if b.rand() < 0.12 { 2.6 } else { 0.0 }) } else { b.rand() * TAU }
             let tip = b.span(-0.16, 0.16)
             let pick = at * 3 + (b.rand() * 2.99).to_u64()
-            b.merge(l.made[pick], bloodshot.Transform3D.at(p3(x, lift, z + (if leafy_end { 0.09 } else { 0.0 }))).yaw(turn + (if leafy_end { PI } else { 0.0 })).pitch(tip - (if lying { 0.16 } else { 0.0 })))
+            b.merge(l.made[pick], bloodshot.Transform3D.at(p3(x, lift, z + (if leafy_end { if d < 0.5 { 0.01 } else if k == .Leek { 0.10 } else { 0.06 } } else { 0.0 }))).yaw(turn + (if leafy_end { PI } else { 0.0 })).pitch(tip - (if lying { 0.16 } else { 0.0 })))
         } }
     }
 }
@@ -222,11 +222,11 @@ pub fn Build.fern(mut b: Build, at: bloodshot.V3, size: f32, count: u64) {
 }
 /// A rounded bush built from many small leaves on hidden twigs.
 pub fn Build.shrub(mut b: Build, at: bloodshot.V3, size: bloodshot.V3, count: u64, leaf: f32, flowers: f32, petal: bloodshot.V3) {
-    b.ball(at.add(p3(0.0, size.y * 0.42, 0.0)), p3(size.x * 0.18, size.y * 0.24, size.z * 0.18), 12, plain(rgb(34u8, 50u8, 24u8), 1.0, 0.5), .Mineral)
-    for i in 0..count {
-        let t = 1.5 - 2.3 * (i.to_f32() + 0.5) / count.to_f32()
+    b.ball(at.add(p3(0.0, size.y * 0.42, 0.0)), p3(size.x * 0.10, size.y * 0.16, size.z * 0.10), 12, plain(rgb(34u8, 50u8, 24u8), 1.0, 0.5), .Mineral)
+    for i in 0..count * 3 / 2 {
+        let t = 1.5 - 2.3 * (i.to_f32() + 0.5) / (count * 3 / 2).to_f32()
         let d = around(i.to_f32() * 2.39996, t)
-        let r = b.span(0.50, 0.95)
+        let r = b.span(0.35, 0.95)
         let p = at.add(p3(d.x * size.x * 0.5 * r, size.y * (0.46 + 0.5 * d.y * r), d.z * size.z * 0.5 * r))
         let lean = d.add(p3(b.span(-0.6, 0.6), b.span(0.0, 0.7), b.span(-0.6, 0.6)))
         if b.rand() < flowers { b.bloom(p.add(d.mul(0.02)), d.add(p3(0.0, 0.5, 0.0)), leaf * 0.55, petal, 5) }

@@ -276,8 +276,10 @@ pub fn Build.pipe(mut b: Build, path: [bloodshot.V3], r0: f32, r1: f32, sides: u
 }
 /// Straight rod.
 pub fn Build.rod(mut b: Build, a: bloodshot.V3, z: bloodshot.V3, r: f32, coat: Coat, class: Class) {
-    let path: [bloodshot.V3; 2] = [a, z]
-    b.pipe(path, r, r, if r > 0.02 { 16 } else { 8 }, false, coat, class)
+    // Long rods get extra rings so they can follow the bend of the street.
+    let n = std.num.max<u64>(1, (a.distance(z) / 0.8).to_u64()); let path: Vec<bloodshot.V3> = []
+    for i in 0..n + 1 { path.push(a.lerp(z, i.to_f32() / n.to_f32())) }
+    b.pipe(path.view_of(), r, r, 10, false, coat, class)
 }
 /// Domed bolt head seated on a surface.
 pub fn Build.stud(mut b: Build, p: bloodshot.V3, out: bloodshot.V3, r: f32) {
@@ -357,6 +359,17 @@ pub fn Build.carve(mut b: Build, f: Solid, span: [f32; 6], cell: f32, coat: Coat
         paint.push(lay(coat, noise, w.add(off), e, w.y, 0.0))
     }
     b.put(class, m, paint.view_of())
+}
+/// Push a finished build sideways along a curve: f gives the shift in x and its slope for a given z.
+pub fn Build.curve(b: Build, f: f32 -> [f32; 2]) -> Build {
+    let out = Build.start(b.seed, b.fine)
+    for h in b.heaps {
+        let m = h.mesh.clone()
+        for i in 0..m.positions.len() { let k = f(m.positions[i].z); m.positions[i].x += k[0]; let n = m.normals[i]; m.normals[i] = p3(n.x, n.y, n.z - k[1] * n.x).unit() }
+        out.put(h.class, m, h.paint.view_of())
+    }
+    for q in b.marks { let c = q.corners; for i in 0..4 { c[i].x += f(c[i].z)[0] }; out.marks.push(Mark { art: q.art, corners: c }) }
+    out
 }
 /// A second copy to keep.
 pub fn Build.twin(b: Build) -> Build {

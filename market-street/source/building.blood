@@ -13,19 +13,24 @@ pub fn Build.facade(mut b: Build, from: bloodshot.V3, right: bloodshot.V3, w: f3
         // Render flakes away in patches and shows the coarse coat below.
         let q = p.add(p3(3.0, 0.0, 11.0))
         let flake = noise.fbm3(q.x * 0.9, q.y * 0.9, q.z * 0.9, 4u32) + 0.25 * noise.fbm3(q.x * 7.0, q.y * 7.0, q.z * 7.0, 2u32)
-        let gone = ramp((flake - 0.33) / 0.035)
+        let gone = ramp((flake - 0.25) / 0.035)
         let rim = gone * (1.0 - gone) * 4.0
+        // Hairline cracks wander through some areas.
+        let vein = fabs(noise.fbm3(q.x * 0.75 + 5.0, q.y * 0.75, q.z * 0.75, 5u32)); let where = ramp((noise.fbm3(q.x * 0.35, q.y * 0.35 + 9.0, q.z * 0.35, 2u32) + 0.06) / 0.10)
+        let crack = ramp(1.0 - vein / 0.016) * where
+        let soil = ramp((noise.fbm3(q.x * 1.1, q.y * 0.28 + 4.0, q.z * 1.1, 4u32) - 0.02) / 0.32)
         let wave = 0.012 * noise.fbm3(q.x * 1.6, q.y * 1.6, q.z * 1.6, 2u32)
         let near: f32 = 9.0
         for o in holes { let dx = hi(o[0] - x, x - o[2]); let dy = hi(o[1] - y, y - o[3]); near = lo(near, hi(hi(dx, dy), 0.0)) }
         let free = ramp(near / 0.05)
-        m.vertex(p.add(n.mul((wave - gone * 0.014) * free)), n, x, y)
+        m.vertex(p.add(n.mul((wave - gone * 0.016 - crack * 0.007) * free)), n, x, y)
         let k = lay(coat, noise, p.add(p3(40.0, 0.0, 17.0)), rim * 0.5 + 0.7 * (1.0 - ramp(near / 0.03)), b.at.point(p).y, 0.0)
         // Rain marks below the sills.
         let run: f32 = 0.0
         for o in holes { if x > o[0] - 0.08 && x < o[2] + 0.08 && y < o[1] { run = hi(run, ramp(1.0 - (o[1] - y) / 1.1) * ramp(noise.fbm2(x * 13.0, o[1], 2u32) * 2.4 + 0.3)) } }
         k.tint = blend(k.tint, k.tint.mul(0.62), gone * 0.55)
         k.tint = blend(k.tint, p3(0.16, 0.13, 0.10), run * 0.45)
+        k.tint = k.tint.mul(1.0 - 0.30 * soil); k.tint = blend(k.tint, p3(0.13, 0.11, 0.09), crack * 0.75)
         paint.push(k)
     } }
     tile_grid(mut m, xs.view_of(), ys.view_of(), holes)

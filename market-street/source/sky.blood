@@ -24,7 +24,7 @@ priv fn sky_colour(n: bloodshot.Noise, d: bloodshot.V3) -> bloodshot.V3 {
         let veil = n.fbm2(x * 0.3 + 9.0, z * 1.6, 5u32)
         c = blend(c, p3(1.0, 1.02, 1.05), ramp((veil - 0.05) / 0.5) * 0.22 * ramp(d.y * 3.0))
     }
-    if d.y < 0.0 { c = blend(c, p3(0.80, 0.72, 0.62), ramp(-d.y * 3.0)) }
+    if d.y < 0.0 { c = blend(c, p3(0.80, 0.82, 0.84), ramp(-d.y * 3.0)) }
     c
 }
 pub fn sky(mut g: bloodshot.Geometry3D) -> bloodshot.Map3D needs { std.tasks.Tasks } fails { bloodshot.Error } {

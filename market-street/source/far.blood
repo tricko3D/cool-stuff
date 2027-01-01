@@ -5,6 +5,8 @@ priv fn pale() -> Coat { Coat { base: rgb(164u8, 166u8, 166u8), rough: 0.8, unde
 /// A tower standing on y = 0. Tiers step in, fins run up each tier, gardens spill over every ledge.
 pub fn Build.tower(mut b: Build, width: f32, height: f32, tiers: u64) {
     let y: f32 = 0.0; let w = width
+    // Roots go down into the cloud sea.
+    b.slab(p3(0.0, -250.0, 0.0), p3(w * 1.12, 500.0, w * 1.12))
     for t in 0..tiers {
         let h = height / tiers.to_f32() * b.span(0.8, 1.25); let d = w * b.span(0.8, 1.0)
         let mid = p3(0.0, y + h * 0.5, 0.0)
@@ -59,6 +61,7 @@ priv fn Build.clump(mut b: Build, c: bloodshot.V3, r: bloodshot.V3) {
 /// A broad garden terrace on a stepped cliff of masonry, like the mid-distance of picture A.
 pub fn Build.terrace_rock(mut b: Build, w: f32, h: f32) {
     let y: f32 = 0.0; let s = w
+    b.slab(p3(0.0, -250.0, 0.0), p3(w * 0.9, 500.0, w * 0.75))
     for t in 0..4 {
         let k = h * (0.34 - 0.05 * t.to_f32()); let ox = b.span(-0.12, 0.12) * w
         b.slab(p3(ox, y + k * 0.5, 0.0), p3(s, k, s * 0.8))
