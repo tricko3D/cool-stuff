@@ -1,0 +1,1325 @@
+{
+  "schema_version": "0.21",
+  "status": "ok",
+  "error": null,
+  "hint": null,
+  "selection": null,
+  "skipped_counts": {
+    "absent_part": 0,
+    "absent_joint": 0,
+    "out_of_phase": 0
+  },
+  "motions": [],
+  "parts": {
+    "upper_receiver": {
+      "bbox": {
+        "min": [
+          0.22632215096782674,
+          -21.000000100000005,
+          -16.97422058987344
+        ],
+        "max": [
+          275.5481683496608,
+          21.0000001,
+          39.040705563093624
+        ]
+      },
+      "volume_mm3": 198287.0810323853,
+      "surface_area_mm2": 69977.79052914253,
+      "center_of_mass_mm": [
+        109.92386934784916,
+        0.8337081398310411,
+        15.078068916567391
+      ],
+      "is_valid": true,
+      "face_count": 460,
+      "edge_count": 1354,
+      "vertex_count": 894,
+      "solid_count": 1
+    },
+    "handguard": {
+      "bbox": {
+        "min": [
+          181.0583445404342,
+          -23.0000001,
+          -26.592944469063784
+        ],
+        "max": [
+          375.6960652289012,
+          23.000000000000004,
+          39.040705663093625
+        ]
+      },
+      "volume_mm3": 75329.14611065653,
+      "surface_area_mm2": 54805.912776336736,
+      "center_of_mass_mm": [
+        293.8332992175114,
+        0.24184756185617315,
+        5.3711952518364585
+      ],
+      "is_valid": true,
+      "face_count": 473,
+      "edge_count": 1396,
+      "vertex_count": 924,
+      "solid_count": 1
+    },
+    "barrel": {
+      "bbox": {
+        "min": [
+          163.49999989999995,
+          -13.200000099999999,
+          -13.200000100000004
+        ],
+        "max": [
+          390.4070557309362,
+          13.200000099999999,
+          15.000000100000008
+        ]
+      },
+      "volume_mm3": 44287.09152017295,
+      "surface_area_mm2": 19661.688417810023,
+      "center_of_mass_mm": [
+        223.5212211863397,
+        2.287165083409884e-14,
+        0.5442994935795203
+      ],
+      "is_valid": true,
+      "face_count": 24,
+      "edge_count": 55,
+      "vertex_count": 35,
+      "solid_count": 1
+    },
+    "jam_nut": {
+      "bbox": {
+        "min": [
+          370.6037990858887,
+          -10.4000001,
+          -10.100000099999999
+        ],
+        "max": [
+          376.8276798829037,
+          10.4000001,
+          10.1000001
+        ]
+      },
+      "volume_mm3": 1270.0582436505897,
+      "surface_area_mm2": 1039.8254532886224,
+      "center_of_mass_mm": [
+        373.71573948439607,
+        -1.175309653286952e-05,
+        1.633709592058262e-06
+      ],
+      "is_valid": true,
+      "face_count": 17,
+      "edge_count": 45,
+      "vertex_count": 30,
+      "solid_count": 1
+    },
+    "flash_hider": {
+      "bbox": {
+        "min": [
+          377.1105833464043,
+          -10.75033931302578,
+          -10.750339313025783
+        ],
+        "max": [
+          413.60515603799183,
+          10.75033931302578,
+          10.750339313025783
+        ]
+      },
+      "volume_mm3": 5334.298745242208,
+      "surface_area_mm2": 4911.524672567818,
+      "center_of_mass_mm": [
+        394.72787079271336,
+        -0.040356911337485576,
+        -0.5774410262364875
+      ],
+      "is_valid": true,
+      "face_count": 33,
+      "edge_count": 85,
+      "vertex_count": 56,
+      "solid_count": 1
+    },
+    "dust_cover": {
+      "bbox": {
+        "min": [
+          130.11800363134327,
+          -20.900000000000002,
+          -8.460587786567162
+        ],
+        "max": [
+          171.2539646522388,
+          -16.8499999,
+          14.295475746268654
+        ]
+      },
+      "volume_mm3": 1743.8107180364252,
+      "surface_area_mm2": 2561.0894500247873,
+      "center_of_mass_mm": [
+        150.6954133087324,
+        -17.99308958868609,
+        1.8389409022534855
+      ],
+      "is_valid": true,
+      "face_count": 138,
+      "edge_count": 292,
+      "vertex_count": 192,
+      "solid_count": 1
+    },
+    "charging_handle": {
+      "bbox": {
+        "min": [
+          -5.658073370013571,
+          -24.0,
+          26.08371767476255
+        ],
+        "max": [
+          28.99036635006784,
+          24.0,
+          36.66431488968792
+        ]
+      },
+      "volume_mm3": 9993.811660715592,
+      "surface_area_mm2": 4644.8325824087415,
+      "center_of_mass_mm": [
+        7.9591710056999085,
+        3.9246245922498303e-16,
+        30.747024455591728
+      ],
+      "is_valid": true,
+      "face_count": 178,
+      "edge_count": 502,
+      "vertex_count": 326,
+      "solid_count": 1
+    },
+    "clamp_screw_front": {
+      "bbox": {
+        "min": [
+          133.99118046132972,
+          19.4,
+          7.25033921302578
+        ],
+        "max": [
+          140.99118046132972,
+          20.9,
+          14.25033921302578
+        ]
+      },
+      "volume_mm3": 47.425306813009634,
+      "surface_area_mm2": 122.29260530950819,
+      "center_of_mass_mm": [
+        137.4911804613297,
+        20.10950995832138,
+        10.750339213025802
+      ],
+      "is_valid": true,
+      "face_count": 17,
+      "edge_count": 41,
+      "vertex_count": 27,
+      "solid_count": 1
+    },
+    "clamp_screw_rear": {
+      "bbox": {
+        "min": [
+          126.63568521031206,
+          19.4,
+          7.25033921302578
+        ],
+        "max": [
+          133.63568521031206,
+          20.9,
+          14.25033921302578
+        ]
+      },
+      "volume_mm3": 47.425306813010344,
+      "surface_area_mm2": 122.29260530951181,
+      "center_of_mass_mm": [
+        130.13568521031215,
+        20.109509958321397,
+        10.75033921302579
+      ],
+      "is_valid": true,
+      "face_count": 17,
+      "edge_count": 41,
+      "vertex_count": 27,
+      "solid_count": 1
+    },
+    "lower_receiver": {
+      "bbox": {
+        "min": [
+          -13.069000100000002,
+          -20.400000100000007,
+          -92.21400009999999
+        ],
+        "max": [
+          200.17981058018808,
+          20.400000100000007,
+          25.687652745861605
+        ]
+      },
+      "volume_mm3": 210041.89618170465,
+      "surface_area_mm2": 62426.1920374778,
+      "center_of_mass_mm": [
+        99.8159698208644,
+        -0.14847777893221722,
+        -40.507790944370896
+      ],
+      "is_valid": true,
+      "face_count": 1577,
+      "edge_count": 4032,
+      "vertex_count": 2467,
+      "solid_count": 1
+    },
+    "pistol_grip": {
+      "bbox": {
+        "min": [
+          -18.94041504987319,
+          -15.812854821723162,
+          -154.44478008787314
+        ],
+        "max": [
+          61.2656174677069,
+          15.812854821722865,
+          -28.98698641968424
+        ]
+      },
+      "volume_mm3": 126095.47791473047,
+      "surface_area_mm2": 18045.944187726927,
+      "center_of_mass_mm": [
+        23.07389963385309,
+        0.004560727254649591,
+        -96.5020224724314
+      ],
+      "is_valid": true,
+      "face_count": 77,
+      "edge_count": 196,
+      "vertex_count": 135,
+      "solid_count": 1
+    },
+    "trigger": {
+      "bbox": {
+        "min": [
+          77.13777770444774,
+          -3.5000001000000047,
+          -76.66689292554882
+        ],
+        "max": [
+          86.5685211312076,
+          3.5000001000000043,
+          -46.962008041112604
+        ]
+      },
+      "volume_mm3": 865.840189159359,
+      "surface_area_mm2": 696.0815733877073,
+      "center_of_mass_mm": [
+        80.99041101751922,
+        -2.4310285100511634e-09,
+        -59.71601290107638
+      ],
+      "is_valid": true,
+      "face_count": 14,
+      "edge_count": 28,
+      "vertex_count": 16,
+      "solid_count": 1
+    },
+    "pivot_pin": {
+      "bbox": {
+        "min": [
+          187.8,
+          -20.7,
+          -32.2
+        ],
+        "max": [
+          197.8,
+          19.299999999999997,
+          -22.2
+        ]
+      },
+      "volume_mm3": 1362.0285202409366,
+      "surface_area_mm2": 973.5517557761267,
+      "center_of_mass_mm": [
+        192.79999999999998,
+        -1.9995234328689895,
+        -27.199999999999996
+      ],
+      "is_valid": true,
+      "face_count": 11,
+      "edge_count": 16,
+      "vertex_count": 10,
+      "solid_count": 1
+    },
+    "takedown_pin": {
+      "bbox": {
+        "min": [
+          28.0,
+          -18.399999999999995,
+          -27.300000100000002
+        ],
+        "max": [
+          38.0,
+          17.0,
+          -17.3
+        ]
+      },
+      "volume_mm3": 1214.046939886243,
+      "surface_area_mm2": 881.0632680544433,
+      "center_of_mass_mm": [
+        33.0,
+        -1.974643040468991,
+        -22.29999999999999
+      ],
+      "is_valid": true,
+      "face_count": 11,
+      "edge_count": 16,
+      "vertex_count": 10,
+      "solid_count": 1
+    },
+    "selector_axle": {
+      "bbox": {
+        "min": [
+          49.4,
+          -16.2,
+          -37.900000000000006
+        ],
+        "max": [
+          57.199999999999996,
+          16.2,
+          -30.1
+        ]
+      },
+      "volume_mm3": 1548.189426059664,
+      "surface_area_mm2": 889.5105439374137,
+      "center_of_mass_mm": [
+        53.3,
+        -2.937284955135323e-16,
+        -34.0
+      ],
+      "is_valid": true,
+      "face_count": 3,
+      "edge_count": 3,
+      "vertex_count": 2,
+      "solid_count": 1
+    },
+    "selector_left": {
+      "bbox": {
+        "min": [
+          34.29999982057604,
+          16.199999899999998,
+          -39.80059675689262
+        ],
+        "max": [
+          63.1000001,
+          19.9,
+          -28.19940324310738
+        ]
+      },
+      "volume_mm3": 593.0660905659788,
+      "surface_area_mm2": 557.0211781838542,
+      "center_of_mass_mm": [
+        50.24621446117147,
+        17.828569187503657,
+        -34.00000043239586
+      ],
+      "is_valid": true,
+      "face_count": 9,
+      "edge_count": 15,
+      "vertex_count": 9,
+      "solid_count": 1
+    },
+    "selector_right": {
+      "bbox": {
+        "min": [
+          34.29999982057604,
+          -19.9,
+          -39.80059675689262
+        ],
+        "max": [
+          63.100000099999995,
+          -16.199999899999998,
+          -28.19940324310738
+        ]
+      },
+      "volume_mm3": 593.0660905785215,
+      "surface_area_mm2": 557.0211781908354,
+      "center_of_mass_mm": [
+        50.24621446134618,
+        -17.828569187521953,
+        -34.00000043239525
+      ],
+      "is_valid": true,
+      "face_count": 9,
+      "edge_count": 15,
+      "vertex_count": 9,
+      "solid_count": 1
+    },
+    "bolt_catch": {
+      "bbox": {
+        "min": [
+          115.42469470827677,
+          14.4,
+          -28.290366450067843
+        ],
+        "max": [
+          133.5305291723202,
+          24.900000100000003,
+          -1.6974218810040702
+        ]
+      },
+      "volume_mm3": 1188.4667288100545,
+      "surface_area_mm2": 1069.7174888010209,
+      "center_of_mass_mm": [
+        122.75228676888243,
+        20.575753484862087,
+        -18.601913830762598
+      ],
+      "is_valid": true,
+      "face_count": 78,
+      "edge_count": 206,
+      "vertex_count": 132,
+      "solid_count": 1
+    },
+    "bolt_release_right": {
+      "bbox": {
+        "min": [
+          97.15088619402982,
+          -20.600000100000003,
+          -27.015531816417916
+        ],
+        "max": [
+          145.28871268656715,
+          -16.6,
+          -20.830550273134325
+        ]
+      },
+      "volume_mm3": 932.5407881269062,
+      "surface_area_mm2": 974.3493782156032,
+      "center_of_mass_mm": [
+        119.95014974322382,
+        -18.200110124188143,
+        -23.934363094959302
+      ],
+      "is_valid": true,
+      "face_count": 85,
+      "edge_count": 236,
+      "vertex_count": 153,
+      "solid_count": 1
+    },
+    "magazine_release_button": {
+      "bbox": {
+        "min": [
+          119.03171631791044,
+          -17.6000001,
+          -49.888293010447754
+        ],
+        "max": [
+          127.20055980149252,
+          -14.2,
+          -30.924906616417907
+        ]
+      },
+      "volume_mm3": 445.16321063613117,
+      "surface_area_mm2": 538.7067900628494,
+      "center_of_mass_mm": [
+        122.90242752652564,
+        -15.796710708751693,
+        -39.98509299056125
+      ],
+      "is_valid": true,
+      "face_count": 100,
+      "edge_count": 276,
+      "vertex_count": 179,
+      "solid_count": 1
+    },
+    "magazine_release_lever": {
+      "bbox": {
+        "min": [
+          113.44436896377205,
+          14.399999900000001,
+          -44.13297160610584
+        ],
+        "max": [
+          152.48507462686567,
+          23.4000001,
+          -32.533921202578014
+        ]
+      },
+      "volume_mm3": 1832.0970875786234,
+      "surface_area_mm2": 1195.8517126422507,
+      "center_of_mass_mm": [
+        124.79053376671116,
+        18.74787585863367,
+        -37.6882295618191
+      ],
+      "is_valid": true,
+      "face_count": 66,
+      "edge_count": 178,
+      "vertex_count": 114,
+      "solid_count": 1
+    },
+    "magazine": {
+      "bbox": {
+        "min": [
+          125.41703933715698,
+          -11.600000100000004,
+          -216.49653499024805
+        ],
+        "max": [
+          215.8667413124691,
+          11.600000100000004,
+          -18.416566522781302
+        ]
+      },
+      "volume_mm3": 39370.01279196755,
+      "surface_area_mm2": 51326.51878036574,
+      "center_of_mass_mm": [
+        167.89918437440343,
+        0.00016425898522988696,
+        -114.73167372055032
+      ],
+      "is_valid": true,
+      "face_count": 643,
+      "edge_count": 1066,
+      "vertex_count": 708,
+      "solid_count": 1
+    },
+    "magazine_floorplate": {
+      "bbox": {
+        "min": [
+          177.2240627413019,
+          -12.9000001,
+          -221.61573210360808
+        ],
+        "max": [
+          218.32207033370017,
+          12.9000001,
+          -201.353311529103
+        ]
+      },
+      "volume_mm3": 5541.337170451695,
+      "surface_area_mm2": 2804.862706229307,
+      "center_of_mass_mm": [
+        197.19339790070768,
+        -2.6510156626898253e-16,
+        -211.8637237615413
+      ],
+      "is_valid": true,
+      "face_count": 83,
+      "edge_count": 189,
+      "vertex_count": 108,
+      "solid_count": 1
+    },
+    "stock_hinge": {
+      "bbox": {
+        "min": [
+          -35.73907744056988,
+          -13.500000100000001,
+          -28.856173777069248
+        ],
+        "max": [
+          -13.239891351831735,
+          20.0000001,
+          20.369063872048848
+        ]
+      },
+      "volume_mm3": 16353.662618002245,
+      "surface_area_mm2": 6249.141080391403,
+      "center_of_mass_mm": [
+        -21.759495432744195,
+        1.9639760676220965,
+        -1.3785613071785792
+      ],
+      "is_valid": true,
+      "face_count": 130,
+      "edge_count": 314,
+      "vertex_count": 190,
+      "solid_count": 1
+    },
+    "stock_strut": {
+      "bbox": {
+        "min": [
+          -141.4518318503392,
+          -11.0,
+          -20.934871199050203
+        ],
+        "max": [
+          -22.739077240569877,
+          19.800000100000002,
+          16.40841248303935
+        ]
+      },
+      "volume_mm3": 32879.68712066172,
+      "surface_area_mm2": 13705.01754345505,
+      "center_of_mass_mm": [
+        -78.94909457242437,
+        0.867785888988047,
+        3.612497817442808
+      ],
+      "is_valid": true,
+      "face_count": 65,
+      "edge_count": 184,
+      "vertex_count": 122,
+      "solid_count": 1
+    },
+    "stock_body": {
+      "bbox": {
+        "min": [
+          -245.10508672177878,
+          -14.05000010000013,
+          -100.7988891602819
+        ],
+        "max": [
+          -113.72727262727273,
+          14.050000100001093,
+          21.496248852617217
+        ]
+      },
+      "volume_mm3": 178586.7662142676,
+      "surface_area_mm2": 41183.983884187764,
+      "center_of_mass_mm": [
+        -205.45131468494202,
+        -7.1005645576036595e-06,
+        -28.77344049069016
+      ],
+      "is_valid": true,
+      "face_count": 691,
+      "edge_count": 1773,
+      "vertex_count": 1102,
+      "solid_count": 1
+    },
+    "stock_latch": {
+      "bbox": {
+        "min": [
+          -231.05454545454543,
+          -8.0,
+          17.203256445047487
+        ],
+        "max": [
+          -223.85454545454544,
+          8.0,
+          20.203256445047487
+        ]
+      },
+      "volume_mm3": 344.6729200658767,
+      "surface_area_mm2": 365.89168026350757,
+      "center_of_mass_mm": [
+        -227.45454545454535,
+        -3.85242547397661e-17,
+        18.703256445047483
+      ],
+      "is_valid": true,
+      "face_count": 10,
+      "edge_count": 24,
+      "vertex_count": 16,
+      "solid_count": 1
+    },
+    "buttpad": {
+      "bbox": {
+        "min": [
+          -258.3986551610072,
+          -14.050000700000002,
+          -100.61875347868494
+        ],
+        "max": [
+          -245.32399990000002,
+          14.050000700000002,
+          21.500678526170038
+        ]
+      },
+      "volume_mm3": 29853.937219616575,
+      "surface_area_mm2": 9132.362422322825,
+      "center_of_mass_mm": [
+        -250.30536165783593,
+        1.5868943427685012e-06,
+        -31.30447566641735
+      ],
+      "is_valid": true,
+      "face_count": 29,
+      "edge_count": 78,
+      "vertex_count": 52,
+      "solid_count": 1
+    }
+  },
+  "interferences": [],
+  "assertions": [
+    {
+      "name": "no_interference:upper_receiver/lower_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:upper_receiver/handguard",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:handguard/lower_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:handguard/barrel",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:magazine/lower_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:pistol_grip/trigger",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:stock_body/stock_hinge",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:stock_strut/lower_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:charging_handle/lower_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:dust_cover/upper_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:bolt_catch/upper_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:flash_hider/handguard",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:flash_hider/barrel",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:jam_nut/barrel",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:barrel/upper_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:charging_handle/upper_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:bolt_catch/lower_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:pistol_grip/lower_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:stock_strut/stock_body",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:stock_strut/stock_hinge",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:stock_hinge/lower_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:buttpad/stock_body",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:stock_latch/stock_body",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:selector_left/lower_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:selector_right/lower_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:selector_axle/lower_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:pivot_pin/lower_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:takedown_pin/lower_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:magazine_release_button/lower_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:magazine_release_lever/lower_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:bolt_release_right/lower_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:trigger/lower_receiver",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:magazine/magazine_release_button",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    },
+    {
+      "name": "no_interference:magazine/magazine_floorplate",
+      "passed": true,
+      "detail": null,
+      "value": null,
+      "measured": null,
+      "witness_mm": null,
+      "waived": null,
+      "skipped": null,
+      "poses": {
+        "evaluated": 1,
+        "distinct": 1,
+        "in_phase": 1,
+        "failed": 0
+      },
+      "worst_at": null
+    }
+  ],
+  "warnings": []
+}

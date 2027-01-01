@@ -40,9 +40,15 @@ Then open http://127.0.0.1:8140. The code is in [`demo/`](demo), and it uses the
 
 Side profiles were traced from drawings. Widths, relief depths, small radii, markings and the internals are estimates. This is display geometry for games and renders.
 
+## Source
+
+[`source/`](source) has everything used to make it: the build123d CAD, STEP and STL files, the Blood files for Bloodshot, the Blender file, the baking and export scripts, every CAD revision, and the code for both videos.
+
 ## Prompts
 
 - [One prompt](prompts/one-prompt.md): everything joined, plus what the first prompts missed. Start here.
 - [The original prompts](prompts/original-prompts.md): the ones I used, cleaned up.
+
+[MIT license](../LICENSE). It covers this work, not SIG SAUER's names and logos.
 
 Fan-made. Not affiliated with or endorsed by SIG SAUER. SIG SAUER and MPX are trademarks of their owner.

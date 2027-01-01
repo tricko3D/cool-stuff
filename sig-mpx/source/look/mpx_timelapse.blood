@@ -1,0 +1,446 @@
+/// MPX build timelapse. Gray solids with mesh lines: each CAD line of code, each revision, then the game mesh.
+/// Reads target/mpx/reel. Set load_from and load_to, in seconds, around the frames being rendered.
+namespace bloodshot.mpx_timelapse
+
+priv const REEL: str = "target/mpx/reel"
+priv const FIELD_OF_VIEW: f32 = 14.0
+priv const FRAME_WIDTH: f32 = 1920.0
+priv const CAD_HALF_LINE: f32 = 0.00027
+priv const LINE_LIFT: f32 = 0.00004
+priv const STRIP_WORDS: u64 = 19
+priv const LABEL: ui.Color = ui.Color.srgb(232u8, 232u8, 234u8, 1.0)
+priv const DETAIL: ui.Color = ui.Color.srgb(150u8, 152u8, 156u8, 1.0)
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+
+priv fn seconds(text: str) -> f32 { (std.num.parse_f64(text) ?? 0.0).to_f32() }
+
+priv fn nanoseconds(text: str) -> u64 { ((std.num.parse_f64(text) ?? 0.0) * 1000000000.0).to_u64() }
+
+@derive(Copy)
+priv struct Wipe { start_ns: u64, length_ns: u64 }
+
+@derive(Copy)
+priv struct View { eye: bloodshot.V3, aim: bloodshot.V3, span_mm: f32, opening: f32 }
+
+priv struct Caption { start_ns: u64, stage: str, part: str, code: str }
+
+@derive(Copy, Eq)
+priv enum Role { Body, Cutter, Game }
+
+@derive(Copy)
+priv struct Timing { start_ns: u64, end_ns: u64, morph_ns: u64, role: Role, wipe: Wipe }
+
+/// One deforming mesh. `offset` widens a line strip by its half width, capped by `cap`.
+/// With `spans`, one camera span in millimetres per frame, the strip keeps a constant width on screen.
+priv struct Shape {
+    timing: Timing
+    target: Vec<bloodshot.V3>
+    source: Vec<bloodshot.V3>
+    normal: Vec<bloodshot.V3>
+    offset: Vec<bloodshot.V3>
+    cap: Vec<f32>
+    spans: Vec<f32>
+}
+
+priv fn Shape.half_line(shape: Shape, t_ns: u64) -> f32 {
+    if shape.spans.len() == 0 { return CAD_HALF_LINE }
+    let frame = std.num.min((t_ns.to_f64() * 60.0 / 1000000000.0).to_u64(), shape.spans.len() - 1)
+    shape.spans[frame] * 0.00065 / FRAME_WIDTH
+}
+
+priv fn eased(t_ns: u64, start_ns: u64, length_ns: u64) -> f32 {
+    if t_ns >= start_ns + length_ns { return 1.0 }
+    if t_ns <= start_ns { return 0.0 }
+    let u = ((t_ns - start_ns).to_f64() / length_ns.to_f64()).to_f32()
+    u * u * (3.0 - 2.0 * u)
+}
+
+priv fn linear(t_ns: u64, start_ns: u64, length_ns: u64) -> f32 {
+    if t_ns <= start_ns { return 0.0 }
+    std.num.min(1.0, ((t_ns - start_ns).to_f64() / length_ns.to_f64()).to_f32())
+}
+
+priv fn is_wiping(wipe: Wipe, t_ns: u64) -> bool { t_ns > wipe.start_ns && t_ns < wipe.start_ns + wipe.length_ns }
+
+priv fn overlap(timing: Timing, p: bloodshot.V3, t_ns: u64) -> f32 {
+    let plane = 0.480 - 0.820 * linear(t_ns, timing.wipe.start_ns, timing.wipe.length_ns)
+    if timing.role is .Game { p.x - plane } else { plane - p.x }
+}
+
+priv fn crossing(a: bloodshot.V3, b: bloodshot.V3, a_side: f32, b_side: f32) -> bloodshot.V3 {
+    a.add(b.sub(a).mul(a_side / (a_side - b_side)))
+}
+
+impl bloodshot.PatchSource for Shape {
+    fn sample_vertex(shape: Shape, i: u64, t_ns: u64) -> bloodshot.PatchVertex {
+        let k = eased(t_ns, shape.timing.start_ns, shape.timing.morph_ns)
+        let to = shape.target[i]
+        let from = shape.source[i]
+        let p = from.add(to.sub(from).mul(k))
+        if shape.offset.len() == 0 { return bloodshot.PatchVertex { point: p, normal: shape.normal[i] } }
+        let shift = shape.offset[i].mul(std.num.min(shape.half_line(t_ns), shape.cap[i]))
+        if !is_wiping(shape.timing.wipe, t_ns) { return bloodshot.PatchVertex { point: p.add(shift), normal: shape.normal[i] } }
+        let corner = i % 4
+        let partner = if corner < 2 { i - corner + 1 - corner } else { i - corner + 5 - corner }
+        let side = overlap(shape.timing, p, t_ns)
+        let partner_side = overlap(shape.timing, shape.target[partner], t_ns)
+        let clipped = if side >= 0.0 {
+            p.add(shift)
+        } else if partner_side > 0.0 {
+            crossing(p, shape.target[partner], side, partner_side).add(shift)
+        } else {
+            shape.target[i - corner]
+        }
+        bloodshot.PatchVertex { point: clipped, normal: shape.normal[i] }
+    }
+}
+
+/// A settled surface clipped exactly at the wipe plane: four corners per triangle, unused corners repeated.
+priv struct Cut { timing: Timing, corners: Vec<bloodshot.V3>, normals: Vec<bloodshot.V3> }
+
+impl bloodshot.PatchSource for Cut {
+    fn sample_vertex(cut: Cut, i: u64, t_ns: u64) -> bloodshot.PatchVertex {
+        let base = i / 4 * 3
+        let wanted = i % 4
+        let found = 0u64
+        let point = cut.corners[base]
+        let normal = cut.normals[base]
+        for k in 0..3 {
+            let a = base + k
+            let b = base + (k + 1) % 3
+            let a_side = overlap(cut.timing, cut.corners[a], t_ns)
+            let b_side = overlap(cut.timing, cut.corners[b], t_ns)
+            if a_side >= 0.0 {
+                if found <= wanted {
+                    point = cut.corners[a]
+                    normal = cut.normals[a]
+                }
+                found += 1
+            }
+            if (a_side >= 0.0) != (b_side >= 0.0) {
+                if found <= wanted {
+                    point = crossing(cut.corners[a], cut.corners[b], a_side, b_side)
+                    normal = if a_side >= 0.0 { cut.normals[a] } else { cut.normals[b] }
+                }
+                found += 1
+            }
+        }
+        bloodshot.PatchVertex { point, normal }
+    }
+}
+
+priv fn cut_of(surface: Shape, indices: Vec<u32>) -> Cut {
+    let cut = Cut { timing: surface.timing, corners: [], normals: [] }
+    for index in indices {
+        cut.corners.push(surface.target[index.to_u64()])
+        cut.normals.push(surface.normal[index.to_u64()])
+    }
+    cut
+}
+
+priv fn Cut.resting(cut: Cut) -> bloodshot.Mesh3D {
+    let mesh = bloodshot.Mesh3D {}
+    for triangle in 0..(cut.corners.len() / 3) {
+        for corner in [0u64, 1u64, 2u64, 2u64] {
+            mesh.positions.push(cut.corners[triangle * 3 + corner])
+            mesh.normals.push(cut.normals[triangle * 3 + corner])
+            mesh.uvs.push(bloodshot.UV3D { u: 0.0, v: 0.0 })
+        }
+        let base = (triangle * 4).to_u32()
+        for corner in [0u32, 1u32, 2u32, 0u32, 2u32, 3u32] { mesh.indices.push(base + corner) }
+    }
+    mesh
+}
+
+priv struct Clip {
+    timing: Timing
+    side: f32
+    surface: Shape
+    surface_mesh: bloodshot.DynamicMesh3D
+    cut: Option<Cut>
+    cut_mesh: Option<bloodshot.DynamicMesh3D>
+    lines: Shape
+    lines_mesh: Option<bloodshot.DynamicMesh3D>
+}
+
+priv struct Request { file: str, timing: Timing, side: f32 }
+
+pub struct Timelapse {
+    priv clips: Vec<Clip>
+    priv views: Vec<View>
+    priv captions: Vec<Caption>
+    priv card: bloodshot.MeshId
+    priv sweep: bloodshot.MeshId
+    priv samples: u32
+}
+
+priv fn word(bytes: [u8], at: u64) -> u32 { std.bytes.load_u32_le(bytes, at * 4) }
+
+priv fn point(bytes: [u8], at: u64) -> bloodshot.V3 {
+    v(std.f32.from_bits(word(bytes, at)), std.f32.from_bits(word(bytes, at + 1)), std.f32.from_bits(word(bytes, at + 2)))
+}
+
+priv fn resting(shape: Shape, move indices: Vec<u32>) -> bloodshot.Mesh3D {
+    let mesh = bloodshot.Mesh3D { indices: move indices }
+    for i in 0..shape.target.len() {
+        let p = shape.target[i]
+        mesh.positions.push(if shape.offset.len() > 0 { p.add(shape.offset[i].mul(std.num.min(CAD_HALF_LINE, shape.cap[i]))) } else { p })
+        mesh.normals.push(shape.normal[i])
+        mesh.uvs.push(bloodshot.UV3D { u: 0.0, v: 0.0 })
+    }
+    mesh
+}
+
+priv fn empty_shape(timing: Timing) -> Shape {
+    Shape { timing, target: [], source: [], normal: [], offset: [], cap: [], spans: [] }
+}
+
+priv fn load_clip(mut g: bloodshot.Geometry3D, file: str, timing: Timing, side: f32, views: [View], with_cut: bool) -> Clip needs { std.sys.Fs } fails { bloodshot.Error } {
+    let raw = try { std.sys.Fs.read("$REEL/$file")? } catch {
+        std.sys.IoError { .. } => fail bloodshot.Error { kind: bloodshot.ErrorKind.Io, detail: "cannot read $REEL/$file" }
+    }
+    let bytes = raw.view_of()
+    let vertices = word(bytes, 0).to_u64()
+    let triangles = word(bytes, 1).to_u64()
+    let strips = word(bytes, 2).to_u64()
+    let surface = empty_shape(timing)
+    for i in 0..vertices {
+        let at = 3 + i * 9
+        surface.target.push(point(bytes, at))
+        surface.source.push(point(bytes, at + 3))
+        surface.normal.push(point(bytes, at + 6))
+    }
+    let corners = 3 + vertices * 9
+    let indices: Vec<u32> = []
+    for i in 0..(triangles * 3) { indices.push(word(bytes, corners + i)) }
+    let is_cut = with_cut && timing.end_ns > timing.wipe.start_ns
+    let cut: Option<Cut> = if is_cut { .Some(cut_of(surface, indices)) } else { .None }
+    let cut_mesh: Option<bloodshot.DynamicMesh3D> = if cut is .Some(ready) { .Some(g.add_dynamic_mesh(ready.resting(), false)?) } else { .None }
+    let surface_mesh = g.add_dynamic_mesh(resting(surface, move indices), false)?
+
+    let lines = empty_shape(timing)
+    if timing.role is .Game { for view in views { lines.spans.push(view.span_mm) } }
+    let strip_indices: Vec<u32> = []
+    let first_strip = corners + triangles * 3
+    for s in 0..strips {
+        let at = first_strip + s * STRIP_WORDS
+        let inward = point(bytes, at + 12)
+        let normal = point(bytes, at + 15)
+        let lift = normal.mul(LINE_LIFT)
+        let cap = std.f32.from_bits(word(bytes, at + 18))
+        for corner in 0..4 {
+            let far_end = corner == 1 || corner == 2
+            let end: u64 = if far_end { 3 } else { 0 }
+            lines.target.push(point(bytes, at + end).add(lift))
+            lines.source.push(point(bytes, at + 6 + end).add(lift))
+            lines.normal.push(normal)
+            lines.offset.push(if corner >= 2 { inward } else { v(0.0, 0.0, 0.0) })
+            lines.cap.push(cap)
+        }
+        let base = (s * 4).to_u32()
+        for corner in [0u32, 1u32, 2u32, 0u32, 2u32, 3u32] { strip_indices.push(base + corner) }
+    }
+    let lines_mesh: Option<bloodshot.DynamicMesh3D> = if strips > 0 {
+        .Some(g.add_dynamic_mesh(resting(lines, move strip_indices), false)?)
+    } else {
+        .None
+    }
+    Clip { timing, side, surface: move surface, surface_mesh, cut: move cut, cut_mesh, lines: move lines, lines_mesh }
+}
+
+priv fn role_of(code: str) -> Role {
+    if code == "2" { .Game } else if code == "1" { .Cutter } else { .Body }
+}
+
+priv fn clay(role: Role) -> bloodshot.Material3D {
+    let tone: f32 = if role is .Cutter { 0.74 } else { 0.46 }
+    bloodshot.Material3D { albedo: v(tone, tone * 1.01, tone * 1.03), roughness: 0.55, base_ior: 1.45 }
+}
+
+priv fn ink() -> bloodshot.Material3D {
+    bloodshot.Material3D { albedo: v(0.03, 0.031, 0.034), roughness: 1.0, base_ior: 1.0 }
+}
+
+priv fn view_at(views: [View], t_ns: u64) -> View {
+    let frame = t_ns.to_f64() * 60.0 / 1000000000.0
+    let index = std.num.min(frame.to_u64(), views.len - 2)
+    let k = std.num.min(1.0, (frame - index.to_f64()).to_f32())
+    let a = views[index]
+    let b = views[index + 1]
+    View {
+        eye: a.eye.add(b.eye.sub(a.eye).mul(k)), aim: a.aim.add(b.aim.sub(a.aim).mul(k))
+        span_mm: a.span_mm + (b.span_mm - a.span_mm) * k, opening: a.opening + (b.opening - a.opening) * k
+    }
+}
+
+priv fn Timelapse.light(r: Timelapse, look: View, mut stage: bloodshot.Stage) {
+    let up = v(0.0, 1.0, 0.0)
+    let side = look.eye.sub(look.aim).unit()
+    let right = up.cross(side).unit()
+    let near = v(side.x, 0.0, side.z).unit()
+    let key = look.aim.add(near.mul(1.25)).add(right.mul(-0.9)).add(up.mul(1.7))
+    let fill = look.aim.add(near.mul(1.7)).add(right.mul(1.5)).add(up.mul(0.5))
+    let rim = look.aim.add(near.mul(-1.1)).add(right.mul(0.7)).add(up.mul(1.5))
+    stage.scene3d.area_light(r.card, key, look.aim, up, 1.5, 1.0, v(1.0, 1.0, 1.0).mul(62.0))
+    stage.scene3d.area_light(r.card, fill, look.aim, up, 1.6, 1.6, v(1.0, 1.0, 1.0).mul(13.0))
+    stage.scene3d.area_light(r.card, rim, look.aim, up, 1.6, 0.6, v(1.0, 1.0, 1.0).mul(60.0))
+}
+
+priv fn Timelapse.place(r: Timelapse, clip: Clip, look: View, t_ns: u64, mut stage: bloodshot.Stage) {
+    let pose = bloodshot.Transform3D.at(v(0.0, clip.side * look.opening, 0.0))
+    let wiping = is_wiping(clip.timing.wipe, t_ns)
+    let is_settled = t_ns >= clip.timing.start_ns + clip.timing.morph_ns && !wiping
+    if is_settled {
+        stage.scene3d.instance(clip.surface_mesh.mesh, pose, clay(clip.timing.role))
+    } else if wiping && clip.cut is .Some(cut) && clip.cut_mesh is .Some(cut_mesh) {
+        stage.scene3d.dynamic_instance(cut_mesh, cut, t_ns, pose, clay(clip.timing.role))
+    } else {
+        stage.scene3d.dynamic_instance(clip.surface_mesh, clip.surface, t_ns, pose, clay(clip.timing.role))
+    }
+    let .Some(lines_mesh) = clip.lines_mesh else { return }
+    if is_settled && !(clip.timing.role is .Game) {
+        stage.scene3d.instance(lines_mesh.mesh, pose, ink())
+    } else {
+        stage.scene3d.dynamic_instance(lines_mesh, clip.lines, t_ns, pose, ink())
+    }
+}
+
+impl bloodshot.Painter for Timelapse {
+    fn draw(r: Timelapse, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+        let t = sample.t_ns
+        let look = view_at(r.views.view_of(), t)
+        let distance = look.eye.sub(look.aim).length()
+        stage.scene3d.begin(
+            bloodshot.Camera3D { eye: look.eye, target: look.aim, fov_y_deg: FIELD_OF_VIEW * 0.5665, focus_distance: distance },
+            bloodshot.Trace3D {
+                sample_key: .Some(7u64), spp: r.samples, bounces: 2u32, denoise_passes: 0u32
+                environment: v(0.05, 0.052, 0.056), zenith: v(0.10, 0.104, 0.11)
+            },
+        )
+        stage.scene3d.instance(r.sweep, bloodshot.Transform3D.at(v(0.0, -0.36, 0.0)), bloodshot.Material3D { albedo: v(0.026, 0.027, 0.030), roughness: 0.95 })
+        r.light(look, mut stage)
+        for i in 0..r.clips.len() {
+            if t >= r.clips[i].timing.start_ns && t < r.clips[i].timing.end_ns { r.place(r.clips[i], look, t, mut stage) }
+        }
+        stage.set_cinema_grade(bloodshot.gpu.CinemaGrade.studio_neutral())
+        view.stack("captions", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            let current: Option<u64> = .None
+            for i in 0..r.captions.len() { if r.captions[i].start_ns <= t { current = .Some(i) } }
+            if current is .Some(i) {
+                let stage_ink = LABEL.with_alpha(r.presence(i, t, { c => c.stage.len() > 0 }))
+                let part_ink = DETAIL.with_alpha(r.presence(i, t, { c => c.part.len() > 0 }))
+                let code_ink = DETAIL.with_alpha(r.presence(i, t, { c => c.code.len() > 0 }))
+                let caption = r.captions[i]
+                if caption.stage.len() > 0 {
+                    bloodshot.draw_text(mut v, mut stage, "stage", caption.stage, bloodshot.TextSpec { x: 32.0, y: 490.0, size_pt: 15.0, ink: stage_ink })
+                }
+                if caption.part.len() > 0 {
+                    bloodshot.draw_text(mut v, mut stage, "part", caption.part, bloodshot.TextSpec { x: 164.0, y: 490.0, size_pt: 15.0, ink: part_ink })
+                }
+                if caption.code.len() > 0 {
+                    bloodshot.draw_text(mut v, mut stage, "code", caption.code, bloodshot.TextSpec { x: 32.0, y: 512.0, size_pt: 11.0, face: ui.FACE_MONO, ink: code_ink })
+                }
+            }
+        }
+    }
+}
+
+priv fn Timelapse.presence(r: Timelapse, current: u64, t_ns: u64, shows: Caption -> bool) -> f32 {
+    let level: f32 = 1.0
+    let fade = bloodshot.ms(300)
+    for i in 0..r.captions.len() {
+        let change = r.captions[i].start_ns
+        if change + fade < t_ns || change > t_ns + fade { continue }
+        let was_shown = i > 0 && shows(r.captions[i - 1])
+        let is_shown = shows(r.captions[i])
+        if is_shown && !was_shown && i <= current { level = std.num.min(level, bloodshot.ramp(t_ns, change, fade)) }
+        if was_shown && !is_shown && i > current { level = std.num.min(level, bloodshot.ramp(change, t_ns, fade)) }
+    }
+    level
+}
+
+@derive(Copy)
+priv struct Settings { from_ns: u64, to_ns: u64, samples: u32 }
+
+priv fn controls(mut params: bloodshot.FilmParams) -> Settings fails { bloodshot.Error } {
+    let from = params.float(bloodshot.FloatParam {
+        name: "load_from", domain: .Look, initial: 0.0, min: 0.0, max: 100.0, help: "First second whose geometry is loaded"
+    })?
+    let to = params.float(bloodshot.FloatParam {
+        name: "load_to", domain: .Look, initial: 1.0, min: 0.0, max: 100.0, help: "Last second whose geometry is loaded"
+    })?
+    let samples = params.float(bloodshot.FloatParam {
+        name: "samples", domain: .Look, initial: 48.0, min: 1.0, max: 1024.0, help: "Light paths traced per pixel"
+    })?
+    Settings { from_ns: (from * 1000000000.0).to_u64(), to_ns: (to * 1000000000.0).to_u64(), samples: samples.to_u32() }
+}
+
+priv fn film(settings: Settings) -> bloodshot.Scene<Timelapse> needs { std.sys.Fs } fails { bloodshot.Error } {
+    let text = try { std.sys.Fs.read_text("$REEL/reel.txt")? } catch {
+        std.sys.IoError { .. } => fail bloodshot.Error { kind: bloodshot.ErrorKind.Io, detail: "cannot read $REEL/reel.txt" }
+        std.Malformed { .. } => fail bloodshot.Error { kind: bloodshot.ErrorKind.Io, detail: "$REEL/reel.txt is not UTF-8 text" }
+    }
+    let g = bloodshot.Geometry3D {}
+    let clips: Vec<Clip> = []
+    let views: Vec<View> = []
+    let captions: Vec<Caption> = []
+    let pending: Vec<Request> = []
+    let wipe = Wipe { start_ns: 0, length_ns: 1 }
+    let lines = text.lines()
+    for line in lines {
+        let words: Vec<str> = []
+        for token in line.split(if line.starts_with("text ") { "\t" } else { " " }) { words.push(token.clone()) }
+        if line.starts_with("wipe ") {
+            wipe = Wipe { start_ns: nanoseconds(words[1]), length_ns: nanoseconds(words[2]) }
+        } else if line.starts_with("view ") {
+            let n: Vec<f32> = []
+            for i in 1..9 { n.push(seconds(words[i])) }
+            views.push(View { eye: v(n[0], n[1], n[2]), aim: v(n[3], n[4], n[5]), span_mm: n[6] * 1000.0, opening: n[7] })
+        } else if line.starts_with("text ") {
+            captions.push(Caption { start_ns: nanoseconds(words[0][5..words[0].len()]), stage: words[1].clone(), part: words[2].clone(), code: words[3].clone() })
+        } else if line.starts_with("clip ") {
+            let timing = Timing { start_ns: nanoseconds(words[2]), end_ns: nanoseconds(words[3]), morph_ns: nanoseconds(words[4]), role: role_of(words[6]), wipe }
+            if timing.start_ns <= settings.to_ns && timing.end_ns >= settings.from_ns {
+                pending.push(Request { file: words[1].clone(), timing, side: seconds(words[5]) })
+            }
+        }
+    }
+    for request in pending { clips.push(load_clip(mut g, request.file, request.timing, request.side, views.view_of(), settings.from_ns < wipe.start_ns + wipe.length_ns && settings.to_ns > wipe.start_ns)?) }
+    let duration = ((views.len() - 1).to_f64() * 1000000000.0 / 60.0).to_u64()
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Build")
+    seq.seek(duration)
+    let rig = Timelapse {
+        clips: move clips, views: move views, captions: move captions, samples: settings.samples
+        card: g.add(bloodshot.Mesh3D.panel()), sweep: g.add(bloodshot.Mesh3D.cyclorama(30.0, 10.0, -6.0, 3.0, 12.0))
+    }
+    bloodshot.Scene<Timelapse> {
+        title: "MPX timelapse", duration_ns: duration, rig: move rig, geometry: move g
+        spec: bloodshot.CanvasSpec.hd1080p60(), tl: seq.compile_timeline()?, audio: []
+    }
+}
+
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        let settings = controls(mut params)?
+        let .Some(options) = params.finish()? else { return 0u8 }
+        bloodshot.run_scene_cli(film(settings)?, options)
+    } catch {
+        e => {
+            std.sys.Stdio.eprintln("bloodshot error [${e.kind}]: ${e.detail}")
+            1u8
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        run(std.os.args())
+    }
+}

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SIG MPX demo film</title>
+<script type="importmap">{"imports": {"three": "./three/build/three.module.js", "three/addons/": "./three/examples/jsm/"}}</script>
+<style>
+  body { margin: 0; background: #0d0f12; }
+  #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #0d0f12; }
+  #stage, #stage canvas, #lines { position: absolute; inset: 0; width: 1920px; height: 1080px; display: block; }
+  #caption { position: absolute; right: 96px; bottom: 80px; margin: 0; font: 500 52px/1.2 Inter, sans-serif; color: #f2f4f7; opacity: 0; }
+  #lines line { stroke: #c9ced6; stroke-width: 1.5; opacity: 0; }
+  .label { position: absolute; left: 0; top: 0; margin: 0; padding: 4px 10px; font: 400 32px/1.2 Inter, sans-serif; color: #f2f4f7; background: #0d0f12; white-space: nowrap; opacity: 0; }
+</style>
+</head>
+<body>
+  <div id="root" data-composition-id="sigmox" data-start="0" data-duration="19.8" data-width="1920" data-height="1080" data-fps="30" data-no-timeline>
+    <div id="stage" data-layout-allow-overflow></div>
+    <div id="labels">
+      <svg id="lines" viewBox="0 0 1920 1080" aria-hidden="true">
+        <line />
+        <line />
+        <line />
+        <line />
+        <line />
+        <line />
+        <line />
+        <line />
+        <line />
+        <line />
+        <line />
+        <line />
+        <line />
+        <line />
+        <line />
+      </svg>
+      <p class="label" id="label-flash_hider" data-part="flash_hider" data-across="-40" data-down="90" data-shows="12.40" data-hides="14.3">Flash hider</p>
+      <p class="label" id="label-handguard" data-part="handguard" data-across="0" data-down="-90" data-shows="12.44" data-hides="14.3">Handguard</p>
+      <p class="label" id="label-barrel" data-part="barrel" data-across="-50" data-down="70" data-shows="12.48" data-hides="14.3">Barrel</p>
+      <p class="label" id="label-upper_receiver" data-part="upper_receiver" data-across="330" data-down="60" data-shows="12.52" data-hides="14.3">Upper receiver</p>
+      <p class="label" id="label-charging_handle" data-part="charging_handle" data-across="230" data-down="-10" data-shows="12.56" data-hides="14.3">Charging handle</p>
+      <p class="label" id="label-lower_receiver" data-part="lower_receiver" data-across="-260" data-down="70" data-shows="12.60" data-hides="14.3">Lower receiver</p>
+      <p class="label" id="label-magazine" data-part="magazine" data-across="-190" data-down="-60" data-shows="12.64" data-hides="14.3">Magazine</p>
+      <p class="label" id="label-pistol_grip" data-part="pistol_grip" data-across="170" data-down="60" data-shows="12.68" data-hides="14.3">Pistol grip</p>
+      <p class="label" id="label-stock_body" data-part="stock_body" data-across="0" data-down="-110" data-shows="12.72" data-hides="14.3">Stock</p>
+      <p class="label" id="label-recoil_guide" data-part="recoil_guide" data-across="400" data-down="-40" data-shows="14.66" data-hides="16.5">Recoil springs</p>
+      <p class="label" id="label-bolt_carrier" data-part="bolt_carrier" data-across="70" data-down="130" data-shows="14.70" data-hides="16.5">Bolt carrier</p>
+      <p class="label" id="label-bolt" data-part="bolt" data-across="-20" data-down="130" data-shows="14.74" data-hides="16.5">Bolt</p>
+      <p class="label" id="label-firing_pin" data-part="firing_pin" data-across="-190" data-down="40" data-shows="14.78" data-hides="16.5">Firing pin</p>
+      <p class="label" id="label-operating_rod" data-part="operating_rod" data-across="-90" data-down="-90" data-shows="14.82" data-hides="16.5">Operating rod</p>
+      <p class="label" id="label-recoil_buffer" data-part="recoil_buffer" data-across="110" data-down="80" data-shows="14.86" data-hides="16.5">Buffer</p>
+      <p id="caption">Every part is its own model</p>
+    </div>
+    <audio id="gun-sound" src="assets/sigmox-sound.wav" data-start="0" data-duration="19.8" data-track-index="1" data-volume="1"></audio>
+  </div>
+  <script type="module" src="film/main.js"></script>
+</body>
+</html>

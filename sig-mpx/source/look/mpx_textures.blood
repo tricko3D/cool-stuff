@@ -1,0 +1,426 @@
+/// Authors the MPX PBR texture sets from baked surface maps.
+/// Reads target/mpx/maps/<set>_{position,masks,normal,ao}.u16 and grip_panel.f32 (x, z pairs in mm),
+/// and writes <set>_{albedo,orm,normal}.png.
+namespace bloodshot.mpx_textures
+
+priv const SIZE: u32 = 4096u32
+priv const MAP_DIR: str = "target/mpx/maps"
+priv const POSITION_EXTENT_MM: f32 = 750.0
+priv const EDGE_WEAR_GAIN: f32 = 1.7
+
+@derive(Copy, Eq)
+priv enum Micro { Blasted, Moulded, Leather, Stippled, Smoked, Turned, Milled, Phosphate, Rubber }
+
+@derive(Copy)
+priv struct Finish {
+    color: bloodshot.V3
+    metallic: f32
+    roughness: f32
+    burnished_color: bloodshot.V3
+    burnished_roughness: f32
+    bare_color: bloodshot.V3
+    bare_metallic: f32
+    bare_roughness: f32
+    wear: f32
+    lint: f32
+    micro: Micro
+}
+
+@derive(Copy)
+priv struct Texel { color: bloodshot.V3, occlusion: f32, roughness: f32, metallic: f32 }
+
+@derive(Copy)
+priv enum Output { Albedo, Orm, Normal }
+
+priv struct Author {
+    priv position: Vec<u8>
+    priv masks: Vec<u8>
+    priv normal: Vec<u8>
+    priv occlusion: Vec<u8>
+    priv grip_panel: Vec<f32>
+    priv output: Output
+}
+
+priv fn grey(value: f32) -> bloodshot.V3 { bloodshot.v3(value, value, value) }
+
+priv fn mix(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+
+priv fn blend(a: bloodshot.V3, b: bloodshot.V3, t: f32) -> bloodshot.V3 {
+    bloodshot.v3(mix(a.x, b.x, t), mix(a.y, b.y, t), mix(a.z, b.z, t))
+}
+
+priv fn ramp(low: f32, high: f32, value: f32) -> f32 {
+    let t = ui.clamp01((value - low) / (high - low))
+    t * t * (3.0 - 2.0 * t)
+}
+
+priv fn channel(data: [u8], channels: u64, x: u32, y: u32, index: u64) -> f32 {
+    let at = ((y.to_u64() * SIZE.to_u64() + x.to_u64()) * channels + index) * 2u64
+    (data[at].to_f32() + data[at + 1u64].to_f32() * 256.0) / 65535.0
+}
+
+priv fn anodized() -> Finish {
+    Finish {
+        color: bloodshot.v3(0.0215, 0.0222, 0.0246), metallic: 0.0, roughness: 0.47
+        burnished_color: bloodshot.v3(0.040, 0.041, 0.044), burnished_roughness: 0.33
+        bare_color: bloodshot.v3(0.50, 0.505, 0.52), bare_metallic: 1.0, bare_roughness: 0.38
+        wear: 0.50, lint: 0.25, micro: .Blasted
+    }
+}
+
+priv fn polymer(micro: Micro) -> Finish {
+    Finish {
+        color: bloodshot.v3(0.0165, 0.0169, 0.0182), metallic: 0.0, roughness: 0.47
+        burnished_color: bloodshot.v3(0.026, 0.0265, 0.028), burnished_roughness: 0.31
+        bare_color: bloodshot.v3(0.036, 0.0365, 0.038), bare_metallic: 0.0, bare_roughness: 0.42
+        wear: 0.75, lint: 0.7, micro
+    }
+}
+
+priv fn smoked_polymer() -> Finish {
+    Finish {
+        color: bloodshot.v3(0.88, 0.87, 0.85), metallic: 0.0, roughness: 0.24
+        burnished_color: bloodshot.v3(0.86, 0.855, 0.84), burnished_roughness: 0.34
+        bare_color: bloodshot.v3(0.80, 0.79, 0.77), bare_metallic: 0.0, bare_roughness: 0.52
+        wear: 0.5, lint: 0.0, micro: .Smoked
+    }
+}
+
+priv fn nitrided(micro: Micro) -> Finish {
+    Finish {
+        color: bloodshot.v3(0.054, 0.0525, 0.0515), metallic: 1.0, roughness: 0.38
+        burnished_color: bloodshot.v3(0.115, 0.112, 0.109), burnished_roughness: 0.28
+        bare_color: bloodshot.v3(0.42, 0.412, 0.40), bare_metallic: 1.0, bare_roughness: 0.27
+        wear: 0.7, lint: 0.1, micro
+    }
+}
+
+priv fn parkerized() -> Finish {
+    Finish {
+        color: bloodshot.v3(0.050, 0.0495, 0.0485), metallic: 0.80, roughness: 0.60
+        burnished_color: bloodshot.v3(0.105, 0.103, 0.10), burnished_roughness: 0.40
+        bare_color: bloodshot.v3(0.40, 0.39, 0.375), bare_metallic: 1.0, bare_roughness: 0.34
+        wear: 0.6, lint: 0.1, micro: .Phosphate
+    }
+}
+
+priv fn rubber() -> Finish {
+    Finish {
+        color: bloodshot.v3(0.0165, 0.0162, 0.016), metallic: 0.0, roughness: 0.82
+        burnished_color: bloodshot.v3(0.023, 0.0226, 0.0222), burnished_roughness: 0.66
+        bare_color: bloodshot.v3(0.030, 0.0295, 0.029), bare_metallic: 0.0, bare_roughness: 0.70
+        wear: 0.4, lint: 1.0, micro: .Rubber
+    }
+}
+
+priv fn bare_steel() -> Finish {
+    Finish {
+        color: bloodshot.v3(0.17, 0.167, 0.162), metallic: 1.0, roughness: 0.42
+        ..nitrided(.Turned)
+    }
+}
+
+priv fn Author.point_mm(a: Author, x: u32, y: u32) -> bloodshot.V3 {
+    let data = a.position.view_of()
+    bloodshot.v3(
+        channel(data, 3u64, x, y, 0u64) * POSITION_EXTENT_MM - 300.0,
+        channel(data, 3u64, x, y, 1u64) * POSITION_EXTENT_MM - 50.0,
+        channel(data, 3u64, x, y, 2u64) * POSITION_EXTENT_MM - 250.0,
+    )
+}
+
+priv fn cloud(seed: u32, p: bloodshot.V3, size_mm: f32, octaves: u32) -> f32 {
+    bloodshot.Noise { seed }.fbm3(p.x / size_mm, p.y / size_mm, p.z / size_mm, octaves)
+}
+
+priv const STEEL_INSERTS: [(f32, f32, f32, f32); 4] = [
+    (103.5, -32.8, 1.62, 1.0), (81.5, -40.7, 1.62, 1.0), (103.3, -31.2, 1.62, -1.0), (82.3, -39.4, 1.62, -1.0),
+]
+priv const SLING_SOCKET: (f32, f32, f32) = (-235.4, -13.3, 6.9)
+priv const BORE_PARTS_RADIUS_MM: f32 = 14.5
+priv const PAD_FLOOR_HALF_WIDTH_MM: f32 = 12.0
+
+priv fn within(p: bloodshot.V3, x: f32, z: f32, radius: f32) -> bool {
+    let dx = p.x - x
+    let dz = p.z - z
+    dx * dx + dz * dz < radius * radius
+}
+
+priv fn is_receiver_screw(p: bloodshot.V3) -> bool {
+    p.y > 19.2 && p.x > 126.0 && p.x < 141.6 && p.z > 6.8 && p.z < 14.8
+}
+
+priv fn is_steel_insert(p: bloodshot.V3) -> bool {
+    for i in 0u64..4u64 {
+        let pin = STEEL_INSERTS[i]
+        if p.y * pin.3 > 15.0 && within(p, pin.0, pin.1, pin.2) { return true }
+    }
+    false
+}
+
+priv fn is_pad_floor(p: bloodshot.V3) -> bool {
+    p.x < -150.0 && std.f32.abs(std.f32.abs(p.y) - PAD_FLOOR_HALF_WIDTH_MM) < 0.08
+}
+
+priv fn finish_at(code: f32, p: bloodshot.V3) -> Finish {
+    if code < 0.3 { return if is_steel_insert(p) { bare_steel() } else { anodized() } }
+    if code < 0.45 {
+        if p.x < -200.0 && within(p, SLING_SOCKET.0, SLING_SOCKET.1, SLING_SOCKET.2) { return nitrided(.Turned) }
+        return if is_pad_floor(p) { polymer(.Leather) } else { polymer(.Moulded) }
+    }
+    if code < 0.55 { return smoked_polymer() }
+    if code < 0.7 {
+        if is_receiver_screw(p) { return bare_steel() }
+        let round = p.x > 150.0 && p.y * p.y + p.z * p.z < BORE_PARTS_RADIUS_MM * BORE_PARTS_RADIUS_MM
+        return if round { nitrided(.Turned) } else { nitrided(.Milled) }
+    }
+    if code < 0.9 { parkerized() } else { rubber() }
+}
+
+priv fn near(p: bloodshot.V3, x: f32, z: f32, reach: f32) -> f32 {
+    let dx = p.x - x
+    let dz = p.z - z
+    1.0 - ramp(reach * 0.35, reach, std.f32.sqrt(dx * dx + dz * dz))
+}
+
+priv fn handling(p: bloodshot.V3) -> f32 {
+    let magwell = near(p, 160.0, -85.0, 34.0)
+    let controls = near(p, 125.0, -28.0, 26.0)
+    let selector = near(p, 52.0, -34.0, 20.0)
+    let muzzle = near(p, 395.0, 0.0, 34.0)
+    let charging = near(p, 5.0, 31.0, 30.0)
+    0.32 * std.num.max<f32>(std.num.max<f32>(magwell, controls), std.num.max<f32>(selector, std.num.max<f32>(muzzle, charging)))
+}
+
+priv fn scratches(p: bloodshot.V3) -> f32 {
+    let noise = bloodshot.Noise { seed: 31u32 }
+    let along = p.x * 0.94 + p.z * 0.34
+    let across = p.z * 0.94 - p.x * 0.34
+    let line = noise.fbm3(along / 16.0, across / 0.42, p.y / 5.0, 1u32)
+    ramp(0.52, 0.72, line)
+}
+
+priv fn signed_depth(outline: [f32], x: f32, z: f32) -> f32 {
+    let count = outline.len() / 2u64
+    let nearest = 1.0e6f32
+    let inside = false
+    for i in 0u64..count {
+        let j = (i + 1u64) % count
+        let ax = outline[i * 2u64]
+        let az = outline[i * 2u64 + 1u64]
+        let bx = outline[j * 2u64]
+        let bz = outline[j * 2u64 + 1u64]
+        if (az > z) != (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax { inside = !inside }
+        let ex = bx - ax
+        let ez = bz - az
+        let t = ui.clamp01(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))
+        let away_x = x - ax - ex * t
+        let away_z = z - az - ez * t
+        nearest = std.num.min<f32>(nearest, away_x * away_x + away_z * away_z)
+    }
+    if inside { std.f32.sqrt(nearest) } else { -std.f32.sqrt(nearest) }
+}
+
+priv fn Author.panel(a: Author, code: f32, p: bloodshot.V3) -> f32 {
+    if code < 0.3 || code > 0.45 || p.x < -10.0 || p.x > 45.0 { return 0.0 }
+    ramp(0.5, 1.3, signed_depth(a.grip_panel.view_of(), p.x, p.z))
+}
+
+priv fn cells(seed: u32, p: bloodshot.V3, size_mm: f32, bend: f32) -> bloodshot.NoiseCell {
+    let warp_x = cloud(seed + 1u32, p, size_mm * 1.7, 1u32) * bend
+    let warp_z = cloud(seed + 2u32, p, size_mm * 1.7, 1u32) * bend
+    bloodshot.Noise { seed }.worley3((p.x + warp_x) / size_mm, (p.y + warp_x - warp_z) / size_mm, (p.z + warp_z) / size_mm)
+}
+
+priv fn stipple(p: bloodshot.V3) -> f32 {
+    let gaps = ramp(0.05, 0.30, cells(23u32, p, 0.74, 0.55).f2_minus_f1.value)
+    gaps * (0.72 + 0.45 * cloud(29u32, p, 0.95, 2u32))
+}
+
+priv fn leather(p: bloodshot.V3) -> f32 {
+    let creases = ramp(0.0, 0.34, cells(37u32, p, 0.95, 1.1).f2_minus_f1.value)
+    0.5 * creases + 0.6 * cloud(41u32, p, 1.0, 2u32)
+}
+
+priv fn relief_mm(p: bloodshot.V3, micro: Micro) -> f32 {
+    match micro {
+        .Blasted => 0.021 * cloud(11u32, p, 0.34, 2u32) - 0.010 * ramp(0.22, 0.5, cloud(13u32, p, 0.8, 1u32))
+        .Moulded => 0.040 * cells(17u32, p, 0.60, 0.3).f1.value + 0.020 * cloud(19u32, p, 1.1, 2u32)
+        .Leather => 0.095 * leather(p) + 0.012 * cloud(11u32, p, 0.36, 1u32)
+        .Stippled => 0.17 * stipple(p) + 0.012 * cloud(11u32, p, 0.36, 1u32)
+        .Smoked => 0.0015 * cloud(43u32, p, 0.9, 2u32)
+        .Turned => 0.0105 * bloodshot.Noise { seed: 47u32 }.fbm3(p.x / 0.30, p.y / 26.0, p.z / 26.0, 2u32) + 0.002 * cloud(11u32, p, 0.4, 1u32)
+        .Milled => 0.008 * bloodshot.Noise { seed: 53u32 }.fbm3(p.x / 7.0, p.y / 0.5, p.z / 0.34, 2u32) + 0.013 * cloud(11u32, p, 0.42, 2u32)
+        .Phosphate => 0.045 * cells(59u32, p, 0.42, 0.2).f1.value
+        .Rubber => 0.055 * cloud(61u32, p, 0.7, 3u32)
+    }
+}
+
+priv fn height_mm(p: bloodshot.V3, micro: Micro, panel: f32) -> f32 {
+    let base = relief_mm(p, micro)
+    if panel <= 0.0 { base } else { mix(base, relief_mm(p, .Stippled), panel) }
+}
+
+priv fn hollow(p: bloodshot.V3, micro: Micro, panel: f32) -> f32 {
+    if panel > 0.5 { return 1.0 - ramp(0.1, 0.6, stipple(p)) }
+    match micro {
+        .Leather => 0.7 * (1.0 - ramp(0.1, 0.6, leather(p)))
+        _ => 0.0
+    }
+}
+
+priv fn lint(p: bloodshot.V3) -> f32 {
+    let fleck = cells(67u32, p, 4.2, 1.6)
+    1.0 - ramp(0.018, 0.040, fleck.f1.value)
+}
+
+priv fn soot(p: bloodshot.V3) -> f32 {
+    if p.y * p.y + p.z * p.z > 13.0 * 13.0 { return 0.0 }
+    ramp(352.0, 402.0, p.x + 6.0 * cloud(71u32, p, 9.0, 2u32))
+}
+
+priv fn Author.edge_support(a: Author, x: u32, y: u32) -> f32 {
+    let masks = a.masks.view_of()
+    if channel(masks, 3u64, x, y, 0u64) < 0.05 { return 0.0 }
+    let neighbours = 0.0f32
+    for row in 0u32..5u32 {
+        for column in 0u32..5u32 {
+            let nx = std.num.min<u32>(std.num.max<u32>(x + column, 2u32) - 2u32, SIZE - 1u32)
+            let ny = std.num.min<u32>(std.num.max<u32>(y + row, 2u32) - 2u32, SIZE - 1u32)
+            if channel(masks, 3u64, nx, ny, 0u64) > 0.05 { neighbours = neighbours + 1.0 }
+        }
+    }
+    ramp(5.0, 11.0, neighbours)
+}
+
+priv fn Author.surface(a: Author, x: u32, y: u32) -> Texel {
+    let masks = a.masks.view_of()
+    let edge = channel(masks, 3u64, x, y, 0u64) * a.edge_support(x, y)
+    let code = channel(masks, 3u64, x, y, 1u64)
+    let occlusion = channel(a.occlusion.view_of(), 1u64, x, y, 0u64)
+    let p = a.point_mm(x, y)
+    let finish = finish_at(code, p)
+    let panel = a.panel(code, p)
+    let see_through = finish.micro == .Smoked
+
+    let broad = cloud(3u32, p, 24.0, 3u32)
+    let fine = cloud(5u32, p, 1.6, 3u32)
+    let exposed = ramp(0.45, 0.9, occlusion)
+    let contact = ramp(0.02, 0.42, cloud(7u32, p, 38.0, 2u32) + handling(p))
+    let use = finish.wear * exposed * mix(0.15, 1.0, contact)
+    let rub = edge * EDGE_WEAR_GAIN + 0.14 * broad + 0.30 * fine
+    let burnished = ramp(0.12, 0.42, rub) * exposed * mix(0.35, 1.0, contact)
+    let bare = ramp(0.34, 0.60, rub) * use
+    let scratch = scratches(p) * contact * exposed * 0.32 * finish.wear
+    let grime = ramp(0.12, 0.75, (1.0 - occlusion) + 0.16 * broad + 0.10 * fine)
+    let smudge = ramp(0.10, 0.45, cloud(73u32, p, 11.0, 4u32)) * (0.35 + 0.65 * contact)
+    let gap = hollow(p, finish.micro, panel)
+    let carbon = soot(p)
+
+    let clean = finish.color.mul(1.0 + 0.11 * broad + 0.07 * fine)
+    let cavity = if see_through { 1.0 } else { mix(0.30, 1.0, ramp(0.25, 0.88, occlusion)) * (1.0 - 0.45 * gap) }
+    let dusty = blend(clean.mul(cavity), bloodshot.v3(0.034, 0.0315, 0.028), if see_through { 0.0 } else { grime * 0.14 + gap * 0.10 })
+    let handled = blend(dusty, finish.burnished_color, std.num.max<f32>(burnished * 0.75, scratch))
+    let rubbed = blend(handled, finish.bare_color.mul(1.0 + 0.12 * fine), bare)
+    let sooted = blend(rubbed, bloodshot.v3(0.020, 0.0185, 0.017), carbon * 0.62 * (1.0 - 0.6 * bare))
+    let fleck = lint(p) * finish.lint * (1.0 - bare)
+    let color = blend(sooted, bloodshot.v3(0.16, 0.155, 0.145), fleck * 0.55)
+
+    let satin = finish.roughness + 0.07 * broad + 0.06 * fine + 0.20 * grime + 0.16 * gap - 0.09 * smudge
+    let polished = mix(satin, finish.burnished_roughness, std.num.max<f32>(burnished * 0.8, scratch))
+    let roughness = mix(mix(polished, finish.bare_roughness + 0.08 * fine, bare), 0.78, carbon * 0.6)
+    let metallic = mix(finish.metallic, finish.bare_metallic, bare) * (1.0 - 0.25 * grime * (1.0 - bare)) * (1.0 - 0.6 * carbon)
+    Texel { color, occlusion, roughness: std.num.clamp<f32>(roughness + 0.2 * fleck, 0.08, 1.0), metallic }
+}
+
+priv fn Author.slope(a: Author, x0: u32, y0: u32, x1: u32, y1: u32, micro: Micro, code: f32) -> f32 {
+    let from = a.point_mm(x0, y0)
+    let to = a.point_mm(x1, y1)
+    let reach = to.sub(from).length()
+    if reach < 0.02 || reach > 0.8 { return 0.0 }
+    (height_mm(to, micro, a.panel(code, to)) - height_mm(from, micro, a.panel(code, from))) / reach
+}
+
+priv fn Author.bumped_normal(a: Author, x: u32, y: u32) -> bloodshot.V3 {
+    let data = a.normal.view_of()
+    let base = bloodshot.v3(
+        channel(data, 3u64, x, y, 0u64) * 2.0 - 1.0,
+        channel(data, 3u64, x, y, 1u64) * 2.0 - 1.0,
+        channel(data, 3u64, x, y, 2u64) * 2.0 - 1.0,
+    )
+    let code = channel(a.masks.view_of(), 3u64, x, y, 1u64)
+    if code < 0.1 { return base }
+    let micro = finish_at(code, a.point_mm(x, y)).micro
+    let left = if x > 0u32 { x - 1u32 } else { x }
+    let right = if x + 1u32 < SIZE { x + 1u32 } else { x }
+    let above = if y > 0u32 { y - 1u32 } else { y }
+    let below = if y + 1u32 < SIZE { y + 1u32 } else { y }
+    let across = a.slope(left, y, right, y, micro, code)
+    let upward = a.slope(x, below, x, above, micro, code)
+    bloodshot.v3(base.x - across, base.y - upward, base.z).unit()
+}
+
+impl bloodshot.PixelKernel<bloodshot.Rgba2D> for Author {
+    fn eval(kernel: Author, x: u32, y: u32) -> bloodshot.Rgba2D {
+        match kernel.output {
+            .Albedo => {
+                let t = kernel.surface(x, y)
+                bloodshot.Rgba2D { r: t.color.x, g: t.color.y, b: t.color.z, a: 1.0 }
+            }
+            .Orm => {
+                let t = kernel.surface(x, y)
+                bloodshot.Rgba2D { r: t.occlusion, g: t.roughness, b: t.metallic, a: 1.0 }
+            }
+            .Normal => {
+                let n = kernel.bumped_normal(x, y)
+                bloodshot.Rgba2D { r: n.x * 0.5 + 0.5, g: n.y * 0.5 + 0.5, b: n.z * 0.5 + 0.5, a: 1.0 }
+            }
+        }
+    }
+}
+
+priv fn load_outline(path: str) -> Vec<f32> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let data = std.sys.Fs.read(path)?
+    let values: Vec<f32> = []
+    for i in 0u64..data.len() / 4u64 {
+        let at = i * 4u64
+        let bits = data[at].to_u32() | (data[at + 1u64].to_u32() << 8u32) | (data[at + 2u64].to_u32() << 16u32) | (data[at + 3u64].to_u32() << 24u32)
+        values.push(std.f32.from_bits(bits))
+    }
+    values
+}
+
+priv fn load(set: str, map: str) -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.read("${MAP_DIR}/${set}_${map}.u16")?
+}
+
+priv fn write(set: str, name: str, rgba: [u8]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.write_atomic("${MAP_DIR}/${set}_${name}.png", bloodshot.measure.encode_png_rgba(SIZE, SIZE, rgba).view_of())?
+}
+
+priv fn author(set: str) needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError } {
+    let kernel = Author {
+        position: load(set, "position")?, masks: load(set, "masks")?
+        normal: load(set, "normal")?, occlusion: load(set, "ao")?
+        grip_panel: load_outline("${MAP_DIR}/grip_panel.f32")?, output: .Albedo
+    }
+    write(set, "albedo", bloodshot.Color2D.bake_par(SIZE, SIZE, kernel).to_srgb_rgba8().view_of())?
+    kernel.output = .Orm
+    write(set, "orm", bloodshot.Color2D.bake_par(SIZE, SIZE, kernel).to_linear_rgba8().view_of())?
+    kernel.output = .Normal
+    write(set, "normal", bloodshot.Color2D.bake_par(SIZE, SIZE, kernel).to_linear_rgba8().view_of())?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemFs, std.sys.SystemStdio, std.sys.SystemEnv, std.tasks.PoolTasks } {
+        try {
+            for set in std.os.args().view_of() { author(set)? }
+            0u8
+        } catch {
+            _ => {
+                std.sys.Stdio.eprintln("texture maps could not be read or written")
+                1u8
+            }
+        }
+    }
+}

@@ -1,0 +1,51 @@
+/// Decimates every part of target/mpx/game.glb except decals and cartridges, with UV seams guarded.
+/// Usage: mpx_lods <largest surface deviation in mm> <output dir>. Writes <part>.mesh: vertex count, triangle count (u32),
+/// then positions, normals (f32x3), uvs (f32x2) and indices (u32x3), little-endian.
+namespace bloodshot.mpx_lods
+
+priv const GAME_GLB: str = "target/mpx/game.glb"
+
+priv fn packed(mesh: bloodshot.Mesh3D) -> Vec<u8> {
+    let out: Vec<u8> = []
+    out.push_u32_le(mesh.positions.len().to_u32())
+    out.push_u32_le((mesh.indices.len() / 3u64).to_u32())
+    for p in mesh.positions.view_of() {
+        out.push_u32_le(p.x.to_bits()); out.push_u32_le(p.y.to_bits()); out.push_u32_le(p.z.to_bits())
+    }
+    for n in mesh.normals.view_of() {
+        out.push_u32_le(n.x.to_bits()); out.push_u32_le(n.y.to_bits()); out.push_u32_le(n.z.to_bits())
+    }
+    for t in mesh.uvs.view_of() { out.push_u32_le(t.u.to_bits()); out.push_u32_le(t.v.to_bits()) }
+    for i in mesh.indices.view_of() { out.push_u32_le(i) }
+    out
+}
+
+priv fn build(deviation_mm: f64, folder: str) needs { std.sys.Fs } fails { bloodshot.Error, std.sys.IoError } {
+    std.sys.Fs.make_dir_all(folder)?
+    let g = bloodshot.Geometry3D {}
+    let instances = bloodshot.load_gltf_file(mut g, GAME_GLB)?
+    for i in 0..instances.len() {
+        if instances[i].name.starts_with("round_") || instances[i].name.starts_with("decal_") { continue }
+        let source = g.mesh(instances[i].part.mesh)?
+        let largest_error = (deviation_mm * deviation_mm).to_f32()
+        let reduced = source.decimated(bloodshot.DecimateSpec { target_tris: 0u32, crease_deg: 40.0, max_error: .Some(largest_error), border_weight: 20.0 })
+        std.sys.Fs.write_atomic("${folder}/${instances[i].name}.mesh", packed(reduced).view_of())?
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemFs, std.sys.SystemStdio, std.sys.SystemEnv } {
+        let args = std.os.args()
+        if args.len() != 2u64 { return 2u8 }
+        let deviation_mm = std.num.parse_f64(args[0]) ?? 0.0
+        try {
+            build(deviation_mm, args[1])?
+            0u8
+        } catch {
+            _ => {
+                std.sys.Stdio.eprintln("could not read the game mesh or write the reduced parts")
+                1u8
+            }
+        }
+    }
+}

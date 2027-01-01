@@ -1,0 +1,8 @@
+{
+  "name": "mpx-three-load-check",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "three": "0.188.0"
+  }
+}

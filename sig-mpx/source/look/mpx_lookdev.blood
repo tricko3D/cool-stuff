@@ -1,0 +1,246 @@
+/// MPX look-dev. Loads the CAD exterior or the textured game mesh from target/mpx and photographs it from a chosen yaw and pitch.
+/// One scene unit is one metre. Try --params, then --set yaw=180 or --set look=matte.
+namespace bloodshot.mpx_lookdev
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+
+priv const CAD_GLB: str = "target/mpx/exterior.glb"
+priv const GAME_GLB: str = "target/mpx/game.glb"
+
+@derive(Copy)
+priv struct Settings {
+    yaw: f32
+    pitch: f32
+    fov: f32
+    span: f32
+    aim_x: f32
+    aim_y: f32
+    matte: bool
+    product: bool
+    hero: bool
+    bevel: f32
+    game: bool
+    samples: u32
+}
+
+priv fn controls(mut params: bloodshot.FilmParams) -> Settings fails { bloodshot.Error } {
+    let yaw = params.float(bloodshot.FloatParam {
+        name: "yaw", domain: .Camera, initial: 0.0, min: -360.0, max: 360.0
+        help: "Camera azimuth in degrees. 0 looks at the right side, 180 at the left side"
+    })?
+    let pitch = params.float(bloodshot.FloatParam {
+        name: "pitch", domain: .Camera, initial: 0.0, min: -89.0, max: 89.0
+        help: "Camera elevation in degrees"
+    })?
+    let fov = params.float(bloodshot.FloatParam {
+        name: "fov", domain: .Camera, initial: 3.0, min: 0.5, max: 60.0
+        help: "Vertical field of view in degrees. Small values approach an orthographic view"
+    })?
+    let span = params.float(bloodshot.FloatParam {
+        name: "span", domain: .Camera, initial: 0.80, min: 0.05, max: 3.0
+        help: "Width in metres that fills the frame at the aim point"
+    })?
+    let aim_x = params.float(bloodshot.FloatParam {
+        name: "aim_x", domain: .Camera, initial: 0.078, min: -1.0, max: 1.0
+        help: "Aim point along the bore in metres, forward positive"
+    })?
+    let aim_y = params.float(bloodshot.FloatParam {
+        name: "aim_y", domain: .Camera, initial: -0.045, min: -1.0, max: 1.0
+        help: "Aim point height in metres relative to the bore"
+    })?
+    let look = params.choice(bloodshot.ChoiceParam {
+        name: "look", initial: "studio", choices: ["studio", "hero", "product", "matte"], domain: .Look
+        help: "studio lights the finishes on a dark sweep, hero rakes long softboxes over near-black, product puts them on white, matte renders a dark silhouette on white"
+    })?
+    let bevel = params.float(bloodshot.FloatParam {
+        name: "bevel", domain: .Look, initial: 0.35, min: 0.0, max: 2.0
+        help: "Edge bevel width in millimetres applied to every sharp CAD edge. 0 keeps raw edges"
+    })?
+    let samples = params.float(bloodshot.FloatParam {
+        name: "samples", domain: .Look, initial: 160.0, min: 16.0, max: 2048.0
+        help: "Light paths traced per pixel"
+    })?
+    let asset = params.choice(bloodshot.ChoiceParam {
+        name: "asset", initial: "cad", choices: ["cad", "game"], domain: .Look
+        help: "cad shows the raw CAD exterior with preview finishes, game shows LOD0 with its own textures"
+    })?
+    Settings {
+        yaw: yaw.to_f32(), pitch: pitch.to_f32(), fov: fov.to_f32(), span: span.to_f32()
+        aim_x: aim_x.to_f32(), aim_y: aim_y.to_f32(), matte: look == "matte", product: look == "product", hero: look == "hero", bevel: bevel.to_f32(), game: asset == "game", samples: samples.to_u32()
+    }
+}
+
+pub struct Bench {
+    priv settings: Settings
+    priv instances: Vec<bloodshot.GlbInstance3D>
+    priv finished: Vec<bloodshot.MeshId>
+    priv card: bloodshot.MeshId
+    priv sweep: bloodshot.MeshId
+}
+
+priv fn is_polymer(name: str) -> bool {
+    name == "pistol_grip" || name == "magazine" || name == "stock_body" || name == "stock_latch" || name == "buttpad"
+}
+
+priv fn is_anodized(name: str) -> bool {
+    name == "upper_receiver" || name == "lower_receiver" || name == "handguard" || name == "charging_handle" ||
+        name == "stock_hinge" || name == "stock_strut"
+}
+
+priv fn finish(name: str) -> bloodshot.Material3D {
+    if is_polymer(name) {
+        bloodshot.Material3D {
+            albedo: v(0.014, 0.014, 0.015), roughness: 0.58, base_ior: 1.50
+            weather: bloodshot.Weathering { roughness_breakup: 0.12, micro_bump: 0.25, scale: 1400.0 }
+        }
+    } else if !is_anodized(name) {
+        bloodshot.Material3D {
+            albedo: v(0.11, 0.11, 0.115), metallic: 1.0, roughness: 0.42
+            weather: bloodshot.Weathering { roughness_breakup: 0.14, mottle: 0.03, scale: 700.0 }
+        }
+    } else {
+        bloodshot.Material3D {
+            albedo: v(0.018, 0.018, 0.020), metallic: 0.0, roughness: 0.40, base_ior: 1.55
+            weather: bloodshot.Weathering { roughness_breakup: 0.10, mottle: 0.015, scale: 600.0 }
+        }
+    }
+}
+
+priv fn game_finish(name: str, surface: bloodshot.Material3D) -> bloodshot.Material3D {
+    if name != "magazine" { return bloodshot.Material3D { specular_aa: 1.0, ..surface.clone() } }
+    bloodshot.Material3D { transmission_roughness: 0.16, transparent_shadows: true, ..surface.clone() }
+}
+
+priv fn turned(s: Settings, world: bloodshot.Transform3D) -> bloodshot.Transform3D {
+    let pivot = v(s.aim_x, 0.0, 0.0)
+    let turn = bloodshot.Transform3D.at(pivot).yaw(-s.yaw * 0.017453292)
+    turn.compose(bloodshot.Transform3D.at(pivot.mul(-1.0))).compose(world)
+}
+
+priv fn camera(s: Settings) -> bloodshot.Camera3D {
+    let rad = 0.017453292
+    let aim = v(s.aim_x, s.aim_y, 0.0)
+    let half = std.f32.tan(s.fov * rad * 0.5)
+    let distance = s.span * 0.5 / (half * 16.0 / 9.0)
+    let dir = v(0.0, std.f32.sin(s.pitch * rad), std.f32.cos(s.pitch * rad))
+    bloodshot.Camera3D { eye: aim.add(dir.mul(distance)), target: aim, fov_y_deg: s.fov, focus_distance: distance }
+}
+
+impl bloodshot.Painter for Bench {
+    fn draw(r: Bench, _sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+        view.stack("bench", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v => () }
+        let cam = camera(r.settings)
+        if r.settings.matte {
+            stage.scene3d.begin(cam, bloodshot.Trace3D {
+                sample_key: .Some(7u64), spp: 16u32, bounces: 1u32
+                environment: v(4.0, 4.0, 4.0), zenith: v(4.0, 4.0, 4.0), exposure: 1.0
+            })
+            for i in 0..r.instances.len() {
+                let inst = r.instances[i]
+                stage.scene3d.instance(inst.part.mesh, turned(r.settings, inst.world), bloodshot.Material3D {
+                    albedo: v(0.0, 0.0, 0.0), roughness: 1.0, base_ior: 1.0
+                })
+            }
+        } else {
+            let ambient = if r.settings.product { v(0.10, 0.10, 0.10) } else { v(0.012, 0.013, 0.015) }
+            let overhead = if r.settings.product { v(0.45, 0.45, 0.45) } else { v(0.05, 0.055, 0.065) }
+            stage.scene3d.begin(cam, bloodshot.Trace3D {
+                sample_key: .Some(7u64), spp: r.settings.samples, bounces: 10u32, denoise_passes: 1u32
+                environment: ambient, zenith: overhead, dome_power: 1.6
+                exposure: 1.0
+            })
+            if r.settings.product {
+                stage.scene3d.instance(r.sweep, bloodshot.Transform3D.at(v(0.0, -0.6, 0.0)), bloodshot.Material3D {
+                    albedo: v(0.0, 0.0, 0.0), roughness: 1.0, emission: v(0.95, 0.95, 0.95)
+                })
+            } else { stage.scene3d.instance(r.sweep, bloodshot.Transform3D.at(v(0.0, -0.36, 0.0)), bloodshot.Material3D {
+                albedo: if r.settings.hero { v(0.035, 0.037, 0.041) } else { v(0.13, 0.135, 0.145) }, roughness: 0.9
+            }) }
+            let up = v(0.0, 1.0, 0.0)
+            let aim = v(r.settings.aim_x, r.settings.aim_y, 0.0)
+            let side = cam.eye.sub(aim).unit()
+            let right = up.cross(side).unit()
+            let key = aim.add(side.mul(1.3)).add(right.mul(-0.9)).add(up.mul(1.7))
+            let fill = aim.add(side.mul(1.9)).add(right.mul(1.6)).add(up.mul(0.3))
+            let rim = aim.add(side.mul(-1.1)).add(right.mul(0.9)).add(up.mul(1.5))
+            let kicker = aim.add(side.mul(-0.9)).add(right.mul(-1.3)).add(up.mul(0.5))
+            if r.settings.hero {
+                let top = aim.add(side.mul(0.25)).add(up.mul(1.25))
+                let sheet = aim.add(side.mul(1.5)).add(up.mul(1.15)).add(right.mul(-0.5))
+                let low = aim.add(side.mul(1.4)).add(up.mul(-0.55)).add(right.mul(0.9))
+                let back_left = aim.add(side.mul(-1.0)).add(right.mul(-1.2)).add(up.mul(0.75))
+                let back_right = aim.add(side.mul(-1.0)).add(right.mul(1.2)).add(up.mul(0.95))
+                stage.scene3d.area_light(r.card, top, aim, side, 2.6, 0.55, v(1.0, 0.98, 0.95).mul(34.0))
+                stage.scene3d.area_light(r.card, sheet, aim, up, 2.6, 0.7, v(1.0, 0.96, 0.91).mul(40.0))
+                stage.scene3d.area_light(r.card, low, aim, up, 1.8, 0.25, v(0.80, 0.88, 1.0).mul(16.0))
+                stage.scene3d.area_light(r.card, back_left, aim, up, 0.5, 1.4, v(0.80, 0.89, 1.0).mul(85.0))
+                stage.scene3d.area_light(r.card, back_right, aim, up, 1.2, 0.5, v(1.0, 0.93, 0.84).mul(85.0))
+            } else {
+                stage.scene3d.area_light(r.card, key, aim, up, 2.2, 0.9, v(1.0, 0.97, 0.93).mul(52.0))
+                stage.scene3d.area_light(r.card, fill, aim, up, 1.6, 1.6, v(0.84, 0.90, 1.0).mul(9.0))
+                stage.scene3d.area_light(r.card, rim, aim, up, 1.8, 0.35, v(0.95, 0.97, 1.0).mul(70.0))
+                stage.scene3d.area_light(r.card, kicker, aim, up, 0.4, 1.6, v(1.0, 0.95, 0.9).mul(26.0))
+            }
+            for i in 0..r.instances.len() {
+                let inst = r.instances[i]
+                stage.scene3d.instance(r.finished[i], turned(r.settings, inst.world), if r.settings.game { game_finish(inst.name, inst.part.material) } else { finish(inst.name) })
+            }
+        }
+        stage.set_cinema_grade(bloodshot.gpu.CinemaGrade.studio_neutral())
+    }
+}
+
+priv fn film(settings: Settings) -> bloodshot.Scene<Bench> needs { std.sys.Fs } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let instances = bloodshot.load_gltf_file(mut g, if settings.game { GAME_GLB } else { CAD_GLB })?
+    let finished: Vec<bloodshot.MeshId> = []
+    for i in 0..instances.len() {
+        if settings.game {
+            finished.push(instances[i].part.mesh)
+            continue
+        }
+        let source = g.mesh(instances[i].part.mesh)?
+        let edged = if settings.bevel > 0.0 {
+            source.beveled(bloodshot.BevelOptions { width: settings.bevel, segments: 2u32, angle_deg: 32.0 })
+        } else {
+            move source
+        }
+        finished.push(g.add(edged.creased_normals(38.0)))
+    }
+    let bench = Bench {
+        settings, instances: move instances, finished: move finished
+        card: g.add(bloodshot.Mesh3D.panel())
+        sweep: g.add(bloodshot.Mesh3D.cyclorama(30.0, 10.0, -6.0, 3.0, 12.0))
+    }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Hold")
+    seq.seek(bloodshot.ms(1000))
+    bloodshot.Scene<Bench> {
+        title: "MPX look-dev", duration_ns: bloodshot.ms(1000), rig: move bench, geometry: move g
+        spec: bloodshot.CanvasSpec.hd1080p60(), tl: seq.compile_timeline()?, audio: []
+    }
+}
+
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        let settings = controls(mut params)?
+        let .Some(options) = params.finish()? else { return 0u8 }
+        bloodshot.run_scene_cli(film(settings)?, options)
+    } catch {
+        e => {
+            std.sys.Stdio.eprintln("bloodshot error [${e.kind}]: ${e.detail}")
+            1u8
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        run(std.os.args())
+    }
+}

@@ -1,0 +1,240 @@
+/// Draws the MPX marking atlas. Usage: mpx_decals <sig|neutral>.
+/// Writes target/mpx/maps/decals_<set>_{albedo,orm,normal}.png and decals.csv (name, u0, v0, u1, v1, width mm, height mm).
+namespace bloodshot.mpx_decals
+
+priv const SIZE: u32 = 2048u32
+priv const PX_PER_MM: f32 = 24.0
+priv const MAP_DIR: str = "target/mpx/maps"
+
+@derive(Copy)
+priv struct Cell { x: f32, y: f32, width_mm: f32, height_mm: f32 }
+
+priv const ROUNDEL: Cell = Cell { x: 24.0, y: 24.0, width_mm: 24.0, height_mm: 24.0 }
+priv const MAKER: Cell = Cell { x: 640.0, y: 24.0, width_mm: 22.0, height_mm: 9.0 }
+priv const MODEL: Cell = Cell { x: 1200.0, y: 24.0, width_mm: 16.0, height_mm: 6.0 }
+priv const SERIAL: Cell = Cell { x: 640.0, y: 280.0, width_mm: 20.0, height_mm: 3.6 }
+priv const SAFE: Cell = Cell { x: 640.0, y: 400.0, width_mm: 5.6, height_mm: 3.8 }
+priv const SEMI: Cell = Cell { x: 800.0, y: 400.0, width_mm: 5.6, height_mm: 3.8 }
+priv const AUTO: Cell = Cell { x: 960.0, y: 400.0, width_mm: 10.4, height_mm: 3.8 }
+priv const LOGO: Cell = Cell { x: 24.0, y: 640.0, width_mm: 27.0, height_mm: 9.0 }
+priv const STOCK: Cell = Cell { x: 760.0, y: 640.0, width_mm: 21.0, height_mm: 8.5 }
+
+priv struct Wording { maker: str, model: str, serial: str, roundel: str, small: str, first: str, second: str }
+
+priv struct Layers { engraved: bloodshot.Color2D, raised: bloodshot.Color2D, laser: bloodshot.Color2D }
+
+priv fn wording(set: str) -> Wording {
+    if set == "sig" {
+        Wording {
+            maker: "SIG SAUER INC\nNEWINGTON\nNH USA", model: "SIG MPX\nMULTI-CAL.", serial: "DEMO 00001", roundel: "SIG", small: "SIG"
+            first: "SIG", second: "SAUER"
+        }
+    } else {
+        Wording {
+            maker: "BLOODSHOT\nCAD WORKSHOP\nSTUDY", model: "MODEL X\nMULTI-CAL.", serial: "DEMO 00001", roundel: "CAD", small: "CAD"
+            first: "CAD", second: "STUDY"
+        }
+    }
+}
+
+priv fn ink() -> bloodshot.Rgba2D { bloodshot.Rgba2D { r: 1.0, g: 1.0, b: 1.0, a: 1.0 } }
+
+priv fn point(cell: Cell, x_mm: f32, y_mm: f32) -> bloodshot.Point2 {
+    bloodshot.Point2 { x: cell.x + x_mm * PX_PER_MM, y: cell.y + y_mm * PX_PER_MM }
+}
+
+priv fn stroke(mut image: bloodshot.Color2D, cell: Cell, from: (f32, f32), to: (f32, f32), width_mm: f32) {
+    image.draw_line(point(cell, from.0, from.1), point(cell, to.0, to.1), width_mm * PX_PER_MM, ink())
+}
+
+priv fn taper(mut image: bloodshot.Color2D, cell: Cell, from: (f32, f32), to: (f32, f32), width: (f32, f32)) {
+    for i in 0u32..48u32 {
+        let a = i.to_f32() / 48.0
+        let b = (i + 1u32).to_f32() / 48.0
+        let start = (from.0 + (to.0 - from.0) * a, from.1 + (to.1 - from.1) * a)
+        let end = (from.0 + (to.0 - from.0) * b, from.1 + (to.1 - from.1) * b)
+        stroke(mut image, cell, start, end, width.0 + (width.1 - width.0) * a)
+    }
+}
+
+priv fn rounded(points: [(f32, f32)]) -> Vec<(f32, f32)> {
+    let out: Vec<(f32, f32)> = [points[0]]
+    for i in 1u64..points.len() {
+        let a = points[i - 1u64]
+        let b = points[i]
+        out.push((a.0 * 0.75 + b.0 * 0.25, a.1 * 0.75 + b.1 * 0.25))
+        out.push((a.0 * 0.25 + b.0 * 0.75, a.1 * 0.25 + b.1 * 0.75))
+    }
+    out.push(points[points.len() - 1u64])
+    out
+}
+
+priv fn path(mut image: bloodshot.Color2D, cell: Cell, corners: [(f32, f32)], width_mm: f32) {
+    let once = rounded(corners)
+    let twice = rounded(once.view_of())
+    let points = rounded(twice.view_of())
+    for i in 1u64..points.len() { stroke(mut image, cell, points[i - 1u64], points[i], width_mm) }
+}
+
+priv fn roundel_letters(mut image: bloodshot.Color2D, width_mm: f32) {
+    let s: [(f32, f32); 12] = [
+        (9.9, 9.3), (9.9, 6.9), (8.2, 7.4), (6.7, 8.8), (6.0, 10.5), (7.1, 11.7), (9.0, 12.2), (9.9, 13.3), (9.9, 17.1), (8.2, 16.6), (6.7, 15.2), (5.9, 13.5),
+    ]
+    let g: [(f32, f32); 9] = [(18.1, 10.4), (17.3, 8.8), (15.8, 7.4), (14.1, 6.9), (14.1, 17.1), (15.8, 16.6), (17.4, 15.1), (18.2, 12.9), (16.2, 12.9)]
+    path(mut image, ROUNDEL, s, width_mm)
+    path(mut image, ROUNDEL, [(12.0f32, 5.3f32), (12.0f32, 18.7f32)], width_mm)
+    path(mut image, ROUNDEL, g, width_mm)
+}
+
+priv fn frame(mut image: bloodshot.Color2D, cell: Cell, left: f32, width_mm: f32) {
+    let right = left + width_mm
+    stroke(mut image, cell, (left, 0.5), (right, 0.5), 0.20)
+    stroke(mut image, cell, (right, 0.5), (right, 3.2), 0.20)
+    stroke(mut image, cell, (right, 3.2), (left, 3.2), 0.20)
+    stroke(mut image, cell, (left, 3.2), (left, 0.5), 0.20)
+}
+
+priv fn bullet(mut image: bloodshot.Color2D, cell: Cell, left: f32) {
+    let outline: [(f32, f32); 7] = [(0.0, 1.0), (1.7, 1.0), (2.5, 1.35), (2.9, 1.85), (2.5, 2.35), (1.7, 2.7), (0.0, 2.7)]
+    for i in 0u64..7u64 {
+        let a = outline[i]
+        let b = outline[(i + 1u64) % 7u64]
+        stroke(mut image, cell, (left + a.0, a.1), (left + b.0, b.1), 0.20)
+    }
+}
+
+priv fn write_lines(mut image: bloodshot.Color2D, cell: Cell, text: str, size_mm: f32, face: u8, tracking: f32)
+    needs { bloodshot.TextHost } fails { bloodshot.Error } {
+    image.draw_text(text, bloodshot.TextRasterOptions {
+        size_px: size_mm * PX_PER_MM, face, tracking_em: tracking, line_height_em: 1.02
+        x_px: cell.x + 0.4 * PX_PER_MM, y_px: cell.y + 0.1 * PX_PER_MM
+    })?
+}
+
+priv fn draw_roundel(mut image: bloodshot.Color2D, cell: Cell, text: str) needs { bloodshot.TextHost } fails { bloodshot.Error } {
+    let middle = point(cell, 12.0, 12.0)
+    if text == "SIG" {
+        roundel_letters(mut image, 1.45)
+        let inline = bloodshot.Color2D.zeros(SIZE, SIZE)
+        roundel_letters(mut inline, 0.45)
+        for y in 0u32..600u32 {
+            for x in 0u32..600u32 {
+                let gap = inline.get(x, y).a
+                if gap > 0.0 { image.set(x, y, bloodshot.Rgba2D { a: image.get(x, y).a * (1.0 - gap), ..ink() }) }
+            }
+        }
+        return
+    }
+    let options = bloodshot.TextRasterOptions { size_px: 7.6 * PX_PER_MM, face: 16u8, tracking_em: 0.06, line_height_em: 1.0, align: .Center }
+    let size = bloodshot.measure_raster_text(text, options)?
+    image.draw_text(text, bloodshot.TextRasterOptions { x_px: middle.x, y_px: middle.y - size.height_px * 0.5 - 1.1 * PX_PER_MM, ..options })?
+}
+
+priv fn draw_logo(mut image: bloodshot.Color2D, cell: Cell, small: str) needs { bloodshot.TextHost } fails { bloodshot.Error } {
+    let upright = bloodshot.rasterize_text(168u32, 64u32, small, bloodshot.TextRasterOptions { size_px: 54.0, face: ui.FACE_BOLD, tracking_em: 0.08, line_height_em: 1.0, x_px: 6.0 })?
+    for y in 0u32..64u32 {
+        for x in 0u32..168u32 {
+            let sample = upright.get(x, y)
+            if sample.a > 0.0 { image.set(cell.x.to_u32() + 8u32 + y, cell.y.to_u32() + 196u32 - x, sample) }
+        }
+    }
+    image.draw_text("MP", bloodshot.TextRasterOptions {
+        size_px: 6.6 * PX_PER_MM, face: ui.FACE_BOLD, tracking_em: 0.02, line_height_em: 1.0, x_px: cell.x + 3.6 * PX_PER_MM, y_px: cell.y + 1.9 * PX_PER_MM
+    })?
+    taper(mut image, cell, (14.4, 8.3), (19.2, 4.7), (1.7, 1.45))
+    taper(mut image, cell, (19.2, 4.7), (25.6, 0.5), (1.45, 0.12))
+    taper(mut image, cell, (15.2, 1.7), (19.2, 4.7), (1.6, 1.35))
+    taper(mut image, cell, (19.2, 4.7), (23.5, 8.4), (1.35, 0.15))
+}
+
+priv fn draw(words: Wording) -> Layers needs { bloodshot.TextHost } fails { bloodshot.Error } {
+    let layers = Layers {
+        engraved: bloodshot.Color2D.zeros(SIZE, SIZE), raised: bloodshot.Color2D.zeros(SIZE, SIZE), laser: bloodshot.Color2D.zeros(SIZE, SIZE)
+    }
+    draw_roundel(mut layers.engraved, ROUNDEL, words.roundel)?
+    write_lines(mut layers.engraved, MAKER, words.maker, 2.7, ui.FACE_MEDIUM, -0.02)?
+    write_lines(mut layers.engraved, MODEL, words.model, 2.5, ui.FACE_MEDIUM, 0.02)?
+    write_lines(mut layers.engraved, SERIAL, words.serial, 2.7, ui.FACE_TABULAR_MONO, 0.02)?
+    frame(mut layers.engraved, SAFE, 0.6, 4.3)
+    bullet(mut layers.engraved, SAFE, 1.2)
+    stroke(mut layers.engraved, SAFE, (0.6, 0.5), (4.9, 3.2), 0.20)
+    stroke(mut layers.engraved, SAFE, (0.6, 3.2), (4.9, 0.5), 0.20)
+    frame(mut layers.engraved, SEMI, 0.6, 4.3)
+    bullet(mut layers.engraved, SEMI, 1.2)
+    for i in 0u32..3u32 { bullet(mut layers.engraved, AUTO, 0.6 + 3.3 * i.to_f32()) }
+    draw_logo(mut layers.laser, LOGO, words.small)?
+    layers.raised.draw_text(words.first, bloodshot.TextRasterOptions { size_px: 4.6 * PX_PER_MM, face: 16u8, tracking_em: 0.05, line_height_em: 1.0, x_px: STOCK.x + 14.0, y_px: STOCK.y + 6.0 })?
+    layers.raised.draw_text(words.second, bloodshot.TextRasterOptions { size_px: 4.6 * PX_PER_MM, face: 16u8, tracking_em: 0.05, line_height_em: 1.0, x_px: STOCK.x + 176.0, y_px: STOCK.y + 62.0 })?
+    layers
+}
+
+priv fn write(set: str, name: str, rgba: [u8]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.write_atomic("${MAP_DIR}/decals_${set}_${name}.png", bloodshot.measure.encode_png_rgba(SIZE, SIZE, rgba).view_of())?
+}
+
+priv fn compose(set: str, layers: Layers) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let engraved = layers.engraved.channel(3u32)
+    let raised = layers.raised.channel(3u32)
+    let laser = layers.laser.channel(3u32)
+    let cut = engraved.blur_gaussian(1.6, .Clamp)
+    let lift = raised.blur_gaussian(2.6, .Clamp)
+    let normal = lift.scale(6.0).sub(cut.scale(4.5)).to_normal(1.0, .Clamp)
+    let albedo = bloodshot.Color2D.zeros(SIZE, SIZE)
+    let orm = bloodshot.Color2D.zeros(SIZE, SIZE)
+    let grain = bloodshot.Noise { seed: 5u32 }
+    for y in 0u32..SIZE {
+        for x in 0u32..SIZE {
+            let groove = ui.clamp01(cut.get(x, y) * 1.6)
+            let ridge = ui.clamp01(lift.get(x, y) * 2.2)
+            let mark = laser.get(x, y)
+            let speckle = grain.fbm2(x.to_f32() / 3.5, y.to_f32() / 3.5, 2u32)
+            let color = if mark > 0.0 { bloodshot.v3(0.105, 0.108, 0.112).mul(1.0 + 0.35 * speckle) } else if ridge > 0.0 { bloodshot.v3(0.020, 0.0205, 0.0222) } else { bloodshot.v3(0.0085, 0.0085, 0.009) }
+            let alpha = std.num.max<f32>(std.num.max<f32>(groove, ridge), mark * ui.clamp01(0.86 + 0.5 * speckle))
+            albedo.set(x, y, bloodshot.Rgba2D { r: color.x, g: color.y, b: color.z, a: alpha })
+            let roughness = if mark > 0.0 { 0.56 } else if ridge > 0.0 { 0.48 } else { 0.60 }
+            orm.set(x, y, bloodshot.Rgba2D { r: 1.0 - 0.5 * engraved.get(x, y), g: roughness, b: 0.0, a: 1.0 })
+        }
+    }
+    write(set, "albedo", albedo.to_srgb_rgba8().view_of())?
+    write(set, "orm", orm.to_linear_rgba8().view_of())?
+    let encoded = bloodshot.Color2D.zeros(SIZE, SIZE)
+    for y in 0u32..SIZE {
+        for x in 0u32..SIZE {
+            let n = normal.get(x, y)
+            encoded.set(x, y, bloodshot.Rgba2D { r: n.r * 0.5 + 0.5, g: n.g * 0.5 + 0.5, b: n.b * 0.5 + 0.5, a: 1.0 })
+        }
+    }
+    write(set, "normal", encoded.to_linear_rgba8().view_of())?
+}
+
+priv fn write_layout() needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out: Vec<u8> = []
+    let names = ["roundel", "maker", "model", "serial", "safe", "semi", "auto", "logo", "stock"]
+    let cells = [ROUNDEL, MAKER, MODEL, SERIAL, SAFE, SEMI, AUTO, LOGO, STOCK]
+    let size = SIZE.to_f32()
+    for i in 0u64..9u64 {
+        let c = cells[i]
+        let right = c.x + c.width_mm * PX_PER_MM
+        let bottom = c.y + c.height_mm * PX_PER_MM
+        out.push_str("${names[i]},${c.x / size},${c.y / size},${right / size},${bottom / size},${c.width_mm},${c.height_mm}\n")
+    }
+    std.sys.Fs.write_atomic("${MAP_DIR}/decals.csv", out.view_of())?
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        let args = std.os.args()
+        if args.len() != 1u64 { return 2u8 }
+        try {
+            if !bloodshot.register_font_file("assets/fonts/anton.ttf", 16u8) { return 3u8 }
+            compose(args[0], draw(wording(args[0]))?)?
+            write_layout()?
+            0u8
+        } catch {
+            _ => {
+                std.sys.Stdio.eprintln("could not draw the decals")
+                1u8
+            }
+        }
+    }
+}
