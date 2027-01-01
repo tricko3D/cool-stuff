@@ -1,0 +1,242 @@
+/// Walls, windows, doors, balconies, roofs, railings, clotheslines, the deck and the greenhouse.
+namespace bloodshot.market
+
+/// A rendered wall with rectangular openings (x0, y0, x1, y1 from its lower left corner).
+pub fn Build.facade(mut b: Build, from: bloodshot.V3, right: bloodshot.V3, w: f32, h: f32, holes: [[f32; 4]], coat: Coat) {
+    let step: f32 = if b.fine { 0.035 } else { 0.10 }
+    let n = right.cross(UP).unit()
+    let xs = rulings(w, step, holes, 0); let ys = rulings(h, step, holes, 1)
+    let m = bloodshot.Mesh3D {}; let paint: Vec<bloodshot.Paint3D> = []
+    let noise = bloodshot.Noise { seed: b.seed + 51u32 }
+    for y in ys { for x in xs {
+        let p = from.add(right.mul(x)).add(p3(0.0, y, 0.0))
+        // Render flakes away in patches and shows the coarse coat below.
+        let q = p.add(p3(3.0, 0.0, 11.0))
+        let flake = noise.fbm3(q.x * 0.9, q.y * 0.9, q.z * 0.9, 4u32) + 0.25 * noise.fbm3(q.x * 7.0, q.y * 7.0, q.z * 7.0, 2u32)
+        let gone = ramp((flake - 0.25) / 0.035)
+        let rim = gone * (1.0 - gone) * 4.0
+        // Hairline cracks wander through some areas.
+        let vein = fabs(noise.fbm3(q.x * 0.75 + 5.0, q.y * 0.75, q.z * 0.75, 5u32)); let where = ramp((noise.fbm3(q.x * 0.35, q.y * 0.35 + 9.0, q.z * 0.35, 2u32) + 0.06) / 0.10)
+        let crack = ramp(1.0 - vein / 0.016) * where
+        let soil = ramp((noise.fbm3(q.x * 1.1, q.y * 0.28 + 4.0, q.z * 1.1, 4u32) - 0.02) / 0.32)
+        let wave = 0.012 * noise.fbm3(q.x * 1.6, q.y * 1.6, q.z * 1.6, 2u32)
+        let near: f32 = 9.0
+        for o in holes { let dx = hi(o[0] - x, x - o[2]); let dy = hi(o[1] - y, y - o[3]); near = lo(near, hi(hi(dx, dy), 0.0)) }
+        let free = ramp(near / 0.05)
+        m.vertex(p.add(n.mul((wave - gone * 0.016 - crack * 0.007) * free)), n, x, y)
+        let k = lay(coat, noise, p.add(p3(40.0, 0.0, 17.0)), rim * 0.5 + 0.7 * (1.0 - ramp(near / 0.03)), b.at.point(p).y, 0.0)
+        // Rain marks below the sills.
+        let run: f32 = 0.0
+        for o in holes { if x > o[0] - 0.08 && x < o[2] + 0.08 && y < o[1] { run = hi(run, ramp(1.0 - (o[1] - y) / 1.1) * ramp(noise.fbm2(x * 13.0, o[1], 2u32) * 2.4 + 0.3)) } }
+        k.tint = blend(k.tint, k.tint.mul(0.62), gone * 0.55)
+        k.tint = blend(k.tint, p3(0.16, 0.13, 0.10), run * 0.45)
+        k.tint = k.tint.mul(1.0 - 0.30 * soil); k.tint = blend(k.tint, p3(0.13, 0.11, 0.09), crack * 0.75)
+        paint.push(k)
+    } }
+    tile_grid(mut m, xs.view_of(), ys.view_of(), holes)
+    bloodshot.mesh_recompute_normals(mut m)
+    b.put(.Mineral, m, paint.view_of())
+    for o in holes {
+        // Reveals, a stone sill and a lintel line.
+        let depth: f32 = 0.16
+        b.beam(Beam { a: from.add(right.mul(o[0] - 0.02)).add(p3(0.0, o[1], 0.0)).sub(n.mul(depth * 0.5 - 0.006)), b: from.add(right.mul(o[0] - 0.02)).add(p3(0.0, o[3], 0.0)).sub(n.mul(depth * 0.5 - 0.006)), w: depth, h: 0.05, up: right, coat, class: .Mineral })
+        b.beam(Beam { a: from.add(right.mul(o[2] + 0.02)).add(p3(0.0, o[1], 0.0)).sub(n.mul(depth * 0.5 - 0.006)), b: from.add(right.mul(o[2] + 0.02)).add(p3(0.0, o[3], 0.0)).sub(n.mul(depth * 0.5 - 0.006)), w: depth, h: 0.05, up: right, coat, class: .Mineral })
+        b.beam(Beam { a: from.add(right.mul(o[0])).add(p3(0.0, o[3] + 0.02, 0.0)).sub(n.mul(depth * 0.5 - 0.006)), b: from.add(right.mul(o[2])).add(p3(0.0, o[3] + 0.02, 0.0)).sub(n.mul(depth * 0.5 - 0.006)), w: depth, h: 0.05, coat, class: .Mineral })
+        if o[1] > 0.3 { b.beam(Beam { a: from.add(right.mul(o[0] - 0.08)).add(p3(0.0, o[1] - 0.035, 0.0)).sub(n.mul(depth * 0.5 - 0.075)), b: from.add(right.mul(o[2] + 0.08)).add(p3(0.0, o[1] - 0.035, 0.0)).sub(n.mul(depth * 0.5 - 0.075)), w: depth + 0.12, h: 0.07, coat: concrete(), class: .Mineral, bevel: 0.008 }) }
+    }
+}
+priv fn rulings(len: f32, step: f32, holes: [[f32; 4]], k: u64) -> Vec<f32> {
+    let marks: Vec<f32> = [0.0, len]
+    for o in holes { for v in [o[k], o[k + 2]] { if v > 0.001 && v < len - 0.001 { marks.push(v) } } }
+    // Insertion sort, then fill every gap evenly.
+    for i in 1..marks.len() { let j = i; while j > 0 && marks[j - 1] > marks[j] { let t = marks[j]; marks[j] = marks[j - 1]; marks[j - 1] = t; j -= 1 } }
+    let out: Vec<f32> = [0.0]
+    for i in 1..marks.len() {
+        let a = marks[i - 1]; let d = marks[i] - a
+        if d < 0.002 { continue }
+        let n = std.num.max<u64>(1, std.f32.round(d / step).to_u64())
+        for q in 1..n + 1 { out.push(a + d * q.to_f32() / n.to_f32()) }
+    }
+    out
+}
+/// Triangles for a ruled grid, leaving the openings empty.
+priv fn tile_grid(mut m: bloodshot.Mesh3D, xs: [f32], ys: [f32], holes: [[f32; 4]]) {
+    for j in 0..ys.len - 1 { for i in 0..xs.len - 1 {
+        let x = (xs[i] + xs[i + 1]) * 0.5; let y = (ys[j] + ys[j + 1]) * 0.5; let open = false
+        for o in holes { if x > o[0] && x < o[2] && y > o[1] && y < o[3] { open = true } }
+        if open { continue }
+        let k = j * xs.len + i
+        m.triangle(k, k + 1, k + xs.len + 1); m.triangle(k, k + xs.len + 1, k + xs.len)
+    } }
+}
+
+/// A casement: frame, mullions, glass, optional glowing notice. Centre of the sill at the origin, facing +z.
+pub fn Build.window(mut b: Build, w: f32, h: f32, across: u64, down: u64, c: Coat) {
+    let t: f32 = 0.05
+    b.beam(Beam { a: p3(-w * 0.5, t * 0.5, 0.0), b: p3(w * 0.5, t * 0.5, 0.0), w: 0.06, h: t, coat: c, class: .Painted })
+    b.beam(Beam { a: p3(-w * 0.5, h - t * 0.5, 0.0), b: p3(w * 0.5, h - t * 0.5, 0.0), w: 0.06, h: t, coat: c, class: .Painted })
+    for i in 0..across + 1 { let x = mix(-w * 0.5 + t * 0.5, w * 0.5 - t * 0.5, i.to_f32() / across.to_f32()); b.beam(Beam { a: p3(x, t, 0.0), b: p3(x, h - t, 0.0), w: if i == 0 || i == across { t } else { 0.035 }, h: 0.055, up: p3(0.0, 0.0, 1.0), coat: c, class: .Painted }) }
+    for j in 1..down { let y = h * j.to_f32() / down.to_f32(); b.beam(Beam { a: p3(-w * 0.5, y, 0.0), b: p3(w * 0.5, y, 0.0), w: 0.045, h: 0.03, coat: c, class: .Painted }) }
+    b.beam(Beam { a: p3(-w * 0.5 + 0.01, h * 0.5, -0.012), b: p3(w * 0.5 - 0.01, h * 0.5, -0.012), w: 0.008, h: h - 0.02, coat: c, class: .Window })
+}
+pub fn Build.door(mut b: Build, w: f32, h: f32, c: Coat) {
+    let t: f32 = 0.07
+    for s in 0..2 { let x = (w * 0.5 - t * 0.5) * (if s == 0 { 1.0f32 } else { -1.0f32 }); b.beam(Beam { a: p3(x, 0.0, 0.0), b: p3(x, h, 0.0), w: t, h: 0.09, up: p3(0.0, 0.0, 1.0), coat: c }) }
+    b.beam(Beam { a: p3(-w * 0.5, h - t * 0.5, 0.0), b: p3(w * 0.5, h - t * 0.5, 0.0), w: 0.09, h: t, coat: c })
+    let n = std.f32.round((w - 2.0 * t) / 0.13).to_u64(); let pw = (w - 2.0 * t) / n.to_f32()
+    for i in 0..n { let x = -w * 0.5 + t + pw * (i.to_f32() + 0.5); b.beam(Beam { a: p3(x, 0.02, -0.02), b: p3(x, h - t, -0.02), w: pw - 0.005, h: 0.035, up: p3(0.0, 0.0, 1.0), coat: c }) }
+    for k in 0..3 { let y = 0.25 + k.to_f32() * (h - 0.5) * 0.5; b.beam(Beam { a: p3(-w * 0.5 + t, y, 0.004), b: p3(w * 0.5 - t, y, 0.004), w: 0.02, h: 0.11, coat: c }); b.stud(p3(-w * 0.5 + t + 0.04, y, 0.015), p3(0.0, 0.0, 1.0), 0.008); b.stud(p3(w * 0.5 - t - 0.04, y, 0.015), p3(0.0, 0.0, 1.0), 0.008) }
+    b.beam(Beam { a: p3(w * 0.5 - t - 0.07, 0.95, 0.03), b: p3(w * 0.5 - t - 0.07, 1.11, 0.03), w: 0.02, h: 0.02, coat: bronze(), class: .Metal })
+}
+/// Iron railing from a to b with square uprights.
+pub fn Build.railing(mut b: Build, a: bloodshot.V3, z: bloodshot.V3, h: f32, gap: f32, c: Coat) {
+    let d = z.sub(a); let n = std.num.max<u64>(1, std.f32.round(d.length() / gap).to_u64())
+    b.beam(Beam { a: a.add(p3(0.0, h, 0.0)), b: z.add(p3(0.0, h, 0.0)), w: 0.05, h: 0.022, coat: c, class: .Metal, step: 0.12 })
+    b.beam(Beam { a: a.add(p3(0.0, 0.09, 0.0)), b: z.add(p3(0.0, 0.09, 0.0)), w: 0.03, h: 0.018, coat: c, class: .Metal, step: 0.12 })
+    for i in 0..n + 1 { let p = a.add(d.mul(i.to_f32() / n.to_f32())); let post = i % 9 == 0 || i == n
+        b.beam(Beam { a: if post { p } else { p.add(p3(0.0, 0.09, 0.0)) }, b: p.add(p3(0.0, h, 0.0)), w: if post { 0.035 } else { 0.014 }, h: if post { 0.035 } else { 0.014 }, up: d, coat: c, class: .Metal, step: 0.2, bevel: 0.002 }) }
+}
+/// Balcony slab, brackets and railing. The wall is at z = 0, the slab reaches to z = d.
+pub fn Build.balcony(mut b: Build, w: f32, d: f32) {
+    b.beam(Beam { a: p3(-w * 0.5, -0.06, d * 0.5), b: p3(w * 0.5, -0.06, d * 0.5), w: d, h: 0.12, coat: concrete(), class: .Mineral, bevel: 0.01 })
+    for s in 0..2 { let x = (w * 0.5 - 0.15) * (if s == 0 { 1.0f32 } else { -1.0f32 }); b.beam(Beam { a: p3(x, -0.45, 0.03), b: p3(x, -0.12, d * 0.75), w: 0.08, h: 0.10, coat: concrete(), class: .Mineral, bevel: 0.01 })
+        b.railing(p3(x * 1.06, 0.0, 0.05), p3(x * 1.06, 0.0, d - 0.05), 0.95, 0.11, iron()) }
+    b.railing(p3(-w * 0.5 + 0.05, 0.0, d - 0.05), p3(w * 0.5 - 0.05, 0.0, d - 0.05), 0.95, 0.11, iron())
+}
+/// Barrel-tiled eave along x, climbing away from +z, with rafters, fascia and a gutter.
+pub fn Build.eave(mut b: Build, w: f32, run: f32, slope: f32) {
+    let n = std.f32.round(w / 0.20).to_u64(); let rows = std.num.max<u64>(1, std.f32.round(run / 0.34).to_u64())
+    for j in 0..rows { for i in 0..n {
+        let x = -w * 0.5 + w * (i.to_f32() + 0.5) / n.to_f32(); let z0 = 0.05 - 0.34 * j.to_f32(); let y0 = -z0 * slope + 0.03 + 0.012
+        b.rod(p3(x + b.span(-0.005, 0.005), y0 + b.span(-0.004, 0.006), z0), p3(x, y0 + 0.40 * slope - 0.02, z0 - 0.40), 0.072, roof_tile(), .Mineral)
+    } }
+    b.sheet(20, 8, [w, run], roof_tile(), .Mineral) { q => p3((q.x - 0.5) * w, q.y * run * slope + 0.01, -q.y * run) }
+    for i in 0..(w / 0.6).to_u64() + 1 { let x = -w * 0.5 + 0.06 + (w - 0.12) * i.to_f32() / (w / 0.6).to_u64().to_f32(); b.beam(Beam { a: p3(x, -0.07, -0.01), b: p3(x, -0.07 + run * slope, -run), w: 0.07, h: 0.10, coat: post_wood() }) }
+    b.beam(Beam { a: p3(-w * 0.5, -0.03, 0.03), b: p3(w * 0.5, -0.03, 0.03), w: 0.03, h: 0.15, coat: post_wood() })
+    b.rod(p3(-w * 0.5, -0.03, 0.10), p3(w * 0.5, -0.03, 0.10), 0.055, gutter(), .Metal)
+}
+/// Sloping canvas awning on a front rail: the wall is at z = 0 at height top, the front hangs at z = d.
+pub fn Build.awning(mut b: Build, w: f32, top: f32, low: f32, d: f32) {
+    let ph = b.rand() * 9.0; let n = bloodshot.Noise { seed: b.seed + 61u32 }; let len = hyp(d, top - low)
+    b.sheet(if b.fine { 180 } else { 80 }, 60, [w, len + 0.2], canvas(), .Fabric) { q =>
+        let v = lo(q.y / 0.88, 1.0); let x = (q.x - 0.5) * w; let wr = n.fbm2(q.x * 7.0 + ph, v * 2.0, 3u32)
+        let y = mix(top, low, v) - 0.06 * std.f32.sin(PI * v) * (1.0 - 0.5 * fabs(2.0 * q.x - 1.0)) + 0.016 * wr
+        if q.y <= 0.88 { p3(x, y, v * d) } else { let f = (q.y - 0.88) / 0.12; p3(x, low - f * (0.19 + 0.015 * std.f32.sin(x * 6.0 + ph)), d + 0.01 + (0.018 * std.f32.sin(x * 12.0 + ph) + 0.03 * wr) * f) }
+    }
+    b.rod(p3(-w * 0.5, low - 0.035, d - 0.03), p3(w * 0.5, low - 0.035, d - 0.03), 0.022, post_wood(), .Wood)
+    b.beam(Beam { a: p3(-w * 0.5, top - 0.05, 0.03), b: p3(w * 0.5, top - 0.05, 0.03), w: 0.05, h: 0.08, coat: post_wood() })
+    for s in 0..2 { let x = (w * 0.5 - 0.10) * (if s == 0 { 1.0f32 } else { -1.0f32 })
+        b.rod(p3(x, low - 0.75, 0.02), p3(x, low - 0.05, d - 0.05), 0.020, iron(), .Metal); b.rod(p3(x, top - 0.09, 0.02), p3(x, low - 0.06, d - 0.04), 0.018, post_wood(), .Wood); b.stud(p3(x, low - 0.75, 0.01), p3(0.0, 0.0, 1.0), 0.02) }
+}
+
+// ---------------------------------------------------------------- laundry
+@derive(Copy, Eq)
+pub enum Wear { Tee, Trousers, Towel, Sock }
+/// One garment hanging from y = 0, facing z.
+pub fn Build.garment(mut b: Build, k: Wear, c: Coat, size: f32) {
+    let n = bloodshot.Noise { seed: b.seed + b.tick + 71u32 }; let ph = b.rand() * 9.0; let sway = b.span(-0.05, 0.07)
+    match k {
+        .Tee => {
+            b.sheet(36, 44, [0.5, 0.65], c, .Fabric) { q =>
+                let x = q.x * 2.0 - 1.0; let drop = 1.0 - q.y
+                // Shoulders slope, a neck dips in the middle.
+                let top = -0.05 * fabs(x) - 0.07 * ramp(1.0 - fabs(x) / 0.34)
+                p3(x * size * 0.25 * (1.0 + 0.06 * drop), (mix(-0.66, top, q.y)) * size, size * ((0.02 + 0.03 * drop) * std.f32.sin(x * 7.0 + ph) + sway * drop))
+            }
+            for s in 0..2 { let g: f32 = if s == 0 { 1.0 } else { -1.0 }
+                b.sheet(14, 16, [0.2, 0.2], c, .Fabric) { q => let u = if s == 0 { q.x } else { 1.0 - q.x }; p3(g * size * (0.245 + 0.15 * u), size * (-0.05 - 0.17 * u - 0.20 * (1.0 - q.y) * (1.0 - 0.12 * u)), size * (0.02 * std.f32.sin(q.y * 6.0 + ph + u * 3.0))) } }
+        }
+        .Trousers => {
+            for s in 0..2 { let g: f32 = if s == 0 { 1.0 } else { -1.0 }
+                b.sheet(18, 50, [0.25, 0.9], c, .Fabric) { q =>
+                    let drop = 1.0 - q.y; let u = if s == 0 { q.x } else { 1.0 - q.x }
+                    let inner = 0.03 * ramp((drop - 0.25) / 0.2); let outer = mix(0.20, 0.17, drop)
+                    p3(g * size * (mix(inner, outer, u) + 0.03 * drop), -drop * 0.95 * size, size * ((0.015 + 0.02 * drop) * std.f32.sin(u * 5.0 + ph + drop * 2.0) + sway * drop))
+                } }
+            b.beam(Beam { a: p3(-0.2 * size, -0.02, 0.0), b: p3(0.2 * size, -0.02, 0.0), w: 0.012, h: 0.04, coat: c, class: .Fabric })
+        }
+        .Towel => { b.sheet(20, 36, [0.5, 0.7], c, .Fabric) { q => let drop = 1.0 - q.y; p3((q.x - 0.5) * 0.44 * size, -drop * 0.6 * size - 0.02 * std.f32.sin(q.x * PI), size * (0.03 * drop * std.f32.sin(q.x * 9.0 + ph) + sway * drop)) } }
+        .Sock => { b.sheet(8, 20, [0.1, 0.3], c, .Fabric) { q => let drop = 1.0 - q.y; p3(((q.x - 0.5) * 0.09 + 0.07 * ramp((drop - 0.6) / 0.4)) * size, -drop * 0.26 * size, 0.01 * std.f32.sin(drop * 6.0 + ph)) } }
+    }
+    for s in 0..2 { let x = 0.15 * size * (if s == 0 { 1.0f32 } else { -1.0f32 }); b.beam(Beam { a: p3(x, -0.035, 0.006), b: p3(x, 0.035, 0.006), w: 0.012, h: 0.014, coat: crate_wood(), bevel: 0.002 }) }
+}
+/// A sagging line from a to z with clothes pegged between t0 and t1.
+pub fn Build.clothesline(mut b: Build, a: bloodshot.V3, z: bloodshot.V3, sag: f32, t0: f32, t1: f32, count: u64, size: f32) {
+    let path: Vec<bloodshot.V3> = []
+    for i in 0..25 { let t = i.to_f32() / 24.0; path.push(a.lerp(z, t).sub(p3(0.0, sag * 4.0 * t * (1.0 - t), 0.0))) }
+    b.pipe(path.view_of(), 0.006, 0.006, 6, true, rope(), .Mineral)
+    let hues: [[u8; 3]; 7] = [[150u8, 164u8, 172u8], [222u8, 206u8, 170u8], [204u8, 138u8, 134u8], [76u8, 84u8, 98u8], [214u8, 212u8, 204u8], [172u8, 148u8, 122u8], [120u8, 138u8, 156u8]]
+    let kinds: [Wear; 7] = [.Tee, .Tee, .Tee, .Trousers, .Towel, .Tee, .Trousers]
+    let flat = z.sub(a); let yaw = std.f32.atan2(-flat.z, flat.x); let keep = b.at
+    for i in 0..count {
+        let t = mix(t0, t1, (i.to_f32() + 0.5) / count.to_f32()); let p = along(path.view_of(), t); let h = hues[i % 7]
+        b.at = keep.compose(bloodshot.Transform3D.at(p).yaw(yaw))
+        b.garment(kinds[i % 7], cloth(h[0], h[1], h[2]), size * b.span(0.92, 1.08))
+    }
+    b.at = keep
+}
+
+// ---------------------------------------------------------------- deck and greenhouse
+/// Raised timber deck w by d at height h, front edge at z = 0, stairs coming down towards +z at x = sx.
+pub fn Build.deck(mut b: Build, w: f32, d: f32, h: f32, sx: f32) {
+    let c = deck_wood(); let n = std.f32.round(d / 0.145).to_u64(); let wide: f32 = 1.9
+    for i in 0..n { let z = -(i.to_f32() + 0.5) * d / n.to_f32(); b.beam(Beam { a: p3(-w * 0.5, h - 0.02, z), b: p3(w * 0.5, h - 0.02, z), w: d / n.to_f32() - 0.008, h: 0.04, coat: c, step: 0.10 }) }
+    let posts = std.f32.round(w / 2.4).to_u64()
+    for j in 0..3 { let z = -0.12 - (d - 0.24) * j.to_f32() * 0.5
+        b.beam(Beam { a: p3(-w * 0.5, h - 0.16, z), b: p3(w * 0.5, h - 0.16, z), w: 0.10, h: 0.24, coat: post_wood(), step: 0.1 })
+        for i in 0..posts + 1 { let x = mix(-w * 0.5 + 0.12, w * 0.5 - 0.12, i.to_f32() / posts.to_f32())
+            b.beam(Beam { a: p3(x, 0.0, z), b: p3(x, h - 0.28, z), w: 0.20, h: 0.20, coat: post_wood(), bevel: 0.012 }); b.block(p3(x, -0.02, z), p3(0.34, 0.16, 0.34), 0.012, concrete(), .Mineral)
+            for s in 0..2 { let k: f32 = if s == 0 { 1.0 } else { -1.0 }; if (i == 0 && s == 1) || (i == posts && s == 0) { continue }; b.beam(Beam { a: p3(x + k * 0.05, h - 0.95, z), b: p3(x + k * 0.66, h - 0.30, z), w: 0.10, h: 0.12, coat: post_wood() }) } } }
+    b.balusters(p3(-w * 0.5 + 0.05, h, -0.06), p3(sx - wide * 0.5, h, -0.06), c); b.balusters(p3(sx + wide * 0.5, h, -0.06), p3(w * 0.5 - 0.05, h, -0.06), c)
+    b.balusters(p3(-w * 0.5 + 0.05, h, -0.06), p3(-w * 0.5 + 0.05, h, -d + 0.1), c); b.balusters(p3(w * 0.5 - 0.05, h, -0.06), p3(w * 0.5 - 0.05, h, -d + 0.1), c)
+    let steps = std.f32.round(h / 0.17).to_u64(); let rise = h / steps.to_f32(); let going: f32 = 0.28
+    for i in 0..steps { let y = h - rise * (i + 1).to_f32(); let z = going * (i.to_f32() + 0.5)
+        if i + 1 < steps { for k in 0..2 { b.beam(Beam { a: p3(sx - wide * 0.5, y + 0.0, z - 0.065 + 0.14 * k.to_f32()), b: p3(sx + wide * 0.5, y, z - 0.065 + 0.14 * k.to_f32()), w: 0.135, h: 0.04, coat: c }) } }
+        b.beam(Beam { a: p3(sx - wide * 0.5, y + rise * 0.5, z - 0.13), b: p3(sx + wide * 0.5, y + rise * 0.5, z - 0.13), w: 0.02, h: rise - 0.02, coat: post_wood() }) }
+    let foot = going * steps.to_f32()
+    for s in 0..2 { let x = sx + (wide * 0.5 + 0.04) * (if s == 0 { 1.0f32 } else { -1.0f32 })
+        b.beam(Beam { a: p3(x, h - 0.12, -0.05), b: p3(x, 0.05, foot - 0.10), w: 0.06, h: 0.30, coat: post_wood(), step: 0.1 }); b.balusters(p3(x, h, -0.06), p3(x, 0.10, foot - 0.15), c) }
+}
+/// Timber handrail with square balusters; follows a slope.
+pub fn Build.balusters(mut b: Build, a: bloodshot.V3, z: bloodshot.V3, c: Coat) {
+    let d = z.sub(a); let len = d.length(); if len < 0.2 { return }
+    let n = std.f32.round(len / 0.135).to_u64(); let posts = std.num.max<u64>(1, std.f32.round(len / 1.7).to_u64()); let h: f32 = 0.98
+    b.beam(Beam { a: a.add(p3(0.0, h, 0.0)), b: z.add(p3(0.0, h, 0.0)), w: 0.11, h: 0.045, coat: c, bevel: 0.01, step: 0.08 })
+    b.beam(Beam { a: a.add(p3(0.0, h - 0.10, 0.0)), b: z.add(p3(0.0, h - 0.10, 0.0)), w: 0.04, h: 0.07, coat: c, step: 0.1 }); b.beam(Beam { a: a.add(p3(0.0, 0.12, 0.0)), b: z.add(p3(0.0, 0.12, 0.0)), w: 0.04, h: 0.07, coat: c, step: 0.1 })
+    for i in 1..n { let p = a.add(d.mul(i.to_f32() / n.to_f32())); b.beam(Beam { a: p.add(p3(0.0, 0.12, 0.0)), b: p.add(p3(0.0, h - 0.08, 0.0)), w: 0.032, h: 0.032, up: p3(0.0, 0.0, 1.0), coat: c, step: 0.3 }) }
+    for i in 0..posts + 1 { let p = a.add(d.mul(i.to_f32() / posts.to_f32())); b.beam(Beam { a: p.sub(p3(0.0, 0.05, 0.0)), b: p.add(p3(0.0, h + 0.10, 0.0)), w: 0.10, h: 0.10, up: p3(0.0, 0.0, 1.0), coat: c, bevel: 0.01 }) }
+}
+/// Victorian-style glasshouse: w wide, len long away from +z, curved roof with a raised lantern.
+pub fn Build.greenhouse(mut b: Build, w: f32, wall: f32, rise: f32, len: f32) {
+    let c = verdigris(); let hw = w * 0.5
+    // Cross-section: upright wall, a quarter-curve, then the lantern on top.
+    let prof: Vec<bloodshot.V3> = [p3(hw, 0.0, 0.0), p3(hw, wall * 0.5, 0.0), p3(hw, wall, 0.0)]
+    for i in 1..9 { let (s, k) = std.f32.sin_cos(PI * 0.5 * i.to_f32() / 8.0 * 0.86); prof.push(p3(mix(hw, hw * 0.24, (1.0 - k) / (1.0 - std.f32.cos(PI * 0.43))), wall + rise * s / std.f32.sin(PI * 0.43), 0.0)) }
+    let top = prof[prof.len() - 1]
+    prof.push(p3(top.x, top.y + 0.7, 0.0)); prof.push(p3(top.x * 0.5, top.y + 1.2, 0.0)); prof.push(p3(0.0, top.y + 1.35, 0.0))
+    let bays = std.f32.round(len / 0.95).to_u64()
+    for s in 0..2 { let g: f32 = if s == 0 { 1.0 } else { -1.0 }
+        for j in 0..bays + 1 { let z = -len * j.to_f32() / bays.to_f32(); let fat = j % 3 == 0
+            for i in 1..prof.len() { let p = prof[i - 1]; let q = prof[i]
+                b.beam(Beam { a: p3(p.x * g, p.y, z), b: p3(q.x * g, q.y, z), w: if fat { 0.11 } else { 0.045 }, h: if fat { 0.13 } else { 0.06 }, up: p3(g, 0.3, 0.0), coat: c, class: .Painted, step: 0.3 }) } }
+        for i in 0..prof.len() { let p = prof[i]; let fat = i == 0 || i == 2 || i == 10 || i == 11
+            b.beam(Beam { a: p3(p.x * g, p.y, 0.0), b: p3(p.x * g, p.y, -len), w: if fat { 0.14 } else { 0.04 }, h: if fat { 0.16 } else { 0.05 }, coat: c, class: .Painted, step: 0.4 })
+            if i > 0 { let q = prof[i - 1]; let n0 = p3(q.x * g, q.y, 0.0); let n1 = p3(p.x * g, p.y, 0.0); b.sheet(1, 1, [1.0, 1.0], c, .Clear) { k => let a = n0.lerp(n1, k.y); p3(a.x, a.y, -len * (if s == 0 { k.x } else { 1.0 - k.x })) } } } }
+    // Gable ends.
+    for e in 0..2 { let z = if e == 0 { 0.0f32 } else { -len }
+        let n = std.f32.round(w / 0.95).to_u64()
+        for i in 1..n { let x = -hw + w * i.to_f32() / n.to_f32(); let y = roof_at(prof.view_of(), fabs(x)); b.beam(Beam { a: p3(x, 0.0, z), b: p3(x, y, z), w: if i % 3 == 0 { 0.10 } else { 0.05 }, h: 0.07, up: p3(0.0, 0.0, 1.0), coat: c, class: .Painted, step: 0.3 }) }
+        for k in 1..6 { let y = (wall + rise) * k.to_f32() / 6.0; let x = half_at(prof.view_of(), y); b.beam(Beam { a: p3(-x, y, z), b: p3(x, y, z), w: 0.06, h: if k == 3 { 0.14 } else { 0.05 }, coat: c, class: .Painted, step: 0.4 }) }
+        b.sheet(24, 1, [1.0, 1.0], c, .Clear) { k => let x = -hw + w * k.x; p3(if e == 0 { x } else { -x }, k.y * roof_at(prof.view_of(), fabs(x)), z) } }
+    for j in 0..5 { let z = -len * j.to_f32() / 4.0; let y = prof[prof.len() - 1].y; b.rod(p3(0.0, y, z), p3(0.0, y + 0.7, z), 0.02, c, .Painted); b.ball(p3(0.0, y + 0.35, z), p3(0.06, 0.06, 0.06), 10, c, .Painted) }
+    b.block(p3(0.0, -0.3, 0.0), p3(w + 0.3, 0.75, 0.3), 0.02, concrete(), .Mineral)
+    for s in 0..2 { let x = hw * (if s == 0 { 1.0f32 } else { -1.0f32 }); b.block(p3(x, -0.3, -len * 0.5), p3(0.3, 0.75, len), 0.02, concrete(), .Mineral) }
+}
+priv fn roof_at(prof: [bloodshot.V3], x: f32) -> f32 {
+    for i in 3..prof.len { let a = prof[i - 1]; let z = prof[i]; if x <= a.x + 1.0e-4 && x >= z.x - 1.0e-4 && a.x - z.x > 1.0e-4 { return mix(z.y, a.y, (x - z.x) / (a.x - z.x)) } }
+    prof[2].y
+}
+priv fn half_at(prof: [bloodshot.V3], y: f32) -> f32 {
+    for i in 1..prof.len { let a = prof[i - 1]; let z = prof[i]; if y >= a.y && y <= z.y { return mix(a.x, z.x, (y - a.y) / hi(z.y - a.y, 1.0e-5)) } }
+    prof[0].x
+}

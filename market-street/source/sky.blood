@@ -1,0 +1,48 @@
+/// Morning sky with fair-weather clouds, painted as a dome that also lights the street.
+namespace bloodshot.market
+
+/// Towards the sun: over the viewer's right shoulder in picture A.
+pub fn sun_toward() -> bloodshot.V3 { p3(0.28, 0.76, 0.60).unit() }
+
+@derive(Copy)
+priv struct Band { from: u32, to: u32 }
+priv fn sky_colour(n: bloodshot.Noise, d: bloodshot.V3) -> bloodshot.V3 {
+    let h = clip(d.y)
+    let c = blend(p3(0.17, 0.50, 1.05), p3(0.03, 0.18, 0.74), ramp(std.f32.pow(h, 0.62) * 1.05))
+    c = blend(c, p3(0.92, 0.95, 0.96), std.f32.exp(-h * 9.0) * 0.75)
+    let s = sun_toward()
+    c = c.add(p3(1.0, 0.86, 0.66).mul(0.35 * std.f32.pow(clip(d.dot(s)), 9.0)))
+    if d.y > 0.012 {
+        // Cumulus on a flat layer, thinning overhead, with lit tops and blue bellies.
+        let k = 1.0 / (d.y + 0.10)
+        let x = d.x * k; let z = d.z * k
+        let big = n.fbm2(x * 0.72 + 3.1, z * 0.72 + 1.7, 6u32)
+        let lit = n.fbm2(x * 0.72 + 3.1 + s.x * 0.10, z * 0.72 + 1.7 + s.z * 0.10, 5u32)
+        let cover = ramp((big - 0.02) / 0.20) * ramp(d.y / 0.04)
+        let shade = clip(0.72 + (big - lit) * 2.4 - clip(big - 0.2) * 0.5)
+        c = blend(c, blend(p3(0.84, 0.94, 1.08), p3(1.75, 1.72, 1.66), shade), cover * 0.92)
+        let veil = n.fbm2(x * 0.3 + 9.0, z * 1.6, 5u32)
+        c = blend(c, p3(1.0, 1.02, 1.05), ramp((veil - 0.05) / 0.5) * 0.22 * ramp(d.y * 3.0))
+    }
+    if d.y < 0.0 { c = blend(c, p3(0.80, 0.82, 0.84), ramp(-d.y * 3.0)) }
+    c
+}
+pub fn sky(mut g: bloodshot.Geometry3D) -> bloodshot.Map3D needs { std.tasks.Tasks } fails { bloodshot.Error } {
+    let w: u32 = 4096u32; let h: u32 = 2048u32
+    let jobs: Vec<Band> = []
+    for i in 0u32..32u32 { jobs.push(Band { from: h * i / 32u32, to: h * (i + 1u32) / 32u32 }) }
+    let parts = std.tasks.par_map(jobs.view_of()) { r =>
+        let n = bloodshot.Noise { seed: 88u32 }
+        let out: Vec<bloodshot.V3> = []
+        for y in r.from..r.to { for x in 0u32..w {
+            let yaw = (0.5 - (x.to_f32() + 0.5) / w.to_f32()) * TAU; let th = (y.to_f32() + 0.5) * PI / h.to_f32()
+            let (s, c) = std.f32.sin_cos(th); let (ys, yc) = std.f32.sin_cos(yaw)
+            out.push(sky_colour(n, p3(s * ys, c, s * yc)))
+        } }
+        out
+    }
+    let img = bloodshot.Color2D.fill(w, h, bloodshot.Rgba2D { r: 0.0, g: 0.0, b: 0.0, a: 1.0 })
+    let i: u32 = 0u32
+    for p in parts { for c in p { img.set(i % w, i / w, bloodshot.Rgba2D { r: c.x, g: c.y, b: c.z, a: 1.0 }); i += 1u32 } }
+    img.upload_env_hdr(mut g)?
+}

@@ -1,0 +1,381 @@
+/// Building kit for the market street. World units are metres, y up. Carved pieces are authored
+/// in centimetres. Every piece lands in a heap by material class with its wear painted per vertex.
+namespace bloodshot.market
+
+@inline priv fn lo(a: f32, b: f32) -> f32 { if a < b { a } else { b } }
+@inline priv fn hi(a: f32, b: f32) -> f32 { if a > b { a } else { b } }
+@inline priv fn fabs(a: f32) -> f32 { if a < 0.0 { -a } else { a } }
+@inline priv fn clip(a: f32) -> f32 { lo(hi(a, 0.0), 1.0) }
+@inline priv fn ramp(t: f32) -> f32 { let u = clip(t); u * u * (3.0 - 2.0 * u) }
+@inline priv fn mix(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+@inline priv fn blend(a: bloodshot.V3, b: bloodshot.V3, t: f32) -> bloodshot.V3 { bloodshot.v3(mix(a.x, b.x, t), mix(a.y, b.y, t), mix(a.z, b.z, t)) }
+@inline priv fn unit3(c: bloodshot.V3) -> bloodshot.V3 { bloodshot.v3(clip(c.x), clip(c.y), clip(c.z)) }
+@inline priv fn both(a: f32, b: f32, k: f32) -> f32 { bloodshot.sdf_smax_quad(a, b, k) }
+@inline priv fn join(a: f32, b: f32, k: f32) -> f32 { bloodshot.sdf_smin_quad(a, b, k) }
+@inline priv fn hyp(a: f32, b: f32) -> f32 { std.f32.sqrt(a * a + b * b) }
+@inline priv fn rgb(r: u8, g: u8, b: u8) -> bloodshot.V3 { bloodshot.V3.srgb(r, g, b) }
+@inline priv fn p3(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+priv const UP: bloodshot.V3 = bloodshot.V3 { x: 0.0, y: 1.0, z: 0.0 }
+priv const PI: f32 = 3.14159265
+priv const TAU: f32 = 6.2831853
+
+/// Which tiled maps and light response a surface uses. Its colour lives in the vertices.
+@derive(Copy, Eq)
+pub enum Class { Wood, Fabric, Mineral, Painted, Metal, Leaf, Petal, Produce, Window, Clear, Cyan, Amber, Flame, Screen, Far, Cloud }
+pub const CLASSES: [Class; 16] = [.Wood, .Fabric, .Mineral, .Painted, .Metal, .Leaf, .Petal, .Produce, .Window, .Clear, .Cyan, .Amber, .Flame, .Screen, .Far, .Cloud]
+
+pub struct Heap { pub class: Class, pub mesh: bloodshot.Mesh3D, pub paint: Vec<bloodshot.Paint3D> }
+/// One prop in the making. `at` places whatever is added next.
+pub struct Build { pub heaps: Vec<Heap>, pub at: bloodshot.Transform3D, pub seed: u32, pub tick: u32, pub fine: bool, pub marks: Vec<Mark> }
+/// A printed marking: four corners and the art to draw on it.
+pub struct Mark { pub art: Art, pub corners: [bloodshot.V3; 4] }
+
+pub fn Build.start(seed: u32, fine: bool) -> Build { Build { heaps: [], at: bloodshot.Transform3D {}, seed, tick: 0u32, fine, marks: [] } }
+/// Next random number in 0..1. The same seed always gives the same prop.
+pub fn Build.rand(mut b: Build) -> f32 { b.tick += 1u32; bloodshot.Noise { seed: b.seed * 7919u32 + 17u32 }.hash1(b.tick * 31u32 + 5u32) }
+pub fn Build.span(mut b: Build, a: f32, z: f32) -> f32 { let t = b.rand(); mix(a, z, t) }
+
+/// Add a finished mesh: local space in, placed by `at`.
+pub fn Build.put(mut b: Build, class: Class, m: bloodshot.Mesh3D, paint: [bloodshot.Paint3D]) {
+    let k = b.heaps.len()
+    for i in 0..b.heaps.len() { if b.heaps[i].class == class { k = i } }
+    if k == b.heaps.len() { b.heaps.push(Heap { class, mesh: bloodshot.Mesh3D {}, paint: [] }) }
+    let xf = b.at
+    b.heaps[k].mesh.push_mesh(m, xf)
+    for p in paint { b.heaps[k].paint.push(p) }
+}
+/// Copy one prop into another.
+pub fn Build.merge(mut b: Build, other: Build, xf: bloodshot.Transform3D) {
+    let keep = b.at
+    b.at = keep.compose(xf)
+    for h in other.heaps { b.put(h.class, h.mesh, h.paint.view_of()) }
+    for k in other.marks {
+        let c = k.corners
+        for i in 0..4 { c[i] = b.at.point(c[i]) }
+        b.marks.push(Mark { art: k.art, corners: c })
+    }
+    b.at = keep
+}
+pub fn Build.mark(mut b: Build, art: Art, centre: bloodshot.V3, right: bloodshot.V3, up: bloodshot.V3, w: f32, h: f32) {
+    let r = right.unit().mul(w * 0.5); let u = up.unit().mul(h * 0.5)
+    let c: [bloodshot.V3; 4] = [centre.sub(r).sub(u), centre.add(r).sub(u), centre.add(r).add(u), centre.sub(r).add(u)]
+    for i in 0..4 { c[i] = b.at.point(c[i]) }
+    b.marks.push(Mark { art, corners: c })
+}
+
+// ---------------------------------------------------------------- beams: every board, post, slat and bar
+/// A bar from a to b with micro-bevelled edges. w lies across `up`, h along it.
+@derive(Copy)
+pub struct Beam { pub a: bloodshot.V3, pub b: bloodshot.V3, pub w: f32, pub h: f32, pub up: bloodshot.V3 = bloodshot.V3 { x: 0.0, y: 1.0, z: 0.0 }
+    pub bevel: f32 = 0.004, pub coat: Coat, pub class: Class = .Wood, pub bow: f32 = 0.0, pub taper: f32 = 1.0, pub step: f32 = 0.03 }
+
+pub fn Build.beam(mut b: Build, q: Beam) {
+    let axis = q.b.sub(q.a); let len = axis.length()
+    if len < 1.0e-4 { return }
+    let t = axis.mul(1.0 / len)
+    let side = t.cross(q.up)
+    if side.length() < 1.0e-3 { side = t.cross(p3(0.0, 0.0, 1.0)) }
+    if side.length() < 1.0e-3 { side = t.cross(p3(1.0, 0.0, 0.0)) }
+    side = side.unit()
+    let top = side.cross(t).unit()
+    let r = lo(q.bevel, lo(q.w, q.h) * 0.45)
+    // Section: each side gets inner points so wear can fade across the face.
+    let sec: Vec<[f32; 5]> = []
+    let hw = q.w * 0.5; let hh = q.h * 0.5
+    let corner: [[f32; 2]; 4] = [[1.0, 1.0], [-1.0, 1.0], [-1.0, -1.0], [1.0, -1.0]]
+    for c in 0..4 {
+        let sx = corner[c][0]; let sy = corner[c][1]
+        let a0 = PI * 0.5 * c.to_f32()
+        for k in 0..3 {
+            let an = a0 + PI * 0.25 * k.to_f32()
+            let (s, cs) = std.f32.sin_cos(an)
+            sec.push([sx * (hw - r) + cs * r, sy * (hh - r) + s * r, cs, s, 1.0])
+        }
+        let along = if c % 2 == 0 { q.w } else { q.h }
+        let n = std.num.min<u64>(6, std.num.max<u64>(1, (along / 0.018).to_u64()))
+        let next = corner[(c + 1) % 4]
+        let (s, cs) = std.f32.sin_cos(a0 + PI * 0.5)
+        for k in 1..n + 1 {
+            let f = k.to_f32() / (n + 1).to_f32()
+            let x0 = sx * (hw - r) + cs * r; let y0 = sy * (hh - r) + s * r
+            let x1 = next[0] * (hw - r) + cs * r; let y1 = next[1] * (hh - r) + s * r
+            sec.push([mix(x0, x1, f), mix(y0, y1, f), cs, s, 0.12])
+        }
+    }
+    sec.push(sec[0])
+    let n = sec.len()
+    let rows = std.num.max<u64>(2, std.f32.ceil(len / (if b.fine { q.step } else { q.step * 2.0 })).to_u64())
+    let m = bloodshot.Mesh3D {}
+    let paint: Vec<bloodshot.Paint3D> = []
+    let u0 = b.rand() * 7.0; let v0 = b.rand() * 5.0
+    let noise = bloodshot.Noise { seed: b.seed + 3u32 }
+    let tone = b.span(-1.0, 1.0)
+    let off = p3(b.rand() * 50.0, b.rand() * 50.0, b.rand() * 50.0)
+    // Two extra rings at each end carry the end bevel.
+    for j in 0..rows + 3 {
+        let s: f32 = if j == 0 { 0.0 } else if j == 1 { r } else if j == rows + 1 { len - r } else if j == rows + 2 { len } else { len * (j - 1).to_f32() / rows.to_f32() }
+        let f = s / len
+        let pinch = if j == 0 || j == rows + 2 { r * 0.7 } else { 0.0f32 }
+        let bend = q.bow * 4.0 * f * (1.0 - f)
+        let c = q.a.add(t.mul(s)).add(top.mul(bend))
+        let size = mix(1.0, q.taper, f)
+        let run: f32 = 0.0
+        for i in 0..n {
+            let e = sec[i]
+            if i > 0 { run += hyp(e[0] - sec[i - 1][0], e[1] - sec[i - 1][1]) }
+            let x = e[0] * size - e[2] * pinch; let y = e[1] * size - e[3] * pinch
+            let p = c.add(side.mul(x)).add(top.mul(y))
+            let nn = side.mul(e[2]).add(top.mul(e[3]))
+            let near = lo(s, len - s)
+            let edge = hi(e[4], 1.0 - near / 0.012) 
+            m.vertex(p, nn, s + u0, run + v0)
+            paint.push(lay(q.coat, noise, b.at.point(p).add(off), edge, b.at.point(p).y, tone))
+        }
+    }
+    for j in 0..rows + 2 { for i in 0..n - 1 {
+        let k = j * n + i
+        m.triangle(k, k + n + 1, k + 1); m.triangle(k, k + n, k + n + 1)
+    } }
+    for end in 0..2 {
+        let j = if end == 0 { 0u64 } else { rows + 2 }
+        let nn = if end == 0 { t.mul(-1.0) } else { t }
+        let base = m.positions.len()
+        let c = if end == 0 { q.a } else { q.b }
+        m.vertex(c, nn, u0, v0)
+        paint.push(lay(q.coat, noise, b.at.point(c).add(off), -0.25, b.at.point(c).y, tone))
+        for i in 0..n {
+            let p = m.positions[j * n + i]
+            m.vertex(p, nn, u0 + p.sub(c).dot(side) * 0.3, v0 + p.sub(c).dot(top))
+            paint.push(lay(q.coat, noise, b.at.point(p).add(off), 0.55, b.at.point(p).y, tone))
+        }
+        for i in 0..n - 1 { if end == 0 { m.triangle(base, base + 1 + i, base + 2 + i) } else { m.triangle(base, base + 2 + i, base + 1 + i) } }
+    }
+    b.put(q.class, m, paint.view_of())
+}
+/// A block standing on its base: centre of the base, size.
+pub fn Build.block(mut b: Build, base: bloodshot.V3, size: bloodshot.V3, bevel: f32, coat: Coat, class: Class) {
+    let along_x = size.x >= size.z
+    let y = base.y + size.y * 0.5
+    if along_x { b.beam(Beam { a: p3(base.x - size.x * 0.5, y, base.z), b: p3(base.x + size.x * 0.5, y, base.z), w: size.z, h: size.y, bevel, coat, class }) }
+    else { b.beam(Beam { a: p3(base.x, y, base.z - size.z * 0.5), b: p3(base.x, y, base.z + size.z * 0.5), w: size.x, h: size.y, bevel, coat, class }) }
+}
+
+// ---------------------------------------------------------------- turned pieces
+/// Revolve a profile of r, y pairs about the local y axis. Edges wear where the profile turns.
+pub fn Build.turn(mut b: Build, prof: [f32], sides: u64, wobble: f32, coat: Coat, class: Class) {
+    let raw = prof.len() / 2
+    let pts: Vec<[f32; 4]> = []
+    let run: f32 = 0.0
+    for i in 0..raw {
+        let r0 = prof[2 * i]; let y0 = prof[2 * i + 1]
+        let bend: f32 = 0.0
+        if i > 0 && i + 1 < raw {
+            let ax = r0 - prof[2 * i - 2]; let ay = y0 - prof[2 * i - 1]
+            let bx = prof[2 * i + 2] - r0; let by = prof[2 * i + 3] - y0
+            bend = (by * ax - bx * ay) / hi(hyp(ax, ay) * hyp(bx, by), 1.0e-7)
+        }
+        pts.push([r0, y0, run, lo(hi(bend * 1.6, -1.2), 1.2)])
+        if i + 1 < raw {
+            let d = hyp(prof[2 * i + 2] - r0, prof[2 * i + 3] - y0)
+            let n = std.num.min<u64>(40, (d / 0.012).to_u64())
+            for k in 1..n + 1 {
+                let f = k.to_f32() / (n + 1).to_f32()
+                pts.push([mix(r0, prof[2 * i + 2], f), mix(y0, prof[2 * i + 3], f), run + d * f, 0.0])
+            }
+            run += d
+        }
+    }
+    let m = bloodshot.Mesh3D {}
+    let paint: Vec<bloodshot.Paint3D> = []
+    let noise = bloodshot.Noise { seed: b.seed + 11u32 }
+    let off = p3(b.rand() * 50.0, b.rand() * 50.0, b.rand() * 50.0)
+    let tone = b.span(-1.0, 1.0)
+    for q in pts { for i in 0..sides + 1 {
+        let (s, c) = std.f32.sin_cos(TAU * (i % sides).to_f32() / sides.to_f32())
+        let w = 1.0 + wobble * noise.fbm3(c * 1.3 + off.x, q[1] * 6.0, s * 1.3, 2u32)
+        let p = p3(c * q[0] * w, q[1], s * q[0] * w)
+        m.vertex(p, p3(c, 0.0, s), i.to_f32() / sides.to_f32() * hi(q[0] * TAU, 0.05), q[2])
+        paint.push(lay(coat, noise, b.at.point(p).add(off), q[3], b.at.point(p).y, tone))
+    } }
+    let n = sides + 1
+    for j in 0..pts.len() - 1 { for i in 0..sides {
+        let k = j * n + i
+        m.triangle(k, k + n, k + n + 1); m.triangle(k, k + n + 1, k + 1)
+    } }
+    bloodshot.mesh_recompute_normals(mut m)
+    // Stitch the seam so the join does not show.
+    for j in 0..pts.len() { let a = j * n; let z = a + sides; let k = m.normals[a].add(m.normals[z]).unit(); m.normals[a] = k; m.normals[z] = k }
+    b.put(class, m, paint.view_of())
+}
+/// A ball squashed to radii.
+pub fn Build.ball(mut b: Build, c: bloodshot.V3, r: bloodshot.V3, sides: u64, coat: Coat, class: Class) {
+    let keep = b.at
+    b.at = keep.compose(bloodshot.Transform3D { x: p3(r.x, 0.0, 0.0), y: p3(0.0, r.y, 0.0), z: p3(0.0, 0.0, r.z), origin: c })
+    let prof: Vec<f32> = []
+    let n = sides / 2
+    for i in 0..n + 1 { let (s, k) = std.f32.sin_cos(PI * i.to_f32() / n.to_f32()); prof.push(s); prof.push(-k) }
+    let m = bloodshot.Mesh3D {}
+    let paint: Vec<bloodshot.Paint3D> = []
+    let noise = bloodshot.Noise { seed: b.seed + 19u32 }
+    let off = p3(b.rand() * 50.0, b.rand() * 50.0, b.rand() * 50.0)
+    let tone = b.span(-1.0, 1.0)
+    for j in 0..n + 1 { for i in 0..sides + 1 {
+        let (s, k) = std.f32.sin_cos(TAU * i.to_f32() / sides.to_f32())
+        let p = p3(k * prof[2 * j], prof[2 * j + 1], s * prof[2 * j])
+        m.vertex(p, p, i.to_f32() / sides.to_f32(), j.to_f32() / n.to_f32())
+        paint.push(lay(coat, noise, b.at.point(p).add(off), 0.0, b.at.point(p).y, tone))
+    } }
+    let w = sides + 1
+    for j in 0..n { for i in 0..sides { let k = j * w + i; m.triangle(k, k + w, k + w + 1); m.triangle(k, k + w + 1, k + 1) } }
+    b.put(class, m, paint.view_of())
+    b.at = keep
+}
+
+// ---------------------------------------------------------------- pipes, cables, branches
+@inline priv fn spline(a: f32, b: f32, c: f32, d: f32, t: f32) -> f32 {
+    b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a)))
+}
+priv fn along(path: [bloodshot.V3], t_in: f32) -> bloodshot.V3 {
+    let n = path.len
+    let t = clip(t_in) * (n - 1).to_f32()
+    let i = std.f32.floor(lo(t, (n - 1).to_f32() - 0.001)).to_u64()
+    let f = t - i.to_f32()
+    let a = path[if i == 0 { 0u64 } else { i - 1 }]; let b = path[i]; let c = path[i + 1]; let d = path[if i + 2 < n { i + 2 } else { n - 1 }]
+    p3(spline(a.x, b.x, c.x, d.x, f), spline(a.y, b.y, c.y, d.y, f), spline(a.z, b.z, c.z, d.z, f))
+}
+/// Round tube through the path, radius r0 to r1. smooth=false keeps straight runs between points.
+pub fn Build.pipe(mut b: Build, path: [bloodshot.V3], r0: f32, r1: f32, sides: u64, smooth: bool, coat: Coat, class: Class) {
+    let len: f32 = 0.0
+    for i in 1..path.len { len += path[i].distance(path[i - 1]) }
+    let rows = std.num.max<u64>(2, (len / hi(lo(r0 * 1.4, 0.08), 0.012)).to_u64())
+    if rows > 900 { rows = 900 }
+    if !smooth { rows = path.len - 1 }
+    let m = bloodshot.Mesh3D {}
+    let paint: Vec<bloodshot.Paint3D> = []
+    let noise = bloodshot.Noise { seed: b.seed + 23u32 }
+    let off = p3(b.rand() * 50.0, b.rand() * 50.0, b.rand() * 50.0)
+    let u = p3(0.0, 0.0, 0.0)
+    for j in 0..rows + 1 {
+        let t = j.to_f32() / rows.to_f32()
+        let p = if smooth { along(path, t) } else { path[j] }
+        let ahead = if smooth { along(path, t + 0.01).sub(along(path, t - 0.01)).unit() } else { path[std.num.min<u64>(j + 1, rows)].sub(path[if j == 0 { 0u64 } else { j - 1 }]).unit() }
+        if j == 0 { u = ahead.cross(if fabs(ahead.y) < 0.9 { UP } else { p3(1.0, 0.0, 0.0) }).unit() }
+        else { u = u.sub(ahead.mul(u.dot(ahead))).unit() }
+        let v = ahead.cross(u)
+        let r = mix(r0, r1, t)
+        for i in 0..sides + 1 {
+            let (s, c) = std.f32.sin_cos(TAU * i.to_f32() / sides.to_f32())
+            let k = u.mul(c).add(v.mul(s)); let q = p.add(k.mul(r))
+            m.vertex(q, k, t * len, i.to_f32() / sides.to_f32() * TAU * r0)
+            paint.push(lay(coat, noise, b.at.point(q).add(off), 0.15, b.at.point(q).y, 0.0))
+        }
+    }
+    let n = sides + 1
+    for j in 0..rows { for i in 0..sides { let k = j * n + i; m.triangle(k, k + 1, k + n + 1); m.triangle(k, k + n + 1, k + n) } }
+    b.put(class, m, paint.view_of())
+}
+/// Straight rod.
+pub fn Build.rod(mut b: Build, a: bloodshot.V3, z: bloodshot.V3, r: f32, coat: Coat, class: Class) {
+    // Long rods get extra rings so they can follow the bend of the street.
+    let n = std.num.max<u64>(1, (a.distance(z) / 0.8).to_u64()); let path: Vec<bloodshot.V3> = []
+    for i in 0..n + 1 { path.push(a.lerp(z, i.to_f32() / n.to_f32())) }
+    b.pipe(path.view_of(), r, r, 10, false, coat, class)
+}
+/// Domed bolt head seated on a surface.
+pub fn Build.stud(mut b: Build, p: bloodshot.V3, out: bloodshot.V3, r: f32) {
+    let keep = b.at
+    b.at = keep.compose(bloodshot.Transform3D.align_y(p, out))
+    let prof: [f32; 14] = [r * 1.5, -0.002, r * 1.5, r * 0.18, r * 1.4, r * 0.26, r, r * 0.28, r * 0.86, r * 0.66, r * 0.5, r * 0.86, 0.0, r * 0.92]
+    b.turn(prof, 10, 0.0, iron(), .Metal)
+    b.at = keep
+}
+
+// ---------------------------------------------------------------- sheets: canvas, laundry, leaves, ground
+/// A surface from u, v in 0..1 to space. soft is how many centimetres of thread show per metre of u and v.
+pub fn Build.sheet(mut b: Build, nu: u64, nv: u64, size: [f32; 2], coat: Coat, class: Class, at: bloodshot.V3 -> bloodshot.V3) {
+    let m = bloodshot.Mesh3D {}
+    let paint: Vec<bloodshot.Paint3D> = []
+    let noise = bloodshot.Noise { seed: b.seed + 29u32 }
+    let off = p3(b.rand() * 50.0, b.rand() * 50.0, b.rand() * 50.0)
+    for j in 0..nv + 1 { for i in 0..nu + 1 {
+        let u = i.to_f32() / nu.to_f32(); let v = j.to_f32() / nv.to_f32()
+        m.vertex(at(p3(u, v, 0.0)), UP, u * size[0], v * size[1])
+    } }
+    let n = nu + 1
+    for j in 0..nv { for i in 0..nu { let k = j * n + i; m.triangle(k, k + 1, k + n + 1); m.triangle(k, k + n + 1, k + n) } }
+    bloodshot.mesh_recompute_normals(mut m)
+    for j in 0..nv + 1 { for i in 0..nu + 1 {
+        let k = j * n + i; let p = m.positions[k]
+        // Hems fray and folds hold dirt.
+        let rim = lo(std.num.min<u64>(i, nu - i).to_f32() / nu.to_f32() * size[0], std.num.min<u64>(j, nv - j).to_f32() / nv.to_f32() * size[1])
+        let fold: f32 = 0.0
+        if i > 0 && i < nu && j > 0 && j < nv {
+            let s = m.positions[k - 1].add(m.positions[k + 1]).add(m.positions[k - n]).add(m.positions[k + n]).sub(p.mul(4.0))
+            fold = -s.dot(m.normals[k]) / (size[0] / nu.to_f32()) * 1.4
+        }
+        paint.push(lay(coat, noise, b.at.point(p).add(off), lo(hi(fold, -0.9), 0.9) + 0.6 * ramp(1.0 - rim / 0.02), b.at.point(p).y, 0.0))
+    } }
+    b.put(class, m, paint.view_of())
+}
+
+// ---------------------------------------------------------------- carved pieces
+priv const LIP: f32 = 0.35
+/// Cut with a 45 degree micro-bevel on the lip. wall is negative inside the cut.
+@inline priv fn cut(d: f32, wall: f32, dep: f32) -> f32 { hi(d, lo(hi(-wall, (LIP - wall + d) * 0.707), d + dep)) }
+@inline priv fn groove(d: f32, dl: f32, w: f32, dep: f32) -> f32 { cut(d, dl - w * 1.15, dep * 1.7) }
+@inline priv fn brick(x: f32, y: f32, z: f32, hx: f32, hy: f32, hz: f32, r: f32) -> f32 {
+    bloodshot.sdf_round_box(p3(x, y, z), p3(hx, hy, hz), r)
+}
+@inline priv fn rect(x: f32, y: f32, hx: f32, hy: f32, r: f32) -> f32 {
+    let a = fabs(x) - hx + r; let b = fabs(y) - hy + r
+    hyp(hi(a, 0.0), hi(b, 0.0)) + lo(hi(a, b), 0.0) - r
+}
+@inline priv fn bendiness(f: Solid, p: bloodshot.V3, h: f32) -> f32 {
+    let s = f.dist(p3(p.x + h, p.y, p.z)) + f.dist(p3(p.x - h, p.y, p.z)) + f.dist(p3(p.x, p.y + h, p.z))
+        + f.dist(p3(p.x, p.y - h, p.z)) + f.dist(p3(p.x, p.y, p.z + h)) + f.dist(p3(p.x, p.y, p.z - h))
+    (s - 6.0 * f.dist(p)) / h
+}
+priv fn cells(a: f32, z: f32, c: f32) -> u32 { std.f32.ceil((z - a) / c).to_u32() }
+/// Mesh a carved solid. span is x0 x1 y0 y1 z0 z1 in centimetres, cell the finest detail.
+pub fn Build.carve(mut b: Build, f: Solid, span: [f32; 6], cell: f32, coat: Coat, class: Class) needs { std.tasks.Tasks } fails { bloodshot.Error } {
+    let c = if b.fine { cell } else { cell * 1.8 }
+    let made = bloodshot.sdf_mesh_field_par(f, bloodshot.SdfGrid {
+        min: p3(span[0], span[2], span[4]), max: p3(span[1], span[3], span[5])
+        nx: cells(span[0], span[1], c), ny: cells(span[2], span[3], c), nz: cells(span[4], span[5], c), lipschitz: 2.0
+    }, 0u32)?
+    let m = made.mesh.clone()
+    if m.indices.len() == 0 { fail bloodshot.err(bloodshot.ErrorKind.Verify, "market: a carved piece is empty") }
+    bloodshot.sdf_recompute_normals(mut m, f, c * 0.4)
+    let noise = bloodshot.Noise { seed: b.seed + 31u32 }
+    let off = p3(b.rand() * 50.0, b.rand() * 50.0, b.rand() * 50.0)
+    let paint = Vec.with_capacity<bloodshot.Paint3D>(m.positions.len())
+    for i in 0..m.positions.len() {
+        let p = m.positions[i]
+        let e = bendiness(f, p, hi(c, 0.5))
+        let q = p.mul(0.01)
+        m.positions[i] = q
+        m.uvs[i] = bloodshot.UV3D { u: q.x + q.z, v: q.y }
+        let w = b.at.point(q)
+        paint.push(lay(coat, noise, w.add(off), e, w.y, 0.0))
+    }
+    b.put(class, m, paint.view_of())
+}
+/// Push a finished build sideways along a curve: f gives the shift in x and its slope for a given z.
+pub fn Build.curve(b: Build, f: f32 -> [f32; 2]) -> Build {
+    let out = Build.start(b.seed, b.fine)
+    for h in b.heaps {
+        let m = h.mesh.clone()
+        for i in 0..m.positions.len() { let k = f(m.positions[i].z); m.positions[i].x += k[0]; let n = m.normals[i]; m.normals[i] = p3(n.x, n.y, n.z - k[1] * n.x).unit() }
+        out.put(h.class, m, h.paint.view_of())
+    }
+    // Printed cards stay flat: they take the slope at their middle and sit just proud of the bent wall.
+    for q in b.marks { let c = q.corners; let z = (c[0].z + c[2].z) * 0.5; let k = f(z); let face = c[1].sub(c[0]).cross(c[3].sub(c[0])).unit()
+        for i in 0..4 { c[i].x += k[0] + k[1] * (c[i].z - z); c[i] = c[i].add(face.mul(0.022)) }; out.marks.push(Mark { art: q.art, corners: c }) }
+    out
+}
+/// A second copy to keep.
+pub fn Build.twin(b: Build) -> Build {
+    let out = Build.start(b.seed, b.fine)
+    out.merge(b, bloodshot.Transform3D {})
+    out
+}

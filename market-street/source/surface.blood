@@ -1,0 +1,230 @@
+/// The robot's layered wear, carried over to wood, plaster, stone, cloth and metal: a base colour over
+/// an under-layer over the bare material, edges chipped, seams dirty, splash climbing from the ground.
+namespace bloodshot.market
+
+@derive(Copy)
+pub struct Coat {
+    pub base: bloodshot.V3, pub rough: f32, pub metal: f32 = 0.0
+    pub under: bloodshot.V3, pub bare: bloodshot.V3, pub bare_rough: f32 = 0.7, pub bare_metal: f32 = 0.0
+    pub wear: f32 = 0.4, pub dirt: f32 = 0.5, pub drift: f32 = 0.2
+    /// Rain streaks running down the face, and how high the ground splash reaches in metres.
+    pub drip: f32 = 0.0, pub splash: f32 = 0.18, pub moss: f32 = 0.0
+    /// Colour difference from one board to the next.
+    pub vary: f32 = 0.12
+}
+priv fn stained(r: u8, g: u8, b: u8) -> Coat { let c = rgb(r, g, b); Coat { base: c, rough: 0.72, under: blend(c, rgb(196u8, 164u8, 128u8), 0.45), bare: blend(c, rgb(206u8, 182u8, 150u8), 0.65), bare_rough: 0.85, wear: 0.55, dirt: 0.7, drift: 0.3, vary: 0.2 } }
+pub fn oak() -> Coat { stained(126u8, 90u8, 62u8) }
+pub fn post_wood() -> Coat { stained(104u8, 75u8, 54u8) }
+pub fn crate_wood() -> Coat { stained(142u8, 101u8, 67u8) }
+pub fn deck_wood() -> Coat { stained(146u8, 112u8, 82u8) }
+pub fn canvas() -> Coat { Coat { base: rgb(240u8, 217u8, 176u8), rough: 0.92, under: rgb(218u8, 192u8, 150u8), bare: rgb(246u8, 232u8, 204u8), bare_rough: 0.95, wear: 0.15, dirt: 0.55, drift: 0.14, splash: 0.0 } }
+pub fn cloth(r: u8, g: u8, b: u8) -> Coat { Coat { base: rgb(r, g, b), rough: 0.95, under: rgb(r, g, b), bare: blend(rgb(r, g, b), p3(0.8, 0.8, 0.8), 0.3), wear: 0.1, dirt: 0.25, drift: 0.1, splash: 0.0 } }
+pub fn plaster() -> Coat { Coat { base: rgb(222u8, 210u8, 190u8), rough: 0.9, under: rgb(190u8, 176u8, 156u8), bare: rgb(158u8, 146u8, 132u8), bare_rough: 0.95, wear: 0.42, dirt: 1.0, drift: 0.3, drip: 1.0, splash: 0.55, moss: 0.4 } }
+pub fn plaster_grey() -> Coat { Coat { base: rgb(196u8, 190u8, 180u8), ..plaster() } }
+pub fn concrete() -> Coat { Coat { base: rgb(186u8, 181u8, 172u8), rough: 0.86, under: rgb(164u8, 158u8, 148u8), bare: rgb(208u8, 202u8, 190u8), bare_rough: 0.95, wear: 0.5, dirt: 0.9, drift: 0.2, drip: 0.5, splash: 0.22, moss: 0.35 } }
+pub fn kerb() -> Coat { Coat { base: rgb(178u8, 172u8, 162u8), drip: 0.0, splash: 0.0, ..concrete() } }
+pub fn terracotta() -> Coat { Coat { base: rgb(184u8, 104u8, 70u8), rough: 0.84, under: rgb(200u8, 140u8, 108u8), bare: rgb(214u8, 170u8, 140u8), bare_rough: 0.95, wear: 0.5, dirt: 0.7, drift: 0.25, splash: 0.1, moss: 0.25, vary: 0.15 } }
+pub fn roof_tile() -> Coat { Coat { base: rgb(112u8, 92u8, 82u8), moss: 0.6, splash: 0.0, ..terracotta() } }
+pub fn soil() -> Coat { Coat { base: rgb(72u8, 52u8, 40u8), rough: 0.98, under: rgb(92u8, 68u8, 52u8), bare: rgb(52u8, 38u8, 30u8), wear: 0.4, dirt: 0.2, drift: 0.5, splash: 0.0 } }
+pub fn iron() -> Coat { Coat { base: rgb(74u8, 76u8, 78u8), rough: 0.5, metal: 0.55, under: rgb(112u8, 84u8, 66u8), bare: p3(0.42, 0.40, 0.38), bare_rough: 0.38, bare_metal: 1.0, wear: 0.55, dirt: 0.7, drift: 0.2, splash: 0.05 } }
+pub fn rail() -> Coat { Coat { base: rgb(92u8, 104u8, 110u8), ..iron() } }
+pub fn gutter() -> Coat { Coat { base: rgb(118u8, 112u8, 102u8), ..iron() } }
+pub fn zinc() -> Coat { Coat { base: rgb(150u8, 156u8, 158u8), rough: 0.46, metal: 0.7, under: rgb(170u8, 170u8, 166u8), bare: p3(0.55, 0.55, 0.54), bare_rough: 0.34, bare_metal: 1.0, wear: 0.5, dirt: 0.7, drift: 0.2, splash: 0.1 } }
+pub fn enamel(r: u8, g: u8, b: u8) -> Coat { Coat { base: rgb(r, g, b), rough: 0.4, metal: 0.05, under: rgb(176u8, 120u8, 84u8), bare: p3(0.34, 0.27, 0.22), bare_rough: 0.6, bare_metal: 0.6, wear: 0.5, dirt: 0.95, drift: 0.12, drip: 0.6, splash: 0.25 } }
+pub fn bronze() -> Coat { Coat { base: rgb(84u8, 66u8, 50u8), rough: 0.42, metal: 0.8, under: rgb(120u8, 92u8, 62u8), bare: p3(0.56, 0.42, 0.26), bare_rough: 0.3, bare_metal: 1.0, wear: 0.6, dirt: 0.7, drift: 0.2, splash: 0.0 } }
+pub fn verdigris() -> Coat { Coat { base: rgb(126u8, 170u8, 152u8), rough: 0.6, metal: 0.2, under: rgb(96u8, 130u8, 116u8), bare: rgb(104u8, 92u8, 74u8), bare_rough: 0.5, bare_metal: 0.6, wear: 0.35, dirt: 0.6, drift: 0.25, splash: 0.0 } }
+pub fn rope() -> Coat { Coat { base: rgb(94u8, 84u8, 72u8), rough: 0.95, under: rgb(120u8, 108u8, 90u8), bare: rgb(140u8, 126u8, 106u8), wear: 0.3, dirt: 0.3, splash: 0.0 } }
+pub fn bark() -> Coat { Coat { base: rgb(92u8, 70u8, 62u8), rough: 0.92, under: rgb(126u8, 102u8, 90u8), bare: rgb(150u8, 128u8, 112u8), wear: 0.45, dirt: 0.8, drift: 0.4, splash: 0.0, moss: 0.3 } }
+/// Living things: no wear, only colour drift.
+pub fn plain(c: bloodshot.V3, rough: f32, drift: f32) -> Coat { Coat { base: c, rough, under: c, bare: c, wear: 0.0, dirt: 0.0, drift, splash: 0.0, vary: 0.14 } }
+
+/// Paint one point. p is in metres, e is how sharply the surface turns, ground the height over the paving.
+pub fn lay(c: Coat, n: bloodshot.Noise, p: bloodshot.V3, e: f32, ground: f32, tone_in: f32) -> bloodshot.Paint3D {
+    let broad = n.fbm3(p.x * 1.3, p.y * 1.3, p.z * 1.3, 2u32)
+    let mid = n.fbm3(p.x * 8.0 + 7.0, p.y * 8.0, p.z * 8.0, 3u32)
+    let fine = n.fbm3(p.x * 46.0, p.y * 46.0 + 3.0, p.z * 46.0, 2u32)
+    let ridge = lo(hi(e, 0.0), 1.6); let crease = lo(hi(-e, 0.0), 1.6)
+    let knocks = ridge * 0.80 + mid * 0.9 + fine * 0.5 + broad * 0.7
+    let limit = 1.06 - c.wear * 0.55
+    let worn = if c.wear > 0.0 { 1.0f32 } else { 0.0f32 }
+    let bare = ramp((knocks - limit) / 0.14) * worn
+    let under = ramp((knocks - limit + 0.18) / 0.14) * worn
+    let tone = 1.0 + c.drift * (broad * 1.0 + mid * 0.45) + c.vary * tone_in * 0.5
+    let col = p3(c.base.x * tone, c.base.y * (tone + c.drift * 0.2 * broad), c.base.z * (tone - c.drift * 0.25 * mid))
+    let rough = c.rough + mid * 0.08 + broad * 0.06; let metal = c.metal
+    col = blend(col, c.under, clip(ridge * 0.35 * c.wear))
+    col = blend(col, c.under, under * 0.85); rough = mix(rough, 0.8, under * 0.7); metal = mix(metal, c.metal * 0.3, under)
+    col = blend(col, c.bare.mul(1.0 + 0.3 * fine), bare); rough = mix(rough, c.bare_rough, bare); metal = mix(metal, c.bare_metal, bare)
+    let soot = p3(0.075, 0.058, 0.043)
+    let held = ramp((crease * 1.0 + mid * 0.5 + fine * 0.2 - 0.14) / 0.55) * c.dirt
+    let film = ramp((broad * 0.9 + mid * 0.8 - 0.04) / 0.5) * 0.28 * c.dirt
+    col = blend(col, soot, film * 0.6); rough = mix(rough, 0.85, film)
+    if c.drip > 0.0 {
+        let run = n.fbm3(p.x * 9.0, p.y * 0.55, p.z * 9.0, 3u32) + 0.35 * n.fbm3(p.x * 34.0, p.y * 1.2, p.z * 34.0, 1u32)
+        let d = ramp((run - 0.05) / 0.4) * c.drip * (0.55 + 0.45 * clip(broad + 0.5))
+        col = blend(col, p3(0.12, 0.10, 0.078), d * 0.55); rough = mix(rough, 0.92, d)
+    }
+    if c.splash > 0.0 {
+        let d = ramp(1.0 - (ground - 0.10 - c.splash * (0.5 * mid + 0.3 * broad)) / c.splash) * 0.55 * c.dirt
+        col = blend(col, p3(0.17, 0.135, 0.10), d); rough = mix(rough, 0.94, d); metal = mix(metal, 0.0, d)
+    }
+    if c.moss > 0.0 {
+        let d = ramp((broad * 0.8 + mid * 0.9 + crease * 0.5 - 0.30 - 0.15 * clip(ground)) / 0.25) * c.moss
+        col = blend(col, p3(0.10, 0.14, 0.045), d * 0.7); rough = mix(rough, 0.97, d)
+    }
+    col = blend(col, soot, held * 0.7); rough = mix(rough, 0.9, held); metal = mix(metal, 0.0, held)
+    bloodshot.Paint3D { tint: unit3(col), source: p, roughness_delta: lo(hi(rough - BASE_ROUGH, -1.0), 1.0), metallic_delta: lo(hi(metal, 0.0), 1.0) }
+}
+priv const BASE_ROUGH: f32 = 0.7
+
+// ---------------------------------------------------------------- tiled maps
+@derive(Copy)
+pub struct Skin { pub colour: bloodshot.Map3D, pub normal: bloodshot.Map3D, pub rough: bloodshot.Map3D }
+pub struct Wardrobe { pub wood: Skin, pub fabric: Skin, pub mineral: Skin, pub painted: Skin, pub metal: Skin, pub leaf: Skin }
+
+@derive(Copy, Eq)
+priv enum Swatch { Wood, Fabric, Mineral, Leaf }
+@derive(Copy)
+priv struct Texel { h: f32, c: f32, r: f32 }
+@derive(Copy)
+priv struct Rows { from: u32, to: u32 }
+
+priv fn texel(k: Swatch, n: bloodshot.Noise, u: f32, v: f32) -> Texel {
+    match k {
+        .Wood => {
+            // Grain runs along u. Knots push the fibres apart.
+            let w = v; let knot: f32 = 0.0; let rings: f32 = 0.0
+            for i in 0u32..7u32 {
+                let ku = n.hash1(i * 3u32 + 1u32); let kv = n.hash1(i * 3u32 + 2u32)
+                let du = fabs(u - ku); du = lo(du, 1.0 - du); let dv = v - kv
+                dv = dv - std.f32.floor(dv + 0.5)
+                let r = hyp(du / 0.05, dv / 0.014)
+                let g = std.f32.exp(-r * r * 0.5)
+                w += g * 0.014 * (if dv < 0.0 { -1.0f32 } else { 1.0f32 })
+                knot = hi(knot, ramp((0.62 - r) / 0.3)); rings += g * std.f32.sin(r * 11.0) * 0.5
+            }
+            let band = n.fbm2_tile(u, w, bloodshot.TileNoiseOptions { period_x: 2u32, period_y: 26u32, octaves: 3u32, gain: 0.6 })
+            let fibre = n.fbm2_tile(u, w, bloodshot.TileNoiseOptions { period_x: 7u32, period_y: 210u32, octaves: 2u32, gain: 0.6 })
+            let pore = ramp((n.fbm2_tile(u + 0.3, w, bloodshot.TileNoiseOptions { period_x: 14u32, period_y: 330u32, octaves: 1u32, gain: 0.5 }) - 0.70) / 0.14)
+            let split = ramp((n.fbm2_tile(u + 0.7, w, bloodshot.TileNoiseOptions { period_x: 3u32, period_y: 90u32, octaves: 1u32, gain: 0.5 }) - 0.86) / 0.07)
+            let c = 0.80 + (band - 0.5) * 0.62 + (fibre - 0.5) * 0.42 - pore * 0.22 + rings * 0.10
+            Texel { h: fibre * 1.6 + band * 1.1 - pore * 0.9 - split * 2.6 - knot * 0.5, c: clip(c * (1.0 - 0.62 * split) * (1.0 - 0.55 * knot)), r: clip(0.86 + (band - 0.5) * 0.3 + pore * 0.2) }
+        }
+        .Fabric => {
+            // Plain weave, 110 threads a tile, some thicker than others.
+            let t: f32 = 110.0
+            let su = n.fbm2_tile(u, v, bloodshot.TileNoiseOptions { period_x: 5u32, period_y: 110u32, octaves: 1u32, gain: 0.5 })
+            let sv = n.fbm2_tile(u, v, bloodshot.TileNoiseOptions { period_x: 110u32, period_y: 5u32, octaves: 1u32, gain: 0.5 })
+            let a = std.f32.sin(u * t * PI); let b = std.f32.sin(v * t * PI)
+            let over = std.f32.sin(u * t * PI + PI * 0.5) * std.f32.sin(v * t * PI + PI * 0.5)
+            let h = (fabs(a) * (0.5 + 0.5 * over) * (0.7 + 0.6 * sv) + fabs(b) * (0.5 - 0.5 * over) * (0.7 + 0.6 * su))
+            Texel { h: h * 2.0, c: clip(0.72 + 0.16 * h + 0.2 * (su - 0.5) + 0.2 * (sv - 0.5)), r: 0.95 }
+        }
+        .Mineral => {
+            let grit = n.fbm2_tile(u, v, bloodshot.TileNoiseOptions { period_x: 90u32, period_y: 90u32, octaves: 3u32, gain: 0.6 })
+            let trowel = n.fbm2_tile(u, v, bloodshot.TileNoiseOptions { period_x: 9u32, period_y: 12u32, octaves: 3u32, gain: 0.5 })
+            let (f1, _) = n.worley2_tile(u, v, 46u32, 46u32)
+            let keep = n.fbm2_tile(u, v, bloodshot.TileNoiseOptions { period_x: 11u32, period_y: 11u32, octaves: 2u32, gain: 0.5 })
+            let pit = ramp((0.24 - f1) / 0.14) * ramp((keep - 0.46) / 0.16)
+            let (_, gap) = n.worley2_tile(u + 0.02 * (trowel - 0.5), v + 0.02 * (grit - 0.5), 5u32, 5u32)
+            let crack = ramp((0.016 - gap) / 0.012) * ramp((keep - 0.50) / 0.08)
+            Texel { h: grit * 1.7 + trowel * 3.0 - pit * 2.0 - crack * 2.0, c: clip(0.86 + (grit - 0.5) * 0.34 + (trowel - 0.5) * 0.2 - pit * 0.28 - crack * 0.5), r: clip(0.92 + (trowel - 0.5) * 0.3) }
+        }
+        .Leaf => {
+            // Midrib up the middle of u, side veins sweeping forward.
+            let x = fabs(u - 0.5) * 2.0
+            let rib = std.f32.exp(-x * x * 900.0)
+            let s = (v - x * 0.16) * 9.0
+            let q = fabs(s - std.f32.floor(s) - 0.5) * 2.0
+            let side = ramp((q - 0.90) / 0.10) * (1.0 - x * 0.6)
+            let net = n.fbm2_tile(u, v, bloodshot.TileNoiseOptions { period_x: 26u32, period_y: 40u32, octaves: 2u32, gain: 0.5 })
+            Texel { h: -rib * 3.0 - side * 1.6 + net * 1.2 + 1.2 * std.f32.sin(q * PI * 0.5), c: clip(0.74 + 0.26 * rib + 0.14 * side + (net - 0.5) * 0.22), r: clip(0.75 + 0.2 * net) }
+        }
+    }
+}
+priv fn bake(mut g: bloodshot.Geometry3D, k: Swatch, size: u32, strength: f32) -> Skin needs { std.tasks.Tasks } fails { bloodshot.Error } {
+    let jobs: Vec<Rows> = []
+    for i in 0u32..32u32 { jobs.push(Rows { from: size * i / 32u32, to: size * (i + 1u32) / 32u32 }) }
+    let parts = std.tasks.par_map(jobs.view_of()) { r =>
+        let n = bloodshot.Noise { seed: 401u32 }
+        let out: Vec<Texel> = []
+        for y in r.from..r.to { for x in 0u32..size { out.push(texel(k, n, (x.to_f32() + 0.5) / size.to_f32(), (y.to_f32() + 0.5) / size.to_f32())) } }
+        out
+    }
+    let h = bloodshot.Field2D.zeros(size, size); let r = bloodshot.Field2D.zeros(size, size)
+    let c = bloodshot.Color2D.fill(size, size, bloodshot.Rgba2D { r: 1.0, g: 1.0, b: 1.0, a: 1.0 })
+    let i: u32 = 0u32
+    for p in parts { for t in p {
+        let x = i % size; let y = i / size
+        h.set(x, y, t.h); r.set(x, y, t.r)
+        // Dark parts of the grain lean warm.
+        c.set(x, y, bloodshot.Rgba2D { r: clip(t.c * 1.02), g: clip(t.c * (0.96 + 0.05 * t.c)), b: clip(t.c * (0.90 + 0.11 * t.c)), a: 1.0 })
+        i += 1u32
+    } }
+    Skin { colour: c.upload_srgb(mut g)?, normal: h.to_normal(strength, .Repeat).upload_normal16(mut g)?, rough: r.upload_linear(mut g)? }
+}
+/// Hairline scratches that wrap across the tile edge.
+priv fn hairlines(size: u32, seed: u32, count: u32, longest: f32, aligned: bool) -> bloodshot.Field2D {
+    let n = bloodshot.Noise { seed }
+    let img = bloodshot.Color2D.fill(size, size, bloodshot.Rgba2D { r: 0.0, g: 0.0, b: 0.0, a: 1.0 })
+    let s = size.to_f32()
+    for i in 0u32..count {
+        let x = n.hash1(i * 5u32) * s; let y = n.hash1(i * 5u32 + 1u32) * s
+        let a = if aligned { (n.hash1(i * 5u32 + 2u32) - 0.5) * 0.10 } else { n.hash1(i * 5u32 + 2u32) * PI }
+        let q = n.hash1(i * 5u32 + 3u32)
+        let len = longest * (0.08 + 0.92 * q * q); let deep = 0.25 + 0.75 * n.hash1(i * 5u32 + 4u32)
+        let (sn, cs) = std.f32.sin_cos(a)
+        for ox in 0..3 { for oy in 0..3 {
+            let bx = x + (ox.to_f32() - 1.0) * s; let by = y + (oy.to_f32() - 1.0) * s
+            let ex = bx + cs * len; let ey = by + sn * len
+            if hi(bx, ex) < 0.0 || lo(bx, ex) > s || hi(by, ey) < 0.0 || lo(by, ey) > s { continue }
+            img.draw_line(bloodshot.Point2 { x: bx, y: by }, bloodshot.Point2 { x: ex, y: ey }, 1.1 + deep * 0.8, bloodshot.Rgba2D { r: 1.0, g: 1.0, b: 1.0, a: deep })
+        } }
+    }
+    img.channel(0u32)
+}
+pub fn wardrobe(mut g: bloodshot.Geometry3D) -> Wardrobe needs { std.tasks.Tasks } fails { bloodshot.Error } {
+    let size: u32 = 1024u32
+    let wood = bake(mut g, .Wood, 2048u32, 1.0)?
+    let fabric = bake(mut g, .Fabric, size, 1.0)?
+    let mineral = bake(mut g, .Mineral, size, 1.0)?
+    let leaf = bake(mut g, .Leaf, 512u32, 1.0)?
+    // The robot's sprayed paint and machined metal.
+    let smear = bloodshot.fbm_tile_par(size, size, 5u32, 5u32, 3u32)
+    let grit = bloodshot.fbm_tile_par(size, size, 170u32, 2u32, 5u32)
+    let peel = bloodshot.fbm_tile_par(size, size, 44u32, 2u32, 7u32)
+    let hair = hairlines(size, 11u32, 150u32, 300.0, false)
+    let white = bloodshot.Color2D.fill(4u32, 4u32, bloodshot.Rgba2D { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }).upload_srgb(mut g)?
+    let painted = Skin { colour: white, normal: peel.scale(1.5).add(grit.scale(0.16)).sub(hair.scale(0.16)).to_normal(1.0, .Repeat).upload_normal16(mut g)?
+        rough: smear.bias(-0.5).scale(1.7).bias(0.70).add(hair.scale(0.20)).add(grit.scale(0.12)).clamp(0.0, 1.0).upload_linear(mut g)? }
+    let brush = hairlines(size, 23u32, 1600u32, 900.0, true)
+    let nick = hairlines(size, 29u32, 130u32, 260.0, false)
+    let metal = Skin { colour: white, normal: grit.scale(0.25).sub(brush.scale(0.10)).sub(nick.scale(0.22)).to_normal(1.0, .Repeat).upload_normal16(mut g)?
+        rough: smear.bias(-0.5).scale(1.3).bias(0.64).add(brush.scale(0.12)).add(nick.scale(0.12)).clamp(0.0, 1.0).upload_linear(mut g)? }
+    Wardrobe { wood, fabric, mineral, painted, metal, leaf }
+}
+
+priv fn skinned(s: Skin, scale: f32, bumps: f32, mesh_uv: bool) -> bloodshot.Material3D {
+    bloodshot.Material3D { albedo: p3(1.0, 1.0, 1.0), roughness: 1.0, albedo_map: s.colour, normal_map: s.normal, normal_strength: bumps, roughness_map: s.rough
+        triplanar_scale: if mesh_uv { 0.0 } else { scale }, uv_scale: if mesh_uv { scale } else { 1.0 }, specular_aa: 1.0 }
+}
+pub fn material(k: Class, w: Wardrobe) -> bloodshot.Material3D {
+    match k {
+        .Wood => skinned(w.wood, 1.0, 0.9, true)
+        .Fabric => bloodshot.Material3D { diffuse_transmission: 0.22, ..skinned(w.fabric, 4.0, 0.35, true) }
+        .Mineral => skinned(w.mineral, 1.1, 0.8, false)
+        .Painted => bloodshot.Material3D { clearcoat: 0.15, coat_roughness: 0.3, ..skinned(w.painted, 2.2, 1.0, false) }
+        .Metal => skinned(w.metal, 2.6, 0.9, false)
+        .Leaf => bloodshot.Material3D { diffuse_transmission: 0.35, ..skinned(w.leaf, 1.0, 0.7, true) }
+        .Petal => bloodshot.Material3D { albedo: p3(1.0, 1.0, 1.0), roughness: 0.7, diffuse_transmission: 0.55 }
+        .Produce => bloodshot.Material3D { roughness: 0.62, normal_map: w.painted.normal, normal_strength: 0.9, triplanar_scale: 7.0, albedo: p3(1.0, 1.0, 1.0), clearcoat: 0.35, coat_roughness: 0.22 }
+        .Window => bloodshot.Material3D { albedo: p3(0.05, 0.075, 0.09), roughness: 0.08, normal_map: w.painted.normal, normal_strength: 0.12, triplanar_scale: 0.5, clearcoat: 1.0, coat_roughness: 0.03 }
+        .Clear => bloodshot.Material3D { albedo: p3(0.82, 0.94, 0.90), ior: 1.5, thin_thickness: 0.004, transmission: 0.95, transparent_shadows: true, roughness: 0.05 }
+        .Cyan => bloodshot.Material3D { albedo: p3(0.0, 0.0, 0.0), base_ior: 1.0, emission: p3(0.20, 1.55, 1.9) }
+        .Amber => bloodshot.Material3D { albedo: p3(0.0, 0.0, 0.0), base_ior: 1.0, emission: p3(2.1, 1.05, 0.30) }
+        .Flame => bloodshot.Material3D { albedo: p3(0.0, 0.0, 0.0), base_ior: 1.0, emission: p3(9.0, 4.6, 1.4) }
+        .Screen => bloodshot.Material3D { albedo: p3(0.01, 0.06, 0.08), roughness: 0.2, emission: p3(0.02, 0.22, 0.30), clearcoat: 1.0, coat_roughness: 0.05 }
+        .Far => skinned(w.mineral, 0.02, 0.6, false)
+        .Cloud => bloodshot.Material3D { albedo: p3(0.9, 0.9, 0.9), roughness: 1.0 }
+    }
+}
