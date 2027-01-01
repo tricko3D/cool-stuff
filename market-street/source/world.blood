@@ -40,7 +40,7 @@ priv fn rail_at(s: f32, q: f32, y: f32) -> bloodshot.V3 {
 priv fn brink(x: f32, z: f32) -> f32 { lo(hyp(x - LOOP_X, z - LOOP_Z) - 10.6, hi(hi(-15.0 - x, x - 12.0), -27.0 - z)) }
 
 /// Paving, kerb, gutter, road slabs and joints as one surface for half the plan.
-priv fn ground(fine: bool) -> Build needs { std.tasks.Tasks } {
+priv fn ground(fine: bool, near: bool) -> Build needs { std.tasks.Tasks } {
     let b = Build.start(71u32, fine)
     let step: f32 = if fine { 0.022 } else { 0.05 }
     let x0: f32 = -15.3; let x1: f32 = 12.1; let z0: f32 = -41.0; let z1 = TURN_Z
@@ -57,7 +57,10 @@ priv fn ground(fine: bool) -> Build needs { std.tasks.Tasks } {
     let m = bloodshot.Mesh3D {}; let paint: Vec<bloodshot.Paint3D> = []
     for r in rows { for q in r { m.vertex(q.0, UP, q.0.x, q.0.z); paint.push(q.1) } }
     let w = nx + 1
-    for j in 0..nz { for i in 0..nx { let k = j * w + i; if brink(x0 + step * i.to_f32(), z0 + sz * j.to_f32()) > 0.0 { continue }; m.triangle(k, k + w, k + w + 1); m.triangle(k, k + w + 1, k + 1) } }
+    for j in 0..nz { for i in 0..nx { let k = j * w + i
+        // No floor under the houses or in the gap behind them.
+        let gx = x0 + step * i.to_f32(); let gz = z0 + sz * j.to_f32(); if (gx < -7.2 && gz > (if near { -26.4 } else { -21.7 })) || (gx > 7.2 && gz > (if near { -26.4 } else { -19.7 })) { continue }
+        if brink(x0 + step * i.to_f32(), z0 + sz * j.to_f32()) > 0.0 { continue }; m.triangle(k, k + w, k + w + 1); m.triangle(k, k + w + 1, k + 1) } }
     bloodshot.mesh_recompute_normals(mut m)
     b.put(.Mineral, m, paint.view_of())
     b
@@ -252,7 +255,7 @@ priv fn guard(fine: bool) -> Build {
         for i in 0..n { let e = [ring_at(q[0], r, mix(q[1], q[2], i.to_f32() / n.to_f32())), ring_at(q[0], r, mix(q[1], q[2], (i + 1).to_f32() / n.to_f32()))]
             b.fence(e[0], e[1]); if i % 7 == 3 { b.pier(e[0]) } } }
     let y = PAVE; let back = LOOP_Z + 3.4
-    let runs: [[f32; 4]; 12] = [[11.7, -20.2, 11.7, back], [11.7, back, 5.2, back], [-14.7, -22.2, -14.7, back], [-14.7, back, -14.2, back]
+    let runs: [[f32; 4]; 12] = [[11.7, -20.2, 11.7, back], [11.7, back, 5.2, back], [-14.55, -22.12, -14.55, back], [-14.55, back, -14.2, back]
         [-11.4, 20.9, -1.5, 20.9], [10.5, 20.9, 27.0, 20.9], [-11.4, 20.9, -11.4, 49.8], [27.0, 20.9, 27.0, 49.8], [-11.4, 49.8, 27.0, 49.8]
         [-11.0, 42.0, 3.9, 42.0], [-10.9, 32.0, -10.9, 42.0], [8.9, 32.0, 8.9, 33.6]]
     for i in 0..12 { let q = runs[i]; let h = if i < 9 { y } else { y + 3.3 }; b.fence(p3(q[0], h, q[1]), p3(q[2], h, q[3])); b.pier(p3(q[0], h, q[1])); b.pier(p3(q[2], h, q[3])) }
@@ -292,7 +295,8 @@ priv fn backs(fine: bool) -> Build {
     b.sheet(90, 70, [38.4, 29.0], concrete(), .Mineral) { q => p3(-11.5 + 38.6 * q.x, PAVE - 0.015, 50.0 - 29.2 * q.y) }
     b.beam(Beam { a: p3(-11.0, PAVE + 1.64, 37.0), b: p3(9.0, PAVE + 1.64, 37.0), w: 10.0, h: 3.28, coat: concrete(), class: .Mineral, step: 0.3, bevel: 0.03 })
     // The great building: everything above stands on this.
-    b.beam(Beam { a: p3(-10.0, -0.15, 9.0), b: p3(-10.0, -0.15, -22.0), w: 9.1, h: 0.5, coat: concrete(), class: .Mineral, step: 0.5 })
+    b.beam(Beam { a: p3(-9.95, -0.15, 8.95), b: p3(-9.95, -0.15, -21.95), w: 8.9, h: 0.5, coat: concrete(), class: .Mineral, step: 0.5 })
+    b.beam(Beam { a: p3(7.8, -0.16, 49.95), b: p3(7.8, -0.16, 20.85), w: 38.5, h: 0.5, coat: concrete(), class: .Mineral, step: 0.5 })
     for m in [[-1.35f32, -8.9, 26.4, 35.6], [7.8, 35.4, 38.4, 29.0]] { b.mass(m[0], m[1], m[2], m[3]) }
     for s in 0..2 { let c = if s == 0 { p3(LOOP_X, 0.0, LOOP_Z) } else { p3(-LOOP_X, 0.0, 2.0 * TURN_Z - LOOP_Z) }; b.at = bloodshot.Transform3D.at(p3(c.x, -90.0, c.z)); b.turn([0.0, 0.0, 10.5, 0.0, 10.5, 80.0, 10.9, 80.2, 10.9, 82.0, 10.5, 82.2, 10.5, 88.8, 10.7, 89.0, 10.7, 89.9, 10.2, 90.0], 96, 0.0, concrete(), .Mineral) }
     b.at = keep
@@ -313,7 +317,7 @@ priv fn Stock.place(mut s: Stock, mut puts: Vec<Put>, what: u64, x: f32, z: f32,
 
 pub fn world(mut g: bloodshot.Geometry3D, mut s: Stock, mut puts: Vec<Put>, l: Larder, fine: bool, view: str) -> bloodshot.Camera3D needs { std.tasks.Tasks, std.sys.Stdio, bloodshot.TextHost } fails { bloodshot.Error } {
     let here = bloodshot.Transform3D {}; let half = bloodshot.Transform3D.at(p3(0.0, 0.0, TURN_Z * 2.0)).yaw(PI); let right = PI * 0.5; let left = -PI * 0.5
-    for b in [ground(fine), lights(), litter()] { for e in [here, half] { let c = Build.start(1u32, fine); c.merge(b, e); puts.push(Put { what: s.keep(mut g, c.curve() { z => swing(z) })?, at: here }) } }
+    for side in 0..2 { let e = if side == 0 { here } else { half }; for b in [ground(fine, side == 1), lights(), litter()] { let c = Build.start(1u32, fine); c.merge(b, e); puts.push(Put { what: s.keep(mut g, c.curve() { z => swing(z) })?, at: here }) } }
     for b in [left_side(fine)?, right_side(fine), guard(fine), backs(fine)] { puts.push(Put { what: s.keep(mut g, b.curve() { z => swing(z) })?, at: here }) }
     let fixed = puts.len()
 
@@ -363,17 +367,22 @@ pub fn world(mut g: bloodshot.Geometry3D, mut s: Stock, mut puts: Vec<Put>, l: L
     s.place(mut puts, k2, -4.4, -19.6, right); s.place(mut puts, k1, 4.4, -18.9, left)
     // Beds, benches round the loop, facing the tree.
     for i in 0..8 { let a = -0.30 + 0.52 * i.to_f32(); let (sn, cs) = std.f32.sin_cos(a); let k = if i % 3 == 1 { kq } else { k2 }; let r = if i % 3 == 1 { 9.2f32 } else { 9.35 }; s.place(mut puts, k, LOOP_X + cs * r, LOOP_Z - sn * r, a - PI * 0.5) }
-    for i in 0..8 { let a = -0.15 + 0.52 * i.to_f32(); if a > 0.75 && a < 2.4 { continue }; let p = ring_at(1.0, 9.3, a); s.place(mut puts, if i % 2 == 0 { k2 } else { kq }, p.x, p.z, a + PI * 0.5) }
+    for i in 0..8 { let a = -0.15 + 0.52 * i.to_f32(); if (a > 0.75 && a < 2.4) || a > 3.3 { continue }; let p = ring_at(1.0, 9.3, a); s.place(mut puts, if i % 2 == 0 { k2 } else { kq }, p.x, p.z, a + PI * 0.5) }
     for q in [[8.6f32, -20.9, 0.0], [-10.5, -25.6, PI], [14.0, 22.4, 0.0], [-7.0, 22.3, 0.0], [20.0, 47.8, PI]] { s.place(mut puts, k2, q[0], q[1], q[2]) }
     for q in [[10.9f32, -23.5, -1.57], [-10.5, -22.8, 0.0], [17.0, 22.3, 0.0]] { s.place(mut puts, kq, q[0], q[1], q[2]) }
     let bed = Build.start(153u32, fine); bed.wood_planter(1.5, 0.62, 0.8); for i in 0..3 { bed.shrub(p3(-0.5 + 0.5 * i.to_f32(), 0.50, 0.0), p3(0.62, 0.5, 0.66), 170, 0.075, 0.13, rgb(236u8, 128u8, 54u8)) }; bed.herb(p3(0.55, 0.52, 0.2), 0.34, 0u32); bed.pot(p3(-0.55, 0.60, 0.26), 0.11, 0.17); bed.fern(p3(-0.55, 0.74, 0.26), 0.26, 18)
     let k3 = s.keep(mut g, move bed)?; s.place(mut puts, k3, 3.75, -2.5, left); s.place(mut puts, k3, -3.5, -0.2, right)
     let tr = Build.start(154u32, fine); tr.trellis(1.5, 2.3); let k4 = s.keep(mut g, move tr)?; s.place(mut puts, k4, WALL_L - 0.1, -3.7, right); s.place(mut puts, k4, WALL_L - 0.1, 7.9, right); s.place(mut puts, k4, WALL_L - 0.2, -8.85, right)
     s.place(mut puts, k4, WALL_L - 0.1, -12.2, right); s.place(mut puts, kq, -4.7, -12.2, right)
+    for x in [-8.0f32, -12.4] { s.place(mut puts, k4, x, -22.05, PI) }; s.place(mut puts, k3, -8.0, -22.6, PI); s.place(mut puts, k3, -12.4, -22.6, PI)
     let p1 = Build.start(155u32, fine); p1.pot(p3(0.0, 0.0, 0.0), 0.19, 0.32); p1.shrub(p3(0.0, 0.27, 0.0), p3(0.60, 0.42, 0.60), 240, 0.07, 0.34, rgb(240u8, 150u8, 178u8)); let k5 = s.keep(mut g, move p1)?
     let p2 = Build.start(156u32, fine); p2.pot(p3(0.0, 0.0, 0.0), 0.15, 0.25); p2.fern(p3(0.0, 0.21, 0.0), 0.52, 34); let k6 = s.keep(mut g, move p2)?
     let p4 = Build.start(157u32, fine); p4.fern(p3(0.0, 0.0, 0.0), 0.78, 54); let k7 = s.keep(mut g, move p4)?
     for q in [[3.05f32, -3.25, 0.0], [3.0, -5.95, 1.0], [3.05, -10.95, 2.0], [-3.0, -11.0, 0.6], [-3.0, 0.0, 0.6], [3.1, 3.2, 1.6]] { s.place(mut puts, k5, q[0], q[1], q[2]) }
+    // Garden on the upper terrace: vegetable beds, hedges, benches facing the view, a stall and pots.
+    let up = PAVE + 3.3
+    for q in [[0.0f32, -8.6, 34.6, 1.5708], [0.0, -6.6, 34.6, 1.5708], [0.0, -8.6, 37.6, 1.5708], [0.0, -6.6, 37.6, 1.5708], [1.0, -3.0, 40.9, PI], [1.0, 0.6, 40.9, PI], [1.0, 6.6, 28.6, -1.5708], [2.0, -7.5, 31.0, PI], [2.0, -3.6, 31.0, PI], [2.0, -0.4, 37.0, 0.6], [3.0, -10.0, 28.0, 0.2], [3.0, 0.2, 27.2, 1.0], [3.0, 4.8, 27.2, 2.0], [3.0, 3.2, 33.2, 0.4], [4.0, -9.9, 29.0, 0.4], [4.0, 5.6, 27.0, 0.1], [5.0, -2.6, 35.2, PI], [6.0, 6.8, 31.0, -1.5708], [7.0, -0.7, 34.6, 2.4]] {
+        let kinds: [u64; 8] = [k1, k2, kq, k5, k6, stalls[1], k3, kp]; puts.push(Put { what: kinds[q[0].to_u64()], at: bloodshot.Transform3D.at(p3(q[1], up, q[2])).yaw(q[3]) }) }
     for q in [[3.15f32, -7.5, 0.0], [-3.1, -10.6, 1.4], [3.2, -15.9, 1.0], [-3.1, 5.3, 2.0]] { s.place(mut puts, k6, q[0], q[1], q[2]) }
     for q in [[3.05f32, -2.55, 0.3], [-4.1, -4.9, 1.0], [-4.4, -31.0, 2.0]] { s.place(mut puts, k7, q[0], q[1], q[2]) }
     // Vines over the coping, in three patterns.
@@ -425,14 +434,14 @@ pub fn world(mut g: bloodshot.Geometry3D, mut s: Stock, mut puts: Vec<Put>, l: L
     if view == "right" { return aim(p3(-1.6, 2.6, -11.5), -90.0, 2.0, 62.0) }
     if view == "stall" { return aim(p3(-0.9, 1.5, -5.2), 62.0, -8.0, 38.0) }
     // Walking tour at the robot's eye height.
-    if view == "w7" { return aim(p3(-8.0, 4.98, 30.5), 320.0, -4.0, 60.0) }
+    if view == "w7" { return aim(p3(-9.5, 4.98, 40.5), 318.0, -6.0, 65.0) }
     if view == "w8" { return bloodshot.Camera3D { eye: p3(-38.0, 30.0, 44.0), target: p3(0.0, 0.0, 4.0), fov_y_deg: 45.0, focus_distance: 50.0 } }
     if view == "w1" { return aim(p3(2.0, 1.55, 12.0), 175.0, 4.0, 60.0) }
     if view == "w2" { return aim(p3(-9.0, 1.55, -24.5), 130.0, 2.0, 65.0) }
     if view == "w3" { return aim(p3(7.5, 1.55, -24.0), 230.0, 2.0, 65.0) }
     if view == "w4" { return aim(p3(-4.5, 1.55, -38.5), 190.0, 2.0, 60.0) }
     if view == "w5" { return aim(p3(8.0, 1.55, 16.0), 300.0, 3.0, 65.0) }
-    if view == "w6" { return aim(p3(-7.0, 1.55, 17.0), 75.0, 3.0, 65.0) }
+    if view == "w6" { return aim(p3(-5.5, 1.55, 24.6), 318.0, 3.0, 65.0) }
     if view == "loop" { return aim(p3(1.2, 1.7, -15.5), 18.0, 2.0, 50.0) }
     aim(p3(1.42, 1.55, 2.0), 7.5, 1.6, 39.4)
 }

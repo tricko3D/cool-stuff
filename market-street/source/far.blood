@@ -7,6 +7,9 @@ pub fn Build.tower(mut b: Build, width: f32, height: f32, tiers: u64) {
     let y: f32 = 0.0; let w = width
     // Roots go down into the cloud sea.
     b.slab(p3(0.0, -250.0, 0.0), p3(w * 1.12, 500.0, w * 1.12))
+    for k in 0..11 { let ry = -8.0 - 24.0 * k.to_f32(); b.slab(p3(0.0, ry, 0.0), p3(w * 1.17, w * 0.03, w * 1.17)); for i in 0..9 { let f = (i.to_f32() + 0.5) / 9.0 - 0.5; let tall = 24.0 * b.span(0.6, 1.0)
+        b.slab(p3(f * w * 1.12, ry - tall * 0.5, 0.0), p3(w * 0.05, tall, w * 1.18)); b.slab(p3(0.0, ry - tall * 0.5, f * w * 1.12), p3(w * 1.18, tall, w * 0.05)) }
+        if k % 3 == 1 { for i in 0..30 { let u = b.span(-0.56, 0.56) * w; let r = w * b.span(0.015, 0.035); b.clump(if i % 3 == 0 { p3(u, ry + r, w * 0.58) } else if i % 3 == 1 { p3(w * 0.58, ry + r, u) } else { p3(-w * 0.58, ry + r, u) }, p3(r * 1.5, r * 1.2, r)) } } }
     for t in 0..tiers {
         let h = height / tiers.to_f32() * b.span(0.8, 1.25); let d = w * b.span(0.8, 1.0)
         let mid = p3(0.0, y + h * 0.5, 0.0)
@@ -21,8 +24,8 @@ pub fn Build.tower(mut b: Build, width: f32, height: f32, tiers: u64) {
         let fins: u64 = 7
         for i in 0..fins { let f = (i.to_f32() + 0.5) / fins.to_f32() - 0.5; let tall = h * b.span(0.86, 1.06)
             b.slab(p3(f * w, y + tall * 0.5, 0.0), p3(w * 0.045, tall, d * 1.06)); b.slab(p3(0.0, y + tall * 0.5, f * d), p3(w * 1.06, tall, d * 0.045)) }
-        for i in 0..26 { let fx = b.span(-0.46, 0.46); let fy = b.span(0.05, 0.95); let s = w * b.span(0.02, 0.07)
-            b.slab(p3(fx * w, y + fy * h, d * 0.5), p3(s, s * b.span(0.6, 2.4), w * 0.05)) }
+        for i in 0..96 { let fx = b.span(-0.46, 0.46); let fy = b.span(0.05, 0.95); let s = w * b.span(0.015, 0.055); let tall = s * b.span(0.6, 2.8)
+            if i % 3 == 0 { b.slab(p3(fx * w, y + fy * h, d * 0.5), p3(s, tall, w * 0.05)) } else if i % 3 == 1 { b.slab(p3(w * 0.5, y + fy * h, fx * d), p3(w * 0.05, tall, s)) } else { b.slab(p3(-w * 0.5, y + fy * h, fx * d), p3(w * 0.05, tall, s)) } }
         if t % 2 == 0 { b.beam(Beam { a: p3(b.span(-0.35, 0.0) * w, y + h * 0.72, d * 0.535), b: p3(b.span(0.05, 0.35) * w, y + h * 0.72, d * 0.535), w: w * 0.01, h: w * 0.014, coat: pale(), class: .Cyan, step: w * 0.3 }) }
         // Attached shafts of every height crowd the faces, so the outline steps like cut crystal.
         for i in 0..14 { let u = b.span(-0.5, 0.5); let sw = w * b.span(0.07, 0.20); let sh = h * b.span(0.30, 1.12); let out = b.span(0.46, 0.56)
@@ -62,6 +65,7 @@ priv fn Build.clump(mut b: Build, c: bloodshot.V3, r: bloodshot.V3) {
 pub fn Build.terrace_rock(mut b: Build, w: f32, h: f32) {
     let y: f32 = 0.0; let s = w
     b.slab(p3(0.0, -250.0, 0.0), p3(w * 0.9, 500.0, w * 0.75))
+    for k in 0..8 { b.slab(p3(0.0, -10.0 - 22.0 * k.to_f32(), 0.0), p3(w * 0.95, 3.0, w * 0.80)); for i in 0..8 { let f = (i.to_f32() + 0.5) / 8.0 - 0.5; b.slab(p3(f * w * 0.9, -21.0 - 22.0 * k.to_f32(), 0.0), p3(w * 0.05, 22.0, w * b.span(0.77, 0.81))) } }
     for t in 0..4 {
         let k = h * (0.34 - 0.05 * t.to_f32()); let ox = b.span(-0.12, 0.12) * w
         b.slab(p3(ox, y + k * 0.5, 0.0), p3(s, k, s * 0.8))

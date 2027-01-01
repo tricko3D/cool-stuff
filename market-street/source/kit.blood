@@ -368,7 +368,9 @@ pub fn Build.curve(b: Build, f: f32 -> [f32; 2]) -> Build {
         for i in 0..m.positions.len() { let k = f(m.positions[i].z); m.positions[i].x += k[0]; let n = m.normals[i]; m.normals[i] = p3(n.x, n.y, n.z - k[1] * n.x).unit() }
         out.put(h.class, m, h.paint.view_of())
     }
-    for q in b.marks { let c = q.corners; for i in 0..4 { c[i].x += f(c[i].z)[0] }; out.marks.push(Mark { art: q.art, corners: c }) }
+    // Printed cards stay flat: they take the slope at their middle and sit just proud of the bent wall.
+    for q in b.marks { let c = q.corners; let z = (c[0].z + c[2].z) * 0.5; let k = f(z); let face = c[1].sub(c[0]).cross(c[3].sub(c[0])).unit()
+        for i in 0..4 { c[i].x += k[0] + k[1] * (c[i].z - z); c[i] = c[i].add(face.mul(0.022)) }; out.marks.push(Mark { art: q.art, corners: c }) }
     out
 }
 /// A second copy to keep.

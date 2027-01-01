@@ -180,6 +180,7 @@ pub fn Build.fill(mut b: Build, l: Larder, k: Veg, w: f32, d: f32, y: f32, pile:
         .Radish => Pack { sx: 0.13, sz: 0.12, rows: 2, lying: true }, .Onion => Pack { sx: 0.072, sz: 0.072, rows: 2, lying: false }, .Carrot => Pack { sx: 0.036, sz: 0.16, rows: 3, lying: true }, .Potato => Pack { sx: 0.066, sz: 0.072, rows: 2, lying: false }
         .Tomato => Pack { sx: 0.066, sz: 0.066, rows: 2, lying: false }, .Squash => Pack { sx: 0.072, sz: 0.20, rows: 2, lying: true }, .Pumpkin => Pack { sx: 0.23, sz: 0.23, rows: 1, lying: false }, .Melon => Pack { sx: 0.22, sz: 0.22, rows: 1, lying: false }, .Aubergine => Pack { sx: 0.07, sz: 0.18, rows: 2, lying: true }
     }
+    let w = if k == .Leek { w * 0.70 } else { w }
     let sx = f.sx; let sz = f.sz; let rows = f.rows; let lying = f.lying
     // Leafy kinds lie roots to the front, as a stallholder lays them out.
     let leafy_end = lying && k != .Squash && k != .Aubergine
@@ -222,7 +223,6 @@ pub fn Build.fern(mut b: Build, at: bloodshot.V3, size: f32, count: u64) {
 }
 /// A rounded bush built from many small leaves on hidden twigs.
 pub fn Build.shrub(mut b: Build, at: bloodshot.V3, size: bloodshot.V3, count: u64, leaf: f32, flowers: f32, petal: bloodshot.V3) {
-    b.ball(at.add(p3(0.0, size.y * 0.42, 0.0)), p3(size.x * 0.10, size.y * 0.16, size.z * 0.10), 12, plain(rgb(34u8, 50u8, 24u8), 1.0, 0.5), .Mineral)
     for i in 0..count * 3 / 2 {
         let t = 1.5 - 2.3 * (i.to_f32() + 0.5) / (count * 3 / 2).to_f32()
         let d = around(i.to_f32() * 2.39996, t)
