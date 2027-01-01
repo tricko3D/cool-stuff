@@ -159,7 +159,7 @@ priv fn film(settings: Settings, view: str, name: str) -> bloodshot.Scene<Studio
     let haze: f32 = 0.0
     if settings.street {
         lens = world(mut g, mut stock, mut puts, food, settings.fine, view)?
-        haze = if view == "map" { 0.0 } else { 0.0004 }
+        haze = if view == "map" || view.starts_with("sky") { 0.0 } else { 0.0004 }
     } else {
         let b = prop(name, food, settings.fine)?
         let a = p3(1.0e9, 1.0e9, 1.0e9); let z = p3(-1.0e9, -1.0e9, -1.0e9)

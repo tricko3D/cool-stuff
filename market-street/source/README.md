@@ -10,7 +10,7 @@
 
 | Setting | Values |
 |---|---|
-| `view` | `A`, `E` (down the street), `B` (looking back at the greenhouse), `loop`, `left`, `right`, `stall`, `over`, `map`, `w1` to `w8` (a walk round at the robot's eye height), or `prop` for one prop alone |
+| `view` | `A`, `E` (down the street), `B` (looking back at the greenhouse), `loop`, `left`, `right`, `stall`, `over`, `map`, `w1` to `w9` (a walk round at the robot's eye height), or `prop` for one prop alone |
 | `prop` | with `view=prop`: `crate`, `counter`, `vendor`, `bin`, `cherry` and the others listed in `main.blood` |
 | `detail` | `full` (default) or `draft` |
 | `samples` | light paths per pixel |
