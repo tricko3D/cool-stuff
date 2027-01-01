@@ -60,13 +60,30 @@ def trim(line, steps):
     for _ in range(steps):
         y, x = np.nonzero(line); ends = sum(line[y + dy, x + dx].astype(np.int8) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) <= 2; line[y[ends], x[ends]] = False
     return line[1:-1, 1:-1]
-def stroke(mask, width, soft, spurs=0):
-    """An even pen line along a mask of edge pixels."""
+def stroke(mask, width, soft, spurs=0, merge=0, short=0):
+    """An even pen line along a mask of edge pixels. merge joins edges that run closer than that, short drops little ticks, which would flicker."""
     if not mask.any(): return mask.astype(np.float32)
+    if merge: mask = distance_transform_edt(distance_transform_edt(~mask) <= merge / 2) > merge / 2
     line = trim(thin(gaussian_filter(mask.astype(np.float32), soft) > .42), spurs)
-    return step(.30, .70, gaussian_filter((distance_transform_edt(~line) <= width / 2).astype(np.float32), soft))
+    if not line.any(): return np.zeros((2,) + line.shape, np.float32) if short else line.astype(np.float32)
+    far, (y, x) = distance_transform_edt(~line, return_indices=True); pen = (far <= width / 2).astype(np.float32)
+    ink = step(.30, .70, gaussian_filter(pen, soft))
+    if short:  # the shorter a stroke, the fainter, so none appears or vanishes at once
+        spots, _ = label(line, np.ones((3, 3))); size = (np.bincount(spots.ravel()) / short).astype(np.float32)[spots[y, x]]; return np.stack([ink * np.clip(size - .5, 0, 1), np.clip(size / 2 - 1, 0, 1)])
+    return ink
 
-def draw(paint, coat, tick):
+def fine(paint, tick):
+    """Thin lines between parts and on hard folds, and which of them are long."""
+    n, z, i, mt = (load(paint, tick, k) for k in ('normal', 'depth', 'id', 'matte')); z = z[..., 0]; S = z.shape[0] / 1440; her = np.abs(i - i[4, 4]).max(-1) >= .002
+    dz, dn = jump(z), jump(n); inside = her & ~maximum_filter(mt[..., 0] > .1, 5); part = (jump(i) > .02) & (dz > .0015) & (dn > .12)
+    return stroke(chain(((dn > .5) | part & (dn > .25)) & inside, ((dn > .34) | part) & inside, 46 * S), 3.0 * S, 0.8 * S, round(2 * S), 0 * S, 50 * S)
+def steady(own, others):
+    """A short line stays only as far as the frames around this one have it too, so small details don't blink."""
+    ink, far = own
+    if not others: return ink
+    back = sum(maximum_filter(o[0], round(13 * ink.shape[0] / 1440) | 1) for o in others) / len(others); return ink * np.maximum(far, np.clip(back * 1.3, 0, 1))
+
+def draw(paint, coat, tick, lines=None):
     al, n, z, i, df, mt = (load(paint, tick, k) for k in ('albedo', 'normal', 'depth', 'id', 'diffuse', 'matte')); z = z[..., 0]; S = z.shape[0] / 1440
     eyes, visor, gun = (mt[..., k:k + 1] for k in range(3)); wall = np.abs(i - i[4, 4]).max(-1) < .002; her = ~wall
     # How far each spot faces the sun comes from the surface, smoothed inside her outline, so bands stay clean. The traced light only adds cast shadows.
@@ -91,11 +108,10 @@ def draw(paint, coat, tick):
     under = gaussian_filter(np.isin(spots, near[near > 0]).astype(np.float32), 1.5)[..., None]
     ground = BACK * (1 - under) + FLOOR * under; flat = np.where(wall[..., None], ground, flat)
     # Ink: contour where depth or her outline breaks, thin lines between parts and on hard folds.
-    near = maximum_filter(her, 3); dz, dn = jump(z), jump(n); calm = ~maximum_filter(eyes[..., 0] > .1, 5)
+    near = maximum_filter(her, 3); dz = jump(z); lines = fine(paint, tick)[0] if lines is None else lines
     rim_of = jump(big(gaussian_filter(her.astype(np.float32), S) > .5, 400 * S * S).astype(np.float32)) > 0  # her silhouette, also where a boot meets the floor
     outline = stroke(chain(((dz > .05) | rim_of) & near, ((dz > .025) | rim_of) & near, 40 * S), 4.6 * S, 1.0 * S, round(9 * S))
-    part = (jump(i) > .02) & (dz > .0015) & (dn > .12); inner = chain(((dn > .5) | part & (dn > .25)) & her & calm, ((dn > .34) | part) & her & calm, 46 * S)
-    ink = np.maximum(outline, stroke(inner, 3.0 * S, .8 * S) * .75)[..., None] * (1 - maximum_filter(eyes, (3, 3, 1)))
+    ink = np.maximum(outline, lines * .75)[..., None] * (1 - maximum_filter(eyes, (3, 3, 1)))
     dark = INK * (1 - maximum_filter(gun, (3, 3, 1))) + GUN_INK * maximum_filter(gun, (3, 3, 1))
     flat = flat * (1 - ink) + dark * ink
     # The clear jacket: a pale edge and a faint veil where it is in front of her.
@@ -106,14 +122,17 @@ def draw(paint, coat, tick):
     a = np.clip(rimmed * .7, 0, 1) * her[..., None] ; flat = flat * (1 - a * .5) + np.array([.62, .36, .50]) * a * .5
     a = np.clip(rimmed * .7, 0, 1) * wall[..., None]; return flat * (1 - a) + np.array([.62, .36, .50]) * a
 
+def sketch(job): paint, out, t = job; np.save(f'{out}/lines_{t}.npy', (fine(paint, t) * 255 + .5).astype(np.uint8))
 def page(job):
-    paint, coat, out, tall, k, t = job; p = draw(paint, coat, t); im = Image.fromarray((np.clip(p, 0, 1) * 255 + .5).astype(np.uint8)); im.resize((round(im.width * tall / im.height), tall), Image.LANCZOS).save(f'{out}/{k:04d}.png')
+    paint, coat, out, tall, k, t, around = job; read = lambda q: np.load(f'{out}/lines_{q}.npy').astype(np.float32) / 255
+    p = draw(paint, coat, t, steady(read(t), [read(q) for q in around])); im = Image.fromarray((np.clip(p, 0, 1) * 255 + .5).astype(np.uint8)); im.resize((round(im.width * tall / im.height), tall), Image.LANCZOS).save(f'{out}/{k:04d}.png')
 
 if __name__ == '__main__':
     # anime.py <paint dir> <coat dir> <out dir> [height] [frames drawn at once, about 3 GB each for 4K passes]
+    # Give it a whole clip at once: fine lines are checked against the two frames before and after.
     paint, coat, out = sys.argv[1:4]; tall = int(sys.argv[4]) if len(sys.argv) > 4 else 720; os.makedirs(out, exist_ok=True)
-    ticks = sorted((os.path.basename(p)[:-11] for p in glob.glob(f'{paint}/*_albedo.exr')), key=lambda t: int(t[1:])); jobs = [(paint, coat, out, tall, k, t) for k, t in enumerate(ticks)]
-    if len(sys.argv) > 5:
-        with Pool(int(sys.argv[5])) as pool: pool.map(page, jobs, chunksize=1)
-    else:
-        for job in jobs: page(job)
+    ticks = sorted((os.path.basename(p)[:-11] for p in glob.glob(f'{paint}/*_albedo.exr')), key=lambda t: int(t[1:]))
+    with Pool(int(sys.argv[5]) if len(sys.argv) > 5 else 1) as pool:
+        pool.map(sketch, [(paint, out, t) for t in ticks], chunksize=1)
+        pool.map(page, [(paint, coat, out, tall, k, t, [ticks[j] for j in (k - 2, k - 1, k + 1, k + 2) if 0 <= j < len(ticks)]) for k, t in enumerate(ticks)], chunksize=1)
+    for t in ticks: os.remove(f'{out}/lines_{t}.npy')
