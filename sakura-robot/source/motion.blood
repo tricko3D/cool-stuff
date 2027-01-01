@@ -348,7 +348,7 @@ priv fn hugging(t: f32) -> Act {
     let a = stance("ready"); key(mut k, 0.0, a)
     let o = S_HANDS
     // Her left hand swings round the outside of the handguard.
-    let m = a.clone(); put_row(mut m, o, [0.355, -0.105, 0.115, 0.05, 0.85, 0.15, 0.0, 0.30, -0.95, 0.9, -0.5, -0.1]); put_row(mut m, o + 25, LOOSE_CURLS); put_row(mut m, o + 41, [128.0, 20.0, 20.0, 60.0])
+    let m = a.clone(); put_row(mut m, o, [0.355, -0.105, 0.115, 0.45, 0.65, 0.50, -0.1, 0.55, -0.75, 0.9, -0.5, -0.1]); put_row(mut m, o + 25, LOOSE_CURLS); put_row(mut m, o + 41, [128.0, 20.0, 20.0, 60.0])
     put_row(mut m, S_GUN, [-0.075, 1.13, 0.245, 0.86, 0.02, 0.36, -0.06, 0.80, 0.52]); put_row(mut m, S_EARS, [0.0, 12.0, -6.0, 0.0, 12.0, 6.0]); let g = let_go(a, 0.075); add_to(mut g, o, [0.035]); key(mut k, 0.13, g); key(mut k, 0.34, m)
     let h = stance("hug"); let h0 = h.clone(); add_to(mut h0, S_SHIFT, [0.0, -0.02, 0.0]); let n = h0.clone(); add_to(mut n, o, [0.0, 0.0, 0.055]); put_row(mut n, o + 25, LOOSE_CURLS); put_row(mut n, o + 41, [128.0, 20.0, 20.0, 60.0]); key(mut k, 0.54, n); key(mut k, 0.70, h0)
     // Squeeze, sway to one side, sway to the other.
@@ -430,9 +430,9 @@ priv fn patting(t: f32) -> Act {
     for i in 0u64..12u64 { d[o + i] = pat[i] }
     put_row(mut d, o + 25, [8.0, 10.0, 6.0, 3.0, 8.0, 10.0, 6.0, 0.0, 8.0, 10.0, 6.0, 0.0, 8.0, 10.0, 6.0, -3.0, -20.0, 0.0, 0.0, 34.0])
     let high = d.clone(); add_to(mut high, o, [0.0, 0.085, 0.0])
-    // From under the handguard the hand opens, drops, and comes up round her own side of the gun, palm toward it. The same way back.
-    let low = d.clone(); put_row(mut low, o, [0.250, -0.085, -0.135, 0.94, 0.12, 0.10, 0.0, 0.62, 0.78, 0.85, -0.5, -0.3]); put_row(mut low, o + 25, LOOSE_CURLS)
-    let beside = d.clone(); put_row(mut beside, o, [0.190, 0.085, -0.130, 0.80, 0.25, 0.20, 0.0, -0.55, 0.83, 0.85, -0.3, -0.3]); put_row(mut beside, o + 25, LOOSE_CURLS)
+    // From under the handguard the hand opens, slips out on her own side with the fingers forward, and rolls up over the gun, so the wrist stays easy. The same way back.
+    let low = d.clone(); put_row(mut low, o, [0.300, -0.080, -0.100, 0.92, 0.05, 0.35, -0.30, 0.30, 0.90, 0.85, -0.5, -0.3]); put_row(mut low, o + 25, LOOSE_CURLS)
+    let beside = d.clone(); put_row(mut beside, o, [0.260, 0.060, -0.105, 0.60, 0.40, 0.65, -0.4, -0.55, 0.70, 0.85, -0.5, -0.3]); put_row(mut beside, o + 25, LOOSE_CURLS)
     let under = let_go(r, 0.085); put_row(mut under, S_EARS, [0.0, 10.0, 4.0, 0.0, 10.0, 0.0])
     key(mut k, 1.56, under); key(mut k, 1.70, low); key(mut k, 1.84, beside)
     key(mut k, 2.06, high)

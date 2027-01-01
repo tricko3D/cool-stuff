@@ -38,9 +38,13 @@ def depth(a,side):
         if side=='right':i=np.array(['Index' in N[q] for q in j]);g[i]=gap(Q[i],m,False)-r[i]  # the trigger finger may go through the guard
         out.append(g)
     return np.array(out)
+def wrist(a,side):
+    """degrees between forearm and hand, per frame; keep it under about 80"""
+    l,h=(N.index(side+n) for n in('LowerArm','Hand'));d=a[:,h,0]-a[:,l,0];d/=np.linalg.norm(d,axis=1)[:,None]
+    return np.degrees(np.arccos(np.clip(-(d*a[:,h,2]).sum(1),-1,1)))
 if __name__=='__main__':
     for c in J['clips']:
         a=clip(c['name']);l=[c['name'],len(a)]
         for s in('left','right'):
-            d=depth(a,s).min(1);l+=[s,'start %.0f'%d[0],'worst %.0f at %d'%(d.min(),d.argmin())]
+            d=depth(a,s).min(1);l+=[s,'start %.0f'%d[0],'worst %.0f at %d'%(d.min(),d.argmin()),'wrist %.0f'%wrist(a,s).max()]
         print(*l)
