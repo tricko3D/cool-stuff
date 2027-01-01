@@ -222,12 +222,12 @@ priv fn reloading(t: f32) -> Act {
     let c0 = b.clone(); c0[S_MAG] = 1.0; key(mut k, 0.40, c0); key(mut k, 0.56, c)
     // Down to the hip. The hatch swings open to meet her hand.
     let d = b.clone(); d[S_MAG] = 1.0
-    in_room(mut d, 1, [-0.262, 0.735, 0.055, 0.12, -0.97, 0.22, 0.99, 0.10, -0.06, -0.55, 0.1, -0.85], MAG_CURLS)
+    in_room(mut d, 1, [-0.262, 0.700, 0.050, 0.18, -0.30, 0.94, 0.98, 0.02, -0.19, -0.55, 0.1, -0.85], MAG_CURLS)
     put_row(mut d, S_SHIFT, [0.022, -0.035, 0.0, -2.0, 3.0, -3.0, 0.0, 3.0, -7.0, -4.0, 4.0, -8.0, -10.0, 12.0, -4.0, -16.0, 16.0, -5.0])
-    d[S_HATCH] = 105.0; put_row(mut d, S_EARS, [0.0, -6.0, 4.0, 0.0, 10.0, -8.0])
-    let d1 = d.clone(); add_to(mut d1, o + 12, [-0.05, 0.05, 0.0]); d1[S_HATCH] = 90.0; key(mut k, 0.84, d1)
+    d[S_HATCH] = 165.0; put_row(mut d, S_EARS, [0.0, -6.0, 4.0, 0.0, 10.0, -8.0])
+    let d1 = d.clone(); add_to(mut d1, o + 12, [-0.045, 0.06, 0.0]); d1[S_HATCH] = 150.0; key(mut k, 0.84, d1)
     let d2 = d.clone(); add_to(mut d2, o + 12, [0.035, -0.02, 0.0]); key(mut k, 1.00, d2); key(mut k, 1.10, d2)
-    let e = d1.clone(); e[S_HATCH] = 60.0; key(mut k, 1.24, e)
+    let e = d1.clone(); e[S_HATCH] = 110.0; key(mut k, 1.24, e)
     // Back up, line up, and push home with a little bounce.
     let f = c.clone(); add_to(mut f, o, [0.0, -0.01, 0.0]); key(mut k, 1.56, f)
     let g = c0.clone(); add_to(mut g, S_GUN, [0.0, 0.014, 0.0]); put_row(mut g, S_EARS, [0.0, 8.0, -5.0, 0.0, 8.0, 5.0]); key(mut k, 1.72, g)
