@@ -1,0 +1,289 @@
+/// Carved and turned hardware: vending machine, lanterns, lamps, drains, bins, scales, pipes, air units,
+/// signs and their printed markings.
+namespace bloodshot.market
+
+/// Carved shapes, in centimetres.
+@derive(Copy, Eq)
+pub enum Form { Vendor, Planter, Trough, Bin, AirUnit, Scale, Sign, Drain, Slot, Ship }
+@derive(Copy)
+pub struct Solid { pub form: Form, pub w: f32 = 0.0, pub h: f32 = 0.0, pub d: f32 = 0.0 }
+
+impl bloodshot.SdfField for Solid {
+    fn dist(f: Solid, p: bloodshot.V3) -> f32 {
+        let x = p.x; let y = p.y; let z = p.z
+        let hw = f.w * 0.5; let hd = f.d * 0.5
+        match f.form {
+            .Vendor => {
+                // 92 x 186 x 74. Door skin, window, coin panel, delivery chute, kick plate.
+                let d = brick(x, y - 96.0, z, 46.0, 90.0, 37.0, 3.2)
+                let seam = hi(fabs(rect(x, y - 98.0, 43.5, 85.0, 3.0)), 20.0 - z)
+                d = groove(d, seam, 0.35, 1.6)
+                d = cut(d, hi(rect(x + 9.0, y - 128.0, 31.0, 47.0, 2.5), 10.0 - z), 7.0)       // product window
+                d = cut(d, hi(rect(x - 33.5, y - 119.0, 7.4, 34.0, 1.6), 10.0 - z), 1.3)       // payment panel
+                d = cut(d, hi(rect(x + 4.0, y - 31.0, 26.0, 9.0, 2.2), 10.0 - z), 9.0)         // chute
+                d = groove(d, hi(fabs(y - 60.0), 20.0 - z), 0.35, 1.0)
+                d = groove(d, hi(fabs(y - 14.0), 20.0 - z), 0.35, 1.2)
+                // Louvres on both flanks and a rolled hood.
+                let lv = (y - 36.0) / 4.0; let lk = fabs(lv - std.f32.floor(lv) - 0.5) * 4.0
+                d = cut(d, hi(hi(lk - 0.9, rect(z, y - 36.0, 20.0, 16.0, 1.0)), 40.0 - fabs(x)), 1.4)
+                d = lo(d, brick(x, y - 188.0, z, 47.5, 3.2, 38.5, 1.8))
+                let foot = hi(fabs(fabs(x) - 38.0) - 4.0, fabs(fabs(z) - 29.0) - 4.0)
+                lo(d, both(foot, fabs(y - 4.0) - 4.0, 0.5))
+            }
+            .Planter => {
+                // Cast trough with a fat rim, drafted walls and the long hand recess of picture A.
+                let lean = 0.035 * (f.h - y)
+                let d = brick(x, y - f.h * 0.5, z, hw - lean, f.h * 0.5, hd - lean, 2.2)
+                d = lo(d, brick(x, y - f.h + 5.0, z, hw + 1.6, 5.0, hd + 1.6, 1.8))
+                d = hi(d, -brick(x, y - f.h - 2.0, z, hw - 9.0, 16.0, hd - 9.0, 3.0))
+                d = cut(d, hi(rect(x, y - f.h * 0.54, hw * 0.40, 3.2, 1.2), hd * 0.4 - fabs(z)), 3.4)
+                let form = x - 120.0 * std.f32.floor(x / 120.0 + 0.5)
+                groove(d, fabs(fabs(form) - 60.0), 0.5, 0.8)
+            }
+            .Trough => {
+                let d = brick(x, y - f.h * 0.5, z, hw, f.h * 0.5, hd, 2.0)
+                hi(d, -brick(x, y - f.h, z, hw - 6.0, 10.0, hd - 6.0, 2.0))
+            }
+            .Bin => {
+                // Grey moulded bin-cum-stool from the right of picture A: domed lid, handle, splayed feet.
+                let t = clip(y / 52.0); let sx = mix(25.0, 29.0, t); let sz = mix(19.0, 22.0, t)
+                let d = brick(x, y - 30.0, z, sx, 24.0, sz, 5.0)
+                d = lo(d, brick(x, y - 58.5, z, 31.0, 4.6, 24.0, 4.0))
+                d = groove(d, fabs(y - 53.6), 0.5, 1.2)
+                d = cut(d, hi(rect(x, y - 32.0, 17.0, 11.0, 4.0), 6.0 - fabs(z)), 1.6)
+                d = cut(d, hi(rect(z, y - 40.0, 9.0, 2.6, 2.4), 10.0 - fabs(x)), 3.0)
+                d = lo(d, both(hi(fabs(fabs(x) - 21.0) - 4.0, fabs(fabs(z) - 15.0) - 4.0), fabs(y - 4.0) - 4.0, 1.0))
+                d = hi(d, -brick(x, y - 2.0, z, 15.0, 7.0, 40.0, 4.0))
+                d
+            }
+            .AirUnit => {
+                let d = brick(x, y - 34.0, z, 42.0, 30.0, 16.0, 2.0)
+                let r = hyp(x + 10.0, y - 34.0)
+                d = cut(d, hi(r - 24.0, 4.0 - z), 5.0)
+                let ring = r / 3.4; let rk = fabs(ring - std.f32.floor(ring) - 0.5) * 3.4
+                let grille = hi(hi(0.35 - 0.0, 0.0) + lo(rk - 1.25 + 0.9, fabs(x + 10.0) - 1.1) - 0.35, r - 23.8)
+                d = lo(d, hi(grille, fabs(z - 14.6) - 0.5))
+                d = lo(d, both(r - 5.0, fabs(z - 13.0) - 2.6, 0.8))
+                let a = std.f32.atan2(y - 34.0, x + 10.0) * 5.0 / TAU; let fa = (a - std.f32.floor(a) - 0.5) * TAU / 5.0
+                d = lo(d, hi(hi(fabs(fa) * r - 6.0, r - 21.5), fabs(z - 10.2 - fa * 3.0) - 0.4))
+                let lv = y / 3.0; let lk = fabs(lv - std.f32.floor(lv) - 0.5) * 3.0
+                d = cut(d, hi(hi(lk - 0.6, rect(x - 29.0, y - 34.0, 8.0, 22.0, 1.0)), 4.0 - z), 1.0)
+                lo(d, hi(fabs(fabs(x) - 30.0) - 3.0, hi(fabs(y - 2.5) - 2.5, fabs(z) - 18.0)))
+            }
+            .Scale => {
+                let d = brick(x, y - 4.0, z, 15.0, 3.6, 17.0, 1.4)
+                d = lo(d, both(hyp(x, z + 2.0) - 3.0, fabs(y - 8.0) - 2.5, 0.4))
+                let pan = brick(x, y - 11.4, z + 1.0, 17.0, 1.6, 15.0, 1.4)
+                d = lo(d, hi(pan, -brick(x, y - 13.0, z + 1.0, 16.2, 2.4, 14.2, 1.0)))
+                cut(d, hi(rect(x, y - 4.2, 8.0, 1.8, 0.5), 10.0 - z), 0.6)
+            }
+            .Sign => {
+                let d = brick(x, y, z, hw, f.h * 0.5, hd, 1.6)
+                cut(d, hi(rect(x, y, hw - 4.0, f.h * 0.5 - 4.0, 1.5), -z), hd * 0.5)
+            }
+            .Drain => {
+                // Kerbside grate, w by d, with long slots both sides of a spine.
+                let fr = brick(x, y, z, hw, 2.0, hd, 0.5)
+                let sl = z / 3.4; let sk = fabs(sl - std.f32.floor(sl) - 0.5) * 3.4
+                let hole = hi(sk - 1.0, rect(fabs(x) - hw * 0.5, z, hw * 0.5 - 2.6, hd - 3.0, 0.8))
+                hi(fr, lo(hi(-hole, (0.3 - hole + fr) * 0.707), fr + 20.0))
+            }
+            .Slot => {
+                let fr = brick(x, y, z, hw, 1.8, hd, 0.5)
+                let sl = x / 3.0; let sk = fabs(sl - std.f32.floor(sl) - 0.5) * 3.0
+                let hole = hi(sk - 0.9, rect(x, z, hw - 3.0, hd - 2.6, 0.6))
+                hi(fr, lo(hi(-hole, (0.3 - hole + fr) * 0.707), fr + 20.0))
+            }
+            .Ship => {
+                // Slow air freighter: two hulls, a bridge and engine pods. Here a unit is 10 cm.
+                let hull = bloodshot.sdf_round_box(p3(x, y * (1.0 + 0.004 * x), fabs(z) - 24.0), p3(78.0 - fabs(z) * 0.3, 7.0, 7.0), 7.0)
+                let deck = brick(x + 14.0, y - 4.0, z, 46.0, 7.0, 26.0, 5.0)
+                let d = join(hull, deck, 6.0)
+                d = join(d, bloodshot.sdf_round_box(p3(x - 24.0, y - 15.0, z), p3(18.0, 2.0, 8.0), 6.0), 4.0)
+                d = lo(d, both(hyp(y + 2.0, fabs(z) - 42.0) - 8.0, fabs(x + 40.0) - 20.0, 3.0))
+                let g = x / 17.0; d = groove(d, fabs(g - std.f32.floor(g) - 0.5) * 17.0, 0.5, 1.0)
+                groove(d, fabs(y + 1.0), 0.5, 1.0)
+            }
+        }
+    }
+}
+
+/// Worn white drinks machine with real cans behind the glass.
+pub fn Build.vendor(mut b: Build) needs { std.tasks.Tasks } fails { bloodshot.Error } {
+    b.carve(Solid { form: .Vendor }, [-50.0, 50.0, -1.0, 194.0, -41.0, 41.0], 0.55, enamel(226u8, 220u8, 206u8), .Painted)?
+    let z: f32 = 0.37
+    // Shelves, price strips, drinks.
+    let cans: [[u8; 3]; 7] = [[196u8, 62u8, 60u8], [70u8, 128u8, 170u8], [226u8, 176u8, 74u8], [102u8, 156u8, 96u8], [222u8, 222u8, 214u8], [128u8, 92u8, 150u8], [224u8, 130u8, 84u8]]
+    for s in 0..4 {
+        let y = 0.865 + 0.222 * s.to_f32()
+        b.beam(Beam { a: p3(-0.395, y, z - 0.035), b: p3(0.215, y, z - 0.035), w: 0.062, h: 0.012, coat: zinc(), class: .Metal })
+        b.beam(Beam { a: p3(-0.395, y - 0.012, z - 0.003), b: p3(0.215, y - 0.012, z - 0.003), w: 0.006, h: 0.030, coat: plain(rgb(214u8, 232u8, 236u8), 0.4, 0.1), class: .Painted })
+        for i in 0..9 {
+            let c = cans[(i * 3 + s * 5) % 7]; let x = -0.362 + 0.0665 * i.to_f32()
+            let keep = b.at
+            b.at = keep.compose(bloodshot.Transform3D.at(p3(x, y + 0.007, z - 0.036)))
+            let tall = (i + s) % 3 == 0
+            if tall { b.turn([0.0, 0.0, 0.025, 0.0, 0.026, 0.006, 0.026, 0.105, 0.021, 0.128, 0.011, 0.145, 0.011, 0.162, 0.0, 0.163], 14, 0.0, plain(rgb(c[0], c[1], c[2]), 0.25, 0.1), .Produce) }
+            else { b.turn([0.0, 0.0, 0.022, 0.0, 0.026, 0.007, 0.026, 0.100, 0.022, 0.110, 0.021, 0.107, 0.0, 0.107], 14, 0.0, plain(rgb(c[0], c[1], c[2]), 0.25, 0.1), .Produce) }
+            b.at = keep
+            b.block(p3(x, y - 0.020, z + 0.001), p3(0.020, 0.012, 0.004), 0.001, plain(rgb(240u8, 120u8, 80u8), 0.4, 0.1), .Painted)
+        }
+    }
+    b.beam(Beam { a: p3(-0.39, 1.735, z - 0.03), b: p3(0.21, 1.735, z - 0.03), w: 0.03, h: 0.014, coat: canvas(), class: .Screen })
+    let g: [bloodshot.V3; 4] = [p3(-0.40, 0.81, z - 0.002), p3(0.22, 0.81, z - 0.002), p3(0.22, 1.75, z - 0.002), p3(-0.40, 1.75, z - 0.002)]
+    b.sheet(2, 2, [0.6, 0.9], canvas(), .Clear) { q => g[0].lerp(g[1], q.x).lerp(g[3].lerp(g[2], q.x), q.y) }
+    // Payment panel: screen, coin slot, keypad, return.
+    b.block(p3(0.335, 1.36, z - 0.006), p3(0.105, 0.085, 0.012), 0.003, canvas(), .Screen)
+    for i in 0..12 { b.block(p3(0.303 + 0.032 * (i % 3).to_f32(), 1.20 + 0.032 * (i / 3).to_f32(), z - 0.004), p3(0.022, 0.022, 0.014), 0.003, zinc(), .Metal) }
+    b.block(p3(0.335, 1.11, z - 0.004), p3(0.075, 0.045, 0.012), 0.003, iron(), .Metal); b.block(p3(0.335, 1.13, z + 0.003), p3(0.030, 0.004, 0.004), 0.001, zinc(), .Metal)
+    b.block(p3(0.335, 0.93, z - 0.004), p3(0.085, 0.07, 0.016), 0.005, iron(), .Metal)
+    b.stud(p3(0.335, 1.50, z - 0.01), p3(0.0, 0.0, 1.0), 0.010)
+    // Chute flap, handle, hinges, screws and the round brand panel.
+    b.beam(Beam { a: p3(-0.29, 0.325, z - 0.05), b: p3(0.21, 0.325, z - 0.05), w: 0.008, h: 0.15, coat: iron(), class: .Painted })
+    for s in 0..2 { let k = -0.452 * (if s == 0 { 1.0f32 } else { -1.0f32 }); for i in 0..5 { b.stud(p3(k * 0.955, 0.24 + 0.36 * i.to_f32(), z + 0.0005), p3(0.0, 0.0, 1.0), 0.0055) } }
+    for i in 0..3 { b.rod(p3(-0.463, 0.35 + 0.6 * i.to_f32(), z - 0.03), p3(-0.463, 0.45 + 0.6 * i.to_f32(), z - 0.03), 0.010, zinc(), .Metal) }
+    b.mark(.Brand, p3(-0.06, 0.60 - 0.09, z + 0.0012), p3(1.0, 0.0, 0.0), UP, 0.46, 0.165)
+    b.mark(.Notice, p3(0.335, 0.755, z + 0.0012), p3(1.0, 0.0, 0.0), UP, 0.13, 0.13)
+    b.mark(.Serial, p3(-0.20, 0.09, z + 0.0012), p3(1.0, 0.0, 0.0), UP, 0.26, 0.065)
+    // Mains lead trailing over the paving.
+    let lead: [bloodshot.V3; 7] = [p3(0.38, 0.12, -0.33), p3(0.52, 0.02, -0.2), p3(0.60, 0.008, 0.25), p3(0.30, 0.008, 0.72), p3(-0.35, 0.008, 0.66), p3(-0.58, 0.008, 0.30), p3(-0.62, 0.02, -0.36)]
+    b.pipe(lead, 0.0075, 0.0075, 8, true, plain(rgb(52u8, 50u8, 48u8), 0.7, 0.1), .Painted)
+}
+/// Caged lantern hanging from y = 0 down by h.
+pub fn Build.lantern(mut b: Build, h: f32) {
+    let c = bronze(); let keep = b.at; let r: f32 = 0.072
+    b.at = keep.compose(bloodshot.Transform3D.at(p3(0.0, -h, 0.0)))
+    b.turn([0.0, 0.0, r * 0.95, 0.0, r * 1.1, 0.006, r * 1.1, 0.020, r * 0.9, 0.030, 0.0, 0.031], 24, 0.0, c, .Metal)
+    b.turn([r * 0.62, 0.030, r * 0.70, 0.05, r * 0.80, 0.11, r * 0.72, 0.16, r * 0.58, 0.178], 20, 0.0, canvas(), .Clear)
+    b.turn([0.0, 0.036, r * 0.34, 0.045, r * 0.46, 0.085, r * 0.36, 0.130, 0.0, 0.150], 14, 0.0, canvas(), .Flame)
+    b.turn([r * 1.18, 0.176, r * 1.22, 0.180, r * 1.0, 0.196, r * 0.62, 0.214, r * 0.56, 0.236, r * 0.30, 0.244, r * 0.22, 0.262, 0.0, 0.264], 24, 0.0, c, .Metal)
+    for i in 0..6 { let (s, k) = std.f32.sin_cos(TAU * i.to_f32() / 6.0)
+        let w: [bloodshot.V3; 4] = [p3(k * r, 0.016, s * r), p3(k * r * 1.12, 0.07, s * r * 1.12), p3(k * r * 1.12, 0.13, s * r * 1.12), p3(k * r, 0.184, s * r)]
+        b.pipe(w, 0.0032, 0.0032, 6, true, c, .Metal) }
+    b.at = keep.compose(bloodshot.Transform3D.at(p3(0.0, -h + 0.09, 0.0)).compose(bloodshot.Transform3D {}))
+    b.ring(r * 1.13, 0.0034, c)
+    b.at = keep.compose(bloodshot.Transform3D.at(p3(0.0, -h + 0.285, 0.0)).pitch(PI * 0.5))
+    b.ring(0.024, 0.0036, c)
+    b.at = keep
+    b.rod(p3(0.0, -h + 0.305, 0.0), p3(0.0, 0.0, 0.0), 0.004, rope(), .Mineral)
+}
+/// Thin ring lying flat.
+pub fn Build.ring(mut b: Build, major: f32, minor: f32, c: Coat) {
+    let path: Vec<bloodshot.V3> = []
+    for i in 0..25 { let (s, k) = std.f32.sin_cos(TAU * i.to_f32() / 24.0); path.push(p3(k * major, 0.0, s * major)) }
+    b.pipe(path.view_of(), minor, minor, 7, true, c, .Metal)
+}
+/// Tall street lamp with a flat glowing head, as by the railing in picture A.
+pub fn Build.lamp(mut b: Build) {
+    let c = Coat { base: rgb(66u8, 84u8, 92u8), ..iron() }
+    b.turn([0.0, 0.0, 0.15, 0.0, 0.15, 0.03, 0.12, 0.05, 0.085, 0.09, 0.075, 0.42, 0.06, 0.46, 0.052, 0.48, 0.040, 3.9, 0.050, 3.92, 0.050, 3.97, 0.0, 3.98], 24, 0.0, c, .Metal)
+    for i in 0..4 { let (s, k) = std.f32.sin_cos(0.785 + 1.5708 * i.to_f32()); b.stud(p3(k * 0.128, 0.046, s * 0.128), UP, 0.012) }
+    let arm: [bloodshot.V3; 4] = [p3(0.0, 3.80, 0.0), p3(0.0, 4.06, 0.10), p3(0.0, 4.14, 0.42), p3(0.0, 4.12, 0.72)]
+    b.pipe(arm, 0.030, 0.024, 12, true, c, .Metal)
+    b.beam(Beam { a: p3(0.0, 4.11, 0.62), b: p3(0.0, 4.09, 1.14), w: 0.20, h: 0.05, coat: c, class: .Metal, bevel: 0.015 })
+    b.beam(Beam { a: p3(0.0, 4.083, 0.68), b: p3(0.0, 4.064, 1.09), w: 0.14, h: 0.012, coat: c, class: .Flame })
+    b.beam(Beam { a: p3(0.0, 1.06, 0.0), b: p3(0.0, 1.30, 0.0), w: 0.13, h: 0.11, coat: c, class: .Metal }); b.block(p3(0.0, 1.21, 0.066), p3(0.07, 0.02, 0.006), 0.002, c, .Cyan)
+}
+pub fn Build.planter(mut b: Build, w: f32, h: f32, d: f32) needs { std.tasks.Tasks } fails { bloodshot.Error } {
+    b.carve(Solid { form: .Planter, w: w * 100.0, h: h * 100.0, d: d * 100.0 }, [-w * 50.0 - 3.0, w * 50.0 + 3.0, -1.0, h * 100.0 + 2.0, -d * 50.0 - 3.0, d * 50.0 + 3.0], hi(0.7, w * 0.40), concrete(), .Mineral)?
+    b.earth(w - 0.17, d - 0.17, h - 0.10)
+}
+pub fn Build.bin(mut b: Build) needs { std.tasks.Tasks } fails { bloodshot.Error } {
+    b.carve(Solid { form: .Bin }, [-33.0, 33.0, -1.0, 65.0, -26.0, 26.0], 0.5, Coat { bare: rgb(214u8, 216u8, 214u8), bare_metal: 0.0, under: rgb(186u8, 190u8, 190u8), ..enamel(150u8, 158u8, 162u8) }, .Painted)?
+    b.block(p3(0.0, 0.43, 0.225), p3(0.16, 0.025, 0.004), 0.002, canvas(), .Cyan)
+    b.mark(.Notice, p3(0.0, 0.33, 0.2085), p3(1.0, 0.0, 0.0), UP, 0.12, 0.12)
+}
+pub fn Build.air_unit(mut b: Build) needs { std.tasks.Tasks } fails { bloodshot.Error } {
+    b.carve(Solid { form: .AirUnit }, [-44.0, 44.0, -1.0, 66.0, -20.0, 20.0], 0.55, enamel(208u8, 206u8, 198u8), .Painted)?
+}
+pub fn Build.scale(mut b: Build) needs { std.tasks.Tasks } fails { bloodshot.Error } {
+    b.carve(Solid { form: .Scale }, [-19.0, 19.0, -0.5, 14.5, -19.0, 19.0], 0.35, zinc(), .Metal)?
+    b.block(p3(0.0, 0.029, 0.166), p3(0.15, 0.028, 0.004), 0.001, canvas(), .Screen)
+}
+/// Cast-iron gratings let into the road.
+pub fn Build.drain(mut b: Build, form: Form, w: f32, d: f32) needs { std.tasks.Tasks } fails { bloodshot.Error } {
+    b.carve(Solid { form, w: w * 100.0, d: d * 100.0 }, [-w * 50.0 - 1.0, w * 50.0 + 1.0, -3.0, 3.0, -d * 50.0 - 1.0, d * 50.0 + 1.0], 0.5, Coat { splash: 0.0, ..iron() }, .Metal)?
+}
+/// Glowing shop sign in a metal case.
+pub fn Build.sign(mut b: Build, w: f32, h: f32, art: Art) needs { std.tasks.Tasks } fails { bloodshot.Error } {
+    b.carve(Solid { form: .Sign, w: w * 100.0, h: h * 100.0, d: 9.0 }, [-w * 50.0 - 1.0, w * 50.0 + 1.0, -h * 50.0 - 1.0, h * 50.0 + 1.0, -5.5, 5.5], 0.6, iron(), .Metal)?
+    b.beam(Beam { a: p3(-w * 0.5 + 0.04, 0.0, 0.024), b: p3(w * 0.5 - 0.04, 0.0, 0.024), w: 0.006, h: h - 0.08, coat: canvas(), class: .Screen })
+    b.mark(art, p3(0.0, 0.0, 0.030), p3(1.0, 0.0, 0.0), UP, w - 0.10, h - 0.10)
+}
+/// Downpipe with sockets, wall brackets and elbows. Points are corners of the run.
+pub fn Build.plumb(mut b: Build, path: [bloodshot.V3], r: f32, c: Coat) {
+    for i in 1..path.len {
+        let a = path[i - 1]; let z = path[i]; let d = z.sub(a); let len = d.length(); let t = d.mul(1.0 / len)
+        let a1 = if i > 1 { a.add(t.mul(r * 2.2)) } else { a }; let z1 = if i + 1 < path.len { z.sub(t.mul(r * 2.2)) } else { z }
+        b.rod(a1, z1, r, c, .Metal)
+        if i + 1 < path.len {
+            let t2 = path[i + 1].sub(z).unit()
+            let bend: [bloodshot.V3; 5] = [z1.sub(t.mul(r * 0.6)), z1, z.add(t.mul(-r * 0.65)).add(t2.mul(r * 0.65)), z.add(t2.mul(r * 2.2)), z.add(t2.mul(r * 2.8))]
+            b.pipe(bend, r * 1.12, r * 1.12, 16, true, c, .Metal)
+        }
+        let n = std.num.max<u64>(1, (len / 1.1).to_u64())
+        for k in 0..n {
+            let p = a.add(d.mul((k.to_f32() + 0.5) / n.to_f32()))
+            b.rod(p.sub(t.mul(r * 0.7)), p.add(t.mul(r * 0.7)), r * 1.28, c, .Metal)
+            b.rod(p.sub(t.mul(r * 0.9)), p.sub(t.mul(r * 0.6)), r * 1.45, c, .Metal); b.rod(p.add(t.mul(r * 0.6)), p.add(t.mul(r * 0.9)), r * 1.45, c, .Metal)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- printed markings
+@derive(Copy, Eq)
+pub enum Art { Brand, Notice, Serial, Shop, Window, Info, Stencil }
+priv fn glowing(a: Art) -> bool { a == .Shop || a == .Window || a == .Info }
+priv fn bar(mut c: bloodshot.Color2D, x0: f32, y0: f32, x1: f32, y1: f32, w: f32, k: bloodshot.Rgba2D) { c.draw_line(bloodshot.Point2 { x: x0, y: y0 }, bloodshot.Point2 { x: x1, y: y1 }, w, k) }
+priv fn words(mut c: bloodshot.Color2D, text: str, face: u8, px: f32, x: f32, y: f32, mid: bool, color: bloodshot.Rgba2D) needs { bloodshot.TextHost } fails { bloodshot.Error } {
+    c.draw_text(text, bloodshot.TextRasterOptions { size_px: px, face, align: if mid { .Center } else { .Left }, x_px: x, y_px: y, tracking_em: 0.04, line_height_em: 1.12, color })?
+}
+priv fn tint(q: bloodshot.V3) -> bloodshot.Rgba2D { bloodshot.Rgba2D { r: q.x, g: q.y, b: q.z, a: 1.0 } }
+priv fn draw(art: Art, w: u32, h: u32) -> bloodshot.Color2D needs { bloodshot.TextHost } fails { bloodshot.Error } {
+    let c = bloodshot.Color2D.fill(w, h, bloodshot.Rgba2D { r: 0.0, g: 0.0, b: 0.0, a: 0.0 })
+    let fw = w.to_f32(); let fh = h.to_f32()
+    let red = tint(rgb(196u8, 60u8, 54u8)); let dark = tint(rgb(56u8, 52u8, 50u8)); let white = tint(p3(1.0, 1.0, 1.0))
+    match art {
+        .Brand => {
+            c.draw_disc(bloodshot.Point2 { x: fh * 0.52, y: fh * 0.5 }, fh * 0.44, red)
+            c.draw_disc(bloodshot.Point2 { x: fh * 0.52, y: fh * 0.5 }, fh * 0.20, tint(rgb(236u8, 226u8, 210u8)))
+            words(mut c, "HANAMI", ui.FACE_BOLD, fh * 0.36, fh * 1.14, fh * 0.10, false, red)?
+            words(mut c, "COLD DRINKS 24H", ui.FACE_MONO, fh * 0.17, fh * 1.16, fh * 0.64, false, dark)?
+        }
+        .Notice => {
+            let k = red
+            bar(mut c, fw * 0.5, fh * 0.06, fw * 0.94, fh * 0.62, fw * 0.05, k); bar(mut c, fw * 0.94, fh * 0.62, fw * 0.06, fh * 0.62, fw * 0.05, k); bar(mut c, fw * 0.06, fh * 0.62, fw * 0.5, fh * 0.06, fw * 0.05, k)
+            bar(mut c, fw * 0.5, fh * 0.25, fw * 0.5, fh * 0.42, fw * 0.06, k); bar(mut c, fw * 0.5, fh * 0.51, fw * 0.5, fh * 0.52, fw * 0.06, k)
+            words(mut c, "KEEP CLEAR", ui.FACE_BOLD, fh * 0.14, fw * 0.5, fh * 0.74, true, dark)?
+        }
+        .Serial => { words(mut c, "VM-204  ROOF 88", ui.FACE_MONO, fh * 0.46, fw * 0.02, fh * 0.02, false, dark)?; words(mut c, "SERVICE 2027", ui.FACE_MONO, fh * 0.32, fw * 0.02, fh * 0.58, false, dark)? }
+        .Stencil => { words(mut c, "R-88", ui.FACE_BOLD, fh * 0.8, fw * 0.5, fh * 0.04, true, dark)? }
+        .Shop => { words(mut c, "ROOF GREENS", ui.FACE_BOLD, lo(fh * 0.60, fw * 0.125), fw * 0.5, fh * 0.08, true, white)?; bar(mut c, fw * 0.06, fh * 0.88, fw * 0.94, fh * 0.88, fh * 0.05, white) }
+        .Info => { words(mut c, "SKY GARDEN  LEVEL 88", ui.FACE_MONO, lo(fh * 0.44, fw * 0.07), fw * 0.5, fh * 0.20, true, white)? }
+        .Window => {
+            for i in 0..4 { let y = fh * (0.10 + 0.14 * i.to_f32()); bar(mut c, fw * 0.14, y, fw * (0.5 + 0.1 * (i * 7 % 4).to_f32()), y, fh * 0.018, white) }
+            words(mut c, "OPEN", ui.FACE_BOLD, fw * 0.26, fw * 0.5, fh * 0.62, true, white)?
+            bar(mut c, fw * 0.06, fh * 0.03, fw * 0.94, fh * 0.03, fw * 0.02, white); bar(mut c, fw * 0.06, fh * 0.97, fw * 0.94, fh * 0.97, fw * 0.02, white)
+            bar(mut c, fw * 0.06, fh * 0.03, fw * 0.06, fh * 0.97, fw * 0.02, white); bar(mut c, fw * 0.94, fh * 0.03, fw * 0.94, fh * 0.97, fw * 0.02, white)
+        }
+    }
+    c
+}
+/// Print a marking and rub it away in patches. Signs glow instead.
+pub fn print_art(mut g: bloodshot.Geometry3D, art: Art, w_m: f32, h_m: f32, seed: u32) -> bloodshot.Material3D needs { bloodshot.TextHost } fails { bloodshot.Error } {
+    let k = lo(2400.0, 1400.0 / hi(w_m, h_m))
+    let w = std.f32.ceil(w_m * k).to_u32(); let h = std.f32.ceil(h_m * k).to_u32()
+    let c = draw(art, w, h)?
+    let n = bloodshot.Noise { seed }
+    let cover = bloodshot.Field2D.fill(w, h, 0.0)
+    for y in 0u32..h { for x in 0u32..w {
+        let u = x.to_f32() / k; let v = y.to_f32() / k
+        let keep = if glowing(art) { 1.0f32 } else { 1.0 - ramp((n.fbm2(u * 90.0, v * 90.0, 4u32) + 0.5 * n.fbm2((u + v) * 60.0, (u - v) * 800.0, 1u32) - 0.22) / 0.16) }
+        let q = c.get(x, y)
+        cover.set(x, y, q.a * keep)
+        if q.a < 0.02 { c.set(x, y, bloodshot.Rgba2D { r: 0.05, g: 0.045, b: 0.04, a: 1.0 }) } else { c.set(x, y, bloodshot.Rgba2D { a: 1.0, ..q }) }
+    } }
+    let alpha = cover.upload_linear(mut g)?
+    if glowing(art) { return bloodshot.Material3D { albedo: p3(0.0, 0.0, 0.0), base_ior: 1.0, emission: p3(0.35, 2.1, 2.4), alpha_map: alpha } }
+    bloodshot.Material3D { albedo_map: c.upload_srgb(mut g)?, alpha_map: alpha, albedo: p3(0.9, 0.9, 0.9), roughness: 0.55 }
+}

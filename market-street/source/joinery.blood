@@ -1,0 +1,221 @@
+/// The carpentry: crates, counters, trays, tables, stalls, awnings, trellis, benches and planters.
+/// Every prop stands on y = 0 with its front facing +z.
+namespace bloodshot.market
+
+/// Open slatted crate: three slats a side with gaps, corner battens, nail heads and a hand hole.
+pub fn Build.crate(mut b: Build, w: f32, h: f32, d: f32) {
+    let c = crate_wood(); let t: f32 = 0.016; let rows: u64 = 3
+    let gap: f32 = 0.014; let slat = (h - gap * (rows - 1).to_f32()) / rows.to_f32()
+    for k in 0..rows {
+        let y = (slat + gap) * k.to_f32() + slat * 0.5
+        for s in 0..2 {
+            let z = (d * 0.5 - t * 0.5) * (if s == 0 { 1.0f32 } else { -1.0f32 })
+            let j = b.span(-0.003, 0.003)
+            b.beam(Beam { a: p3(-w * 0.5 + b.span(-0.004, 0.004), y + j, z), b: p3(w * 0.5 + b.span(-0.004, 0.004), y - j, z), w: t, h: slat, coat: c, bevel: 0.003, bow: b.span(-0.003, 0.003) })
+            for e in 0..2 { for n in 0..2 {
+                let x = (w * 0.5 - 0.024) * (if e == 0 { 1.0f32 } else { -1.0f32 })
+                b.stud(p3(x + b.span(-0.004, 0.004), y + (n.to_f32() - 0.5) * slat * 0.5, z + t * 0.5 * (if s == 0 { 1.0f32 } else { -1.0f32 })), p3(0.0, 0.0, if s == 0 { 1.0 } else { -1.0 }), 0.0032)
+            } }
+            let x = (w * 0.5 - t * 1.5) * (if s == 0 { 1.0f32 } else { -1.0f32 })
+            if k + 1 == rows {
+                // Top end slat is cut by the hand hole.
+                let hand: f32 = 0.055
+                b.beam(Beam { a: p3(x, y, -d * 0.5 + t), b: p3(x, y, -hand), w: t, h: slat, coat: c, bevel: 0.003 })
+                b.beam(Beam { a: p3(x, y, hand), b: p3(x, y, d * 0.5 - t), w: t, h: slat, coat: c, bevel: 0.003 })
+                b.beam(Beam { a: p3(x, y + slat * 0.36, -hand), b: p3(x, y + slat * 0.36, hand), w: t, h: slat * 0.28, coat: c, bevel: 0.003 })
+                b.beam(Beam { a: p3(x, y - slat * 0.34, -hand), b: p3(x, y - slat * 0.34, hand), w: t, h: slat * 0.32, coat: c, bevel: 0.003 })
+            } else { b.beam(Beam { a: p3(x, y, -d * 0.5 + t), b: p3(x, y, d * 0.5 - t), w: t, h: slat, coat: c, bevel: 0.003 }) }
+        }
+    }
+    for sx in 0..2 { for sz in 0..2 {
+        let x = (w * 0.5 - 0.022) * (if sx == 0 { 1.0f32 } else { -1.0f32 }); let z = (d * 0.5 - t - 0.014) * (if sz == 0 { 1.0f32 } else { -1.0f32 })
+        b.beam(Beam { a: p3(x, 0.004, z), b: p3(x, h - 0.004, z), w: 0.028, h: 0.028, coat: c })
+    } }
+    for k in 0..4 { let z = ((k.to_f32() + 0.5) / 4.0 - 0.5) * (d - t * 2.0); b.beam(Beam { a: p3(-w * 0.5 + t, 0.012, z), b: p3(w * 0.5 - t, 0.012, z), w: (d - t * 2.0) / 4.0 - 0.01, h: 0.012, coat: c }) }
+}
+/// Closed shipping box with a framed lid and sides.
+pub fn Build.box_crate(mut b: Build, w: f32, h: f32, d: f32) {
+    let c = Coat { base: oak().base.mul(0.95), ..oak() }; let f: f32 = 0.05; let t: f32 = 0.014
+    for s in 0..4 {
+        let keep = b.at
+        let side = s % 2 == 1
+        let run = if side { d } else { w }; let out = (if side { w } else { d }) * 0.5
+        b.at = keep.compose(bloodshot.Transform3D {}.yaw(PI * 0.5 * s.to_f32()))
+        for k in 0..4 { let y = h * (k.to_f32() + 0.5) / 4.0; b.beam(Beam { a: p3(-run * 0.5 + 0.01, y, out - t * 1.5), b: p3(run * 0.5 - 0.01, y, out - t * 1.5), w: t, h: h / 4.0 - 0.005, coat: c, bevel: 0.003 }) }
+        b.beam(Beam { a: p3(-run * 0.5, f * 0.5, out - t * 0.5), b: p3(run * 0.5, f * 0.5, out - t * 0.5), w: t, h: f, coat: c })
+        b.beam(Beam { a: p3(-run * 0.5, h - f * 0.5, out - t * 0.5), b: p3(run * 0.5, h - f * 0.5, out - t * 0.5), w: t, h: f, coat: c })
+        for e in 0..2 { let x = (run * 0.5 - f * 0.5) * (if e == 0 { 1.0f32 } else { -1.0f32 })
+            b.beam(Beam { a: p3(x, f, out - t * 0.5), b: p3(x, h - f, out - t * 0.5), w: f, h: t, up: p3(0.0, 0.0, 1.0), coat: c })
+            b.stud(p3(x, f * 0.5, out), p3(0.0, 0.0, 1.0), 0.004); b.stud(p3(x, h - f * 0.5, out), p3(0.0, 0.0, 1.0), 0.004) }
+        b.at = keep
+    }
+    for k in 0..5 { let z = ((k.to_f32() + 0.5) / 5.0 - 0.5) * d; b.beam(Beam { a: p3(-w * 0.5 - 0.006, h + 0.008, z), b: p3(w * 0.5 + 0.006, h + 0.008, z), w: d / 5.0 - 0.005, h: 0.016, coat: c, bow: b.span(-0.002, 0.003) }) }
+}
+/// Shallow display tray, tilted to the shopper when placed on a counter.
+pub fn Build.tray(mut b: Build, w: f32, h: f32, d: f32) {
+    let c = crate_wood(); let t: f32 = 0.014
+    b.beam(Beam { a: p3(-w * 0.5, h * 0.5, d * 0.5), b: p3(w * 0.5, h * 0.5, d * 0.5), w: t, h, coat: c })
+    b.beam(Beam { a: p3(-w * 0.5, h * 0.5, -d * 0.5), b: p3(w * 0.5, h * 0.5, -d * 0.5), w: t, h, coat: c })
+    for s in 0..2 { let x = (w * 0.5 - t * 0.5) * (if s == 0 { 1.0f32 } else { -1.0f32 }); b.beam(Beam { a: p3(x, h * 0.5, -d * 0.5 + t), b: p3(x, h * 0.5, d * 0.5 - t), w: t, h: h * 0.96, coat: c }) }
+    for k in 0..3 { let z = ((k.to_f32() + 0.5) / 3.0 - 0.5) * d; b.beam(Beam { a: p3(-w * 0.5 + t, 0.01, z), b: p3(w * 0.5 - t, 0.01, z), w: d / 3.0 - 0.006, h: 0.01, coat: c }) }
+}
+/// Market counter with an upright plank front and a proud top.
+pub fn Build.counter(mut b: Build, w: f32, h: f32, d: f32) {
+    let c = oak(); let t: f32 = 0.024
+    let n = std.f32.round(w / 0.125).to_u64(); let pw = w / n.to_f32()
+    for i in 0..n { for s in 0..2 {
+        let x = -w * 0.5 + pw * (i.to_f32() + 0.5); let z = (d * 0.5 - t * 0.5) * (if s == 0 { 1.0f32 } else { -1.0f32 })
+        b.beam(Beam { a: p3(x, 0.012 + b.span(0.0, 0.012), z + b.span(-0.002, 0.002)), b: p3(x, h - 0.03, z + b.span(-0.002, 0.002)), w: pw - 0.005, h: t, up: p3(0.0, 0.0, 1.0), coat: c })
+        if s == 0 { for q in 0..2 { b.stud(p3(x, if q == 0 { 0.09 } else { h - 0.10 }, z + t * 0.5 + 0.001), p3(0.0, 0.0, 1.0), 0.0045) } }
+    } }
+    let m = std.f32.round(d / 0.14).to_u64(); let pd = (d - t * 2.0) / m.to_f32()
+    for i in 0..m { for s in 0..2 {
+        let z = -d * 0.5 + t + pd * (i.to_f32() + 0.5); let x = (w * 0.5 - t * 0.5) * (if s == 0 { 1.0f32 } else { -1.0f32 })
+        b.beam(Beam { a: p3(x, 0.012, z), b: p3(x, h - 0.03, z), w: pd - 0.005, h: t, up: p3(1.0, 0.0, 0.0), coat: c })
+    } }
+    for i in 0..5 { let z = ((i.to_f32() + 0.5) / 5.0 - 0.5) * (d + 0.08); b.beam(Beam { a: p3(-w * 0.5 - 0.05, h - 0.016, z), b: p3(w * 0.5 + 0.05, h - 0.016, z), w: (d + 0.08) / 5.0 - 0.004, h: 0.034, coat: c, bevel: 0.006, bow: b.span(-0.002, 0.002) }) }
+}
+/// A counter dressed with a row of tilted trays.
+pub fn Build.laden(mut b: Build, l: Larder, w: f32, d: f32, what: [Veg]) {
+    let h: f32 = 0.84
+    b.counter(w, h, d)
+    let keep = b.at
+    let n = what.len; let tw = w / n.to_f32()
+    for i in 0..n {
+        b.at = keep.compose(bloodshot.Transform3D.at(p3(-w * 0.5 + tw * (i.to_f32() + 0.5), h + 0.10, 0.02)).pitch(0.24))
+        b.tray(tw - 0.015, 0.11, d * 0.92)
+        b.fill(l, what[i], tw - 0.07, d * 0.80, 0.02, 0.06)
+    }
+    b.at = keep
+    b.beam(Beam { a: p3(-w * 0.5 + 0.02, h + 0.09, -d * 0.36), b: p3(w * 0.5 - 0.02, h + 0.09, -d * 0.36), w: 0.05, h: 0.17, coat: oak() })
+}
+/// Slatted work table with a lower shelf.
+pub fn Build.table(mut b: Build, w: f32, h: f32, d: f32) {
+    let c = oak()
+    for sx in 0..2 { for sz in 0..2 { let x = (w * 0.5 - 0.06) * (if sx == 0 { 1.0f32 } else { -1.0f32 }); let z = (d * 0.5 - 0.06) * (if sz == 0 { 1.0f32 } else { -1.0f32 })
+        b.beam(Beam { a: p3(x, 0.0, z), b: p3(x, h - 0.04, z), w: 0.085, h: 0.085, coat: c, bevel: 0.006 }) } }
+    for s in 0..2 { let z = (d * 0.5 - 0.055) * (if s == 0 { 1.0f32 } else { -1.0f32 }); let x = (w * 0.5 - 0.055) * (if s == 0 { 1.0f32 } else { -1.0f32 })
+        b.beam(Beam { a: p3(-w * 0.5 + 0.06, h - 0.095, z), b: p3(w * 0.5 - 0.06, h - 0.095, z), w: 0.03, h: 0.10, coat: c })
+        b.beam(Beam { a: p3(x, h - 0.095, -d * 0.5 + 0.06), b: p3(x, h - 0.095, d * 0.5 - 0.06), w: 0.03, h: 0.10, coat: c })
+        b.beam(Beam { a: p3(x, 0.20, -d * 0.5 + 0.06), b: p3(x, 0.20, d * 0.5 - 0.06), w: 0.03, h: 0.07, coat: c }) }
+    for i in 0..6 { let z = ((i.to_f32() + 0.5) / 6.0 - 0.5) * d; b.beam(Beam { a: p3(-w * 0.5, h - 0.02, z), b: p3(w * 0.5, h - 0.02, z), w: d / 6.0 - 0.005, h: 0.04, coat: c, bevel: 0.006, bow: b.span(-0.002, 0.002) })
+        b.beam(Beam { a: p3(-w * 0.5 + 0.03, 0.245, z * 0.92), b: p3(w * 0.5 - 0.03, 0.245, z * 0.92), w: d / 6.0 - 0.016, h: 0.02, coat: c }) }
+}
+/// Four posts, head beams and knee braces for a stall w wide and d deep.
+pub fn Build.frame(mut b: Build, w: f32, h: f32, d: f32) {
+    let c = post_wood(); let t: f32 = 0.095
+    for sx in 0..2 { for sz in 0..2 {
+        let kx: f32 = if sx == 0 { 1.0 } else { -1.0 }; let kz: f32 = if sz == 0 { 1.0 } else { -1.0 }
+        let x = w * 0.5 * kx; let z = d * 0.5 * kz
+        b.beam(Beam { a: p3(x, 0.0, z), b: p3(x + b.span(-0.01, 0.01), h, z), w: t, h: t, coat: c, bevel: 0.009 })
+        b.beam(Beam { a: p3(x - kx * 0.03, h - 0.52, z), b: p3(x - kx * 0.46, h - 0.07, z), w: 0.055, h: 0.065, coat: c, bevel: 0.006 })
+        b.beam(Beam { a: p3(x, h - 0.48, z - kz * 0.03), b: p3(x, h - 0.07, z - kz * 0.40), w: 0.055, h: 0.065, coat: c, bevel: 0.006 })
+        // Iron shoe and coach bolts.
+        b.block(p3(x, 0.0, z), p3(t + 0.014, 0.09, t + 0.014), 0.003, iron(), .Metal)
+        b.stud(p3(x + kx * (t * 0.5 + 0.007), 0.05, z), p3(kx, 0.0, 0.0), 0.009); b.stud(p3(x, 0.05, z + kz * (t * 0.5 + 0.007)), p3(0.0, 0.0, kz), 0.009)
+        b.stud(p3(x, h - 0.06, z + kz * (t * 0.5 + 0.001)), p3(0.0, 0.0, kz), 0.011); b.stud(p3(x - kx * 0.05, h - 0.49, z + kz * 0.03), p3(0.0, 0.0, kz), 0.008)
+    } }
+    for s in 0..2 { let k: f32 = if s == 0 { 1.0 } else { -1.0 }
+        b.beam(Beam { a: p3(-w * 0.5 - 0.10, h - 0.09, d * 0.5 * k), b: p3(w * 0.5 + 0.10, h - 0.09, d * 0.5 * k), w: 0.07, h: 0.09, coat: c, bevel: 0.007 })
+        b.beam(Beam { a: p3(w * 0.5 * k, h - 0.07, -d * 0.5 - 0.08), b: p3(w * 0.5 * k, h - 0.07, d * 0.5 + 0.08), w: 0.06, h: 0.07, coat: c, bevel: 0.007 }) }
+}
+/// Walk the eaves from the back left corner, s in 0..1.
+priv fn eaves(s: f32, hx: f32, hz: f32) -> bloodshot.V3 {
+    let a = s * 4.0 * (hx + hz)
+    if a < 2.0 * hx { p3(-hx + a, 0.0, -hz) } else if a < 2.0 * hx + 2.0 * hz { p3(hx, 0.0, -hz + (a - 2.0 * hx)) }
+    else if a < 4.0 * hx + 2.0 * hz { p3(hx - (a - 2.0 * hx - 2.0 * hz), 0.0, hz) } else { p3(-hx, 0.0, hz - (a - 4.0 * hx - 2.0 * hz)) }
+}
+/// Hipped canvas roof with sagging panels and a rippled valance, laid over a frame.
+pub fn Build.canopy(mut b: Build, w: f32, h: f32, d: f32, rise: f32, over: f32) {
+    let hx = w * 0.5 + over; let hz = d * 0.5 + over; let ridge = hi(w - d, 0.3) * 0.5 + 0.1
+    let top = h + rise; let eave = h - 0.02; let ph = b.rand() * 9.0
+    let n = bloodshot.Noise { seed: b.seed + 7u32 }
+    let round = 4.0 * (hx + hz)
+    let nu = if b.fine { 340u64 } else { 150u64 }
+    b.sheet(nu, 44, [round, 1.5], canvas(), .Fabric) { q =>
+        let e = eaves(lo(q.x, 0.99999), hx, hz); let r = p3(lo(hi(e.x, -ridge), ridge), 0.0, 0.0)
+        // How far along its side between the posts, for the sag of the eaves.
+        let side = if fabs(e.z) > hz - 1.0e-3 { 1.0 - (e.x / hx) * (e.x / hx) } else { 1.0 - (e.z / hz) * (e.z / hz) }
+        let v = lo(q.y / 0.84, 1.0)
+        let wr = n.fbm2(q.x * 46.0 + ph, v * 2.2, 3u32)
+        let p = r.add(e.sub(r).mul(v))
+        p.y = mix(top, eave, v) - 0.085 * std.f32.sin(PI * v) * ramp(side * 2.2) - 0.055 * side * v * v + 0.016 * wr * v
+        if q.y > 0.84 {
+            let f = (q.y - 0.84) / 0.16
+            let out = if fabs(e.z) > hz - 1.0e-3 { p3(0.0, 0.0, if e.z > 0.0 { 1.0 } else { -1.0 }) } else { p3(if e.x > 0.0 { 1.0 } else { -1.0 }, 0.0, 0.0) }
+            let rip = 0.020 * std.f32.sin(q.x * round * 11.0 + ph + 2.0 * wr) + 0.03 * wr
+            p = p.add(out.mul(rip * f + 0.012 * f)); p.y -= f * (0.21 + 0.018 * std.f32.sin(q.x * round * 5.3 + ph))
+        }
+        p
+    }
+    // Poles the cloth lies on, and ties at the corners.
+    b.rod(p3(-ridge, top - 0.06, 0.0), p3(ridge, top - 0.06, 0.0), 0.022, post_wood(), .Wood)
+    for sx in 0..2 { for sz in 0..2 { let kx: f32 = if sx == 0 { 1.0 } else { -1.0 }; let kz: f32 = if sz == 0 { 1.0 } else { -1.0 }
+        b.rod(p3(ridge * kx, top - 0.10, 0.0), p3(hx * kx * 0.97, eave - 0.07, hz * kz * 0.97), 0.016, post_wood(), .Wood) } }
+}
+/// Hanging cloth between two posts, gathered in soft folds.
+pub fn Build.drape(mut b: Build, x0: f32, x1: f32, y0: f32, y1: f32, z: f32, c: Coat) {
+    let n = bloodshot.Noise { seed: b.seed + 13u32 }; let ph = b.rand() * 9.0
+    b.sheet(if b.fine { 130 } else { 60 }, 40, [fabs(x1 - x0), y1 - y0], c, .Fabric) { q =>
+        let f = std.f32.sin(q.x * 21.0 + ph + 2.4 * n.fbm2(q.x * 3.0, q.y * 1.4, 2u32))
+        p3(mix(x0, x1, q.x), mix(y1, y0, q.y) - 0.035 * (1.0 - q.y) * fabs(std.f32.sin(q.x * PI * 4.0)), z + (0.014 + 0.022 * q.y) * f)
+    }
+}
+/// The whole stall: frame, roof, back cloth, loaded counter and lanterns.
+pub fn Build.stall(mut b: Build, l: Larder, w: f32, d: f32, what: [Veg], back: bool) {
+    let h: f32 = 2.12
+    b.frame(w, h, d); b.canopy(w, h, d, 0.58, 0.26)
+    if back { b.drape(-w * 0.5 + 0.05, w * 0.5 - 0.05, 0.35, h - 0.02, -d * 0.5 + 0.07, canvas()) }
+    let keep = b.at
+    b.at = keep.compose(bloodshot.Transform3D.at(p3(0.0, 0.0, d * 0.5 - 0.48)))
+    b.laden(l, w - 0.26, 0.74, what)
+    b.at = keep
+    for s in 0..2 { let k: f32 = if s == 0 { 1.0 } else { -1.0 }
+        b.at = keep.compose(bloodshot.Transform3D.at(p3((w * 0.5 - 0.30) * k, h - 0.12, d * 0.5 + 0.02)))
+        b.lantern(0.42) }
+    b.at = keep
+}
+/// Square lattice screen on two posts with a climber growing through it.
+pub fn Build.trellis(mut b: Build, w: f32, h: f32) {
+    let c = post_wood()
+    for s in 0..2 { let x = w * 0.5 * (if s == 0 { 1.0f32 } else { -1.0f32 }); b.beam(Beam { a: p3(x, 0.0, 0.0), b: p3(x, h, 0.0), w: 0.045, h: 0.045, coat: c }) }
+    let n = std.f32.round(w / 0.17).to_u64(); let m = std.f32.round(h / 0.17).to_u64()
+    for i in 1..n { let x = -w * 0.5 + w * i.to_f32() / n.to_f32(); b.beam(Beam { a: p3(x, 0.04, 0.012), b: p3(x + b.span(-0.006, 0.006), h - 0.02, 0.012), w: 0.024, h: 0.012, up: p3(0.0, 0.0, 1.0), coat: c, bevel: 0.002 }) }
+    for j in 1..m + 1 { let y = h * j.to_f32() / m.to_f32() - 0.03; b.beam(Beam { a: p3(-w * 0.5, y, 0.0), b: p3(w * 0.5, y + b.span(-0.006, 0.006), 0.0), w: 0.012, h: 0.024, coat: c, bevel: 0.002 }) }
+    for k in 0..5 {
+        let x = (k.to_f32() - 2.0) * w * 0.2
+        let path: [bloodshot.V3; 5] = [p3(x, 0.0, 0.03), p3(x + b.span(-0.1, 0.1), h * 0.25, 0.035), p3(x + b.span(-0.2, 0.2), h * 0.5, 0.03), p3(x + b.span(-0.2, 0.2), h * 0.72, 0.035), p3(x + b.span(-0.3, 0.3), h * b.span(0.8, 1.0), 0.03)]
+        b.vine(path, p3(0.0, 0.0, 1.0), 0.085, 0.032)
+    }
+}
+/// Slatted bench on iron legs.
+pub fn Build.bench(mut b: Build, w: f32) {
+    for i in 0..4 { let z = -0.18 + 0.12 * i.to_f32(); b.beam(Beam { a: p3(-w * 0.5, 0.44, z), b: p3(w * 0.5, 0.44, z), w: 0.105, h: 0.036, coat: oak(), bevel: 0.007 }) }
+    for s in 0..2 { let x = (w * 0.5 - 0.22) * (if s == 0 { 1.0f32 } else { -1.0f32 })
+        for k in 0..2 { let z = 0.19 * (if k == 0 { 1.0f32 } else { -1.0f32 }); b.beam(Beam { a: p3(x, 0.0, z * 1.1), b: p3(x, 0.42, z), w: 0.045, h: 0.028, coat: iron(), class: .Metal }) ; b.block(p3(x, 0.0, z * 1.1), p3(0.09, 0.012, 0.09), 0.003, iron(), .Metal) }
+        b.beam(Beam { a: p3(x, 0.405, -0.2), b: p3(x, 0.405, 0.2), w: 0.045, h: 0.03, coat: iron(), class: .Metal }) }
+}
+/// Plank planter bed with corner posts and a capped rim.
+pub fn Build.wood_planter(mut b: Build, w: f32, h: f32, d: f32) {
+    let c = oak(); let t: f32 = 0.03
+    for s in 0..4 {
+        let keep = b.at; let side = s % 2 == 1
+        let run = if side { d } else { w }; let out = (if side { w } else { d }) * 0.5
+        b.at = keep.compose(bloodshot.Transform3D {}.yaw(PI * 0.5 * s.to_f32()))
+        let n = std.num.max<u64>(2, std.f32.round(run / 0.15).to_u64())
+        for i in 0..n { let x = ((i.to_f32() + 0.5) / n.to_f32() - 0.5) * (run - 0.06); b.beam(Beam { a: p3(x, 0.02, out - t * 0.5), b: p3(x, h - 0.03, out - t * 0.5 + b.span(-0.002, 0.002)), w: (run - 0.06) / n.to_f32() - 0.006, h: t, up: p3(0.0, 0.0, 1.0), coat: c })
+            b.stud(p3(x, 0.10, out + 0.001), p3(0.0, 0.0, 1.0), 0.005); b.stud(p3(x, h - 0.12, out + 0.001), p3(0.0, 0.0, 1.0), 0.005) }
+        b.beam(Beam { a: p3(-run * 0.5 - 0.02, h - 0.015, out - 0.03), b: p3(run * 0.5 + 0.02, h - 0.015, out - 0.03), w: 0.10, h: 0.035, coat: c, bevel: 0.006 })
+        b.beam(Beam { a: p3(-run * 0.5 + 0.03, 0.0, out - 0.03), b: p3(-run * 0.5 + 0.03, h - 0.03, out - 0.03), w: 0.07, h: 0.07, coat: c, bevel: 0.006 })
+        b.at = keep
+    }
+    b.earth(w - 0.08, d - 0.08, h - 0.09)
+}
+/// Lumpy soil surface.
+pub fn Build.earth(mut b: Build, w: f32, d: f32, y: f32) {
+    let n = bloodshot.Noise { seed: b.seed + 41u32 }
+    b.sheet(std.num.min<u64>(120, (w / 0.025).to_u64()), std.num.min<u64>(120, (d / 0.025).to_u64()), [w, d], soil(), .Mineral) { q =>
+        let x = (q.x - 0.5) * w; let z = (0.5 - q.y) * d
+        p3(x, y + 0.03 * n.fbm2(x * 7.0, z * 7.0, 3u32) + 0.014 * n.fbm2(x * 40.0, z * 40.0, 2u32), z)
+    }
+}

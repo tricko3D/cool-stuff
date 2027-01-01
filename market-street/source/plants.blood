@@ -1,0 +1,348 @@
+/// Everything that grows: leaves, vegetables, pots, shrubs, vines, flowers and the cherry trees.
+namespace bloodshot.market
+
+/// One leaf: a midrib from `base` along `dir`, drooping as it goes, with a fold and ruffled rim.
+@derive(Copy)
+pub struct Blade { pub base: bloodshot.V3, pub dir: bloodshot.V3, pub face: bloodshot.V3 = bloodshot.V3 { x: 0.0, y: 1.0, z: 0.0 }, pub len: f32, pub width: f32
+    pub droop: f32 = 0.3, pub fold: f32 = 0.25, pub ruffle: f32 = 0.0, pub widest: f32 = 0.45, pub stem: bloodshot.V3, pub tip: bloodshot.V3, pub shift: f32 = 0.5
+    pub rows: u64 = 7, pub cols: u64 = 4, pub class: Class = .Leaf, pub stalk: f32 = 0.0 }
+pub fn Build.blade(mut b: Build, q: Blade) {
+    let d = q.dir.unit()
+    let side = d.cross(q.face); if side.length() < 1.0e-3 { side = d.cross(p3(0.3, 0.1, 0.9)) }
+    side = side.unit()
+    let up = side.cross(d).unit()
+    let m = bloodshot.Mesh3D {}
+    let paint: Vec<bloodshot.Paint3D> = []
+    let tone = b.span(1.6, 2.35); let twist = b.span(-0.35, 0.35); let ph = b.rand() * TAU
+    for j in 0..q.rows + 1 {
+        let v = j.to_f32() / q.rows.to_f32()
+        let c = q.base.add(d.mul(q.len * v * (1.0 - 0.18 * q.droop * v))).add(p3(0.0, -1.0, 0.0).mul(q.droop * q.len * v * v * 0.55)).add(up.mul(q.len * 0.06 * v))
+        // Outline: a stalk, then a belly, then a point.
+        let w = if v < q.widest { ramp(v / q.widest) } else { let t = (v - q.widest) / (1.0 - q.widest); std.f32.sqrt(hi(1.0 - t * t, 0.0)) * (1.0 - 0.25 * t) }
+        w = hi(w, q.stalk * (1.0 - v)) * q.width * 0.5
+        let (ts, tc) = std.f32.sin_cos(twist * v)
+        let s2 = side.mul(tc).add(up.mul(ts)); let u2 = up.mul(tc).sub(side.mul(ts))
+        for i in 0..q.cols + 1 {
+            let u = i.to_f32() / q.cols.to_f32(); let x = u * 2.0 - 1.0
+            let rim = q.ruffle * q.width * x * x * std.f32.sin(v * 10.0 + ph + x * 1.5)
+            m.vertex(c.add(s2.mul(x * w)).add(u2.mul(fabs(x) * w * q.fold + rim)), up, u, v)
+            let t = ramp((v - q.shift + 0.25) / 0.5)
+            let col = blend(q.stem, q.tip, t).mul(tone * (1.0 - 0.14 * fabs(x) * v))
+            paint.push(bloodshot.Paint3D { tint: unit3(col), source: c, roughness_delta: -0.18 })
+        }
+    }
+    let n = q.cols + 1
+    for j in 0..q.rows { for i in 0..q.cols { let k = j * n + i; m.triangle(k, k + 1, k + n + 1); m.triangle(k, k + n + 1, k + n) } }
+    bloodshot.mesh_recompute_normals(mut m)
+    b.put(q.class, m, paint.view_of())
+}
+priv fn around(a: f32, tilt: f32) -> bloodshot.V3 { let (s, c) = std.f32.sin_cos(a); let (ts, tc) = std.f32.sin_cos(tilt); p3(c * tc, ts, s * tc) }
+@inline priv fn paint_of(c: bloodshot.V3, p: bloodshot.V3) -> bloodshot.Paint3D { bloodshot.Paint3D { tint: unit3(c), source: p } }
+
+// ---------------------------------------------------------------- vegetables, each grown by hand
+@derive(Copy, Eq)
+pub enum Veg { Choy, Leek, Lettuce, Cabbage, Radish, Onion, Carrot, Potato, Tomato, Squash, Pumpkin, Melon, Aubergine }
+
+/// One vegetable lying with its root at the origin and its length along +z, resting on y = 0.
+pub fn vegetable(k: Veg, seed: u32, fine: bool) -> Build {
+    let b = Build.start(seed * 13u32 + 5u32, fine)
+    match k {
+        .Choy => {
+            let white = rgb(232u8, 236u8, 210u8); let green = rgb(62u8, 116u8, 44u8)
+            for i in 0..9 {
+                let a = i.to_f32() * 2.4; let (s, c) = std.f32.sin_cos(a)
+                let r = 0.012 + 0.002 * i.to_f32()
+                b.blade(Blade { base: p3(c * r, 0.045 + s * r, 0.0), dir: p3(c * 0.20, 0.10 + s * 0.20, 1.0), face: p3(-c, -s + 0.02, 0.0), len: b.span(0.24, 0.31), width: 0.095
+                    droop: 0.10, fold: 0.5, ruffle: 0.05, widest: 0.72, stem: white, tip: green, shift: 0.48, rows: 9, cols: 4, stalk: 0.42 })
+            }
+            b.ball(p3(0.0, 0.045, 0.012), p3(0.030, 0.030, 0.035), 10, plain(white, 0.6, 0.1), .Produce)
+        }
+        .Leek => {
+            let white = rgb(238u8, 238u8, 218u8); let green = rgb(70u8, 112u8, 62u8)
+            let path: [bloodshot.V3; 3] = [p3(0.0, 0.02, 0.0), p3(0.002, 0.021, 0.14), p3(0.0, 0.024, 0.28)]
+            b.pipe(path, 0.017, 0.015, 10, true, plain(white, 0.5, 0.12), .Produce)
+            for i in 0..6 {
+                let x = (i.to_f32() - 2.5) * 0.10
+                b.blade(Blade { base: p3(x * 0.06, 0.024, 0.24), dir: p3(x, 0.10 + 0.05 * (i % 2).to_f32(), 1.0), len: b.span(0.24, 0.34), width: 0.036, droop: 0.22, fold: 0.7, widest: 0.3
+                    stem: rgb(176u8, 200u8, 130u8), tip: green, shift: 0.2, stalk: 0.9 })
+            }
+        }
+        .Lettuce => {
+            for i in 0..17 {
+                let ring = i.to_f32() / 17.0
+                b.blade(Blade { base: p3(0.0, 0.02 + 0.03 * ring, 0.0), dir: around(i.to_f32() * 2.4, 1.25 - 1.0 * ring), len: b.span(0.12, 0.17) * (0.7 + 0.4 * ring), width: 0.13, droop: 0.35 * ring, fold: 0.3, ruffle: 0.12
+                    widest: 0.68, stem: rgb(206u8, 222u8, 138u8), tip: rgb(104u8, 158u8, 52u8), shift: 0.5, rows: 8, cols: 6, stalk: 0.35 })
+            }
+        }
+        .Cabbage => {
+            b.ball(p3(0.0, 0.085, 0.0), p3(0.082, 0.078, 0.082), 16, plain(rgb(176u8, 206u8, 128u8), 0.6, 0.2), .Produce)
+            for i in 0..11 {
+                let ring = i.to_f32() / 11.0
+                b.blade(Blade { base: p3(0.0, 0.012, 0.0), dir: around(i.to_f32() * 2.4, 0.95 - 0.7 * ring), len: b.span(0.17, 0.20), width: 0.18, droop: 0.15 + 0.25 * ring, fold: 0.55, ruffle: 0.05, widest: 0.6
+                    stem: rgb(200u8, 218u8, 158u8), tip: rgb(100u8, 148u8, 74u8), shift: 0.4, rows: 8, cols: 6, stalk: 0.3 })
+            }
+        }
+        .Radish => {
+            for i in 0..5 {
+                let x = (i.to_f32() - 2.0) * 0.032; let y = 0.022 + 0.022 * (i % 2).to_f32()
+                let r = b.span(0.018, 0.023)
+                b.ball(p3(x, y, 0.0), p3(r, r, r * 1.12), 12, plain(rgb(206u8, 36u8, 74u8), 0.4, 0.2), .Produce)
+                let tail: [bloodshot.V3; 3] = [p3(x, y, -r), p3(x * 1.1, y - 0.004, -r - 0.02), p3(x * 1.3, y - 0.012, -r - 0.045)]
+                b.pipe(tail, 0.0035, 0.0006, 5, true, plain(rgb(236u8, 214u8, 206u8), 0.6, 0.1), .Produce)
+                for j in 0..3 { b.blade(Blade { base: p3(x * 0.8, y, r * 0.8), dir: p3(x * 2.0 + (j.to_f32() - 1.0) * 0.45, b.span(0.45, 1.3), 1.0), len: b.span(0.15, 0.21), width: 0.055, droop: 0.35, fold: 0.3, ruffle: 0.08, widest: 0.65
+                    stem: rgb(190u8, 110u8, 110u8), tip: rgb(78u8, 138u8, 48u8), shift: 0.3, stalk: 0.10 }) }
+            }
+        }
+        .Onion => {
+            let c = plain(rgb(122u8, 44u8, 74u8), 0.35, 0.35)
+            let prof: [f32; 22] = [0.0, -0.036, 0.012, -0.035, 0.026, -0.027, 0.036, -0.012, 0.039, 0.0, 0.036, 0.013, 0.027, 0.025, 0.014, 0.034, 0.007, 0.042, 0.004, 0.055, 0.0, 0.060]
+            let k = b.span(0.85, 1.1)
+            b.at = bloodshot.Transform3D { x: p3(k, 0.0, 0.0), y: p3(0.0, k * 0.5, k * 0.86), z: p3(0.0, -k * 0.86, k * 0.5), origin: p3(0.0, 0.036, 0.0) }
+            b.turn(prof, 16, 0.05, c, .Produce)
+        }
+        .Carrot => {
+            let n = plain(rgb(232u8, 116u8, 34u8), 0.55, 0.25)
+            let path: [bloodshot.V3; 4] = [p3(0.0, 0.016, 0.17), p3(0.001, 0.016, 0.11), p3(0.003, 0.014, 0.05), p3(0.002, 0.010, -0.02)]
+            b.pipe(path, 0.018, 0.003, 10, true, n, .Produce)
+            b.ball(p3(0.0, 0.016, 0.168), p3(0.017, 0.016, 0.009), 10, n, .Produce)
+            for j in 0..6 { b.blade(Blade { base: p3(0.0, 0.016, 0.172), dir: p3((j.to_f32() - 2.5) * 0.16, 0.16, 1.0), len: b.span(0.09, 0.16), width: 0.026, droop: 0.4, ruffle: 0.25, widest: 0.7, stem: rgb(130u8, 168u8, 66u8), tip: rgb(74u8, 132u8, 44u8), shift: 0.3, stalk: 0.15 }) }
+        }
+        .Potato => { let r = b.span(0.026, 0.036); b.ball(p3(0.0, r * 0.9, 0.0), p3(r * b.span(0.95, 1.2), r, r * b.span(1.2, 1.6)), 14, plain(rgb(182u8, 128u8, 78u8), 0.85, 0.5), .Produce) }
+        .Tomato => {
+            let r = b.span(0.028, 0.035)
+            b.ball(p3(0.0, r * 0.86, 0.0), p3(r, r * 0.88, r), 16, plain(rgb(208u8, 44u8, 26u8), 0.25, 0.25), .Produce)
+            for j in 0..5 { b.blade(Blade { base: p3(0.0, r * 1.72, 0.0), dir: around(j.to_f32() * TAU / 5.0, 0.12), len: 0.021, width: 0.008, droop: 0.3, stem: rgb(96u8, 140u8, 52u8), tip: rgb(76u8, 124u8, 42u8), rows: 3, cols: 2 }) }
+        }
+        .Squash => {
+            let c = plain(rgb(240u8, 184u8, 46u8), 0.35, 0.25)
+            let path: [bloodshot.V3; 4] = [p3(0.0, 0.034, -0.10), p3(0.0, 0.033, -0.02), p3(0.004, 0.030, 0.06), p3(0.014, 0.030, 0.13)]
+            b.pipe(path, 0.036, 0.021, 14, true, c, .Produce)
+            b.ball(p3(0.0, 0.034, -0.10), p3(0.035, 0.035, 0.028), 14, c, .Produce)
+            b.ball(p3(0.014, 0.030, 0.13), p3(0.021, 0.021, 0.014), 12, c, .Produce)
+            b.rod(p3(0.014, 0.030, 0.138), p3(0.020, 0.034, 0.170), 0.007, plain(rgb(112u8, 130u8, 60u8), 0.8, 0.2), .Produce)
+        }
+        .Pumpkin | .Melon => {
+            // Ribs and stripes follow the same angle.
+            let pumpkin = k == .Pumpkin
+            let r = if pumpkin { b.span(0.095, 0.115) } else { b.span(0.100, 0.118) }
+            let m = bloodshot.Mesh3D {}; let paint: Vec<bloodshot.Paint3D> = []
+            let noise = bloodshot.Noise { seed: seed + 77u32 }
+            let sides: u64 = 64; let rows: u64 = 26
+            for j in 0..rows + 1 { for i in 0..sides + 1 {
+                let a = TAU * (i % sides).to_f32() / sides.to_f32(); let t = PI * j.to_f32() / rows.to_f32()
+                let (s, c) = std.f32.sin_cos(a); let (ts, tc) = std.f32.sin_cos(t)
+                let rib = fabs(std.f32.sin(a * 5.0))
+                let dent = if pumpkin { 0.86 + 0.14 * std.f32.sqrt(rib) } else { 1.0f32 }
+                let sink = if pumpkin { 1.0 - 0.28 * std.f32.exp(-ts * ts * 14.0) } else { 1.0f32 }
+                let p = p3(c * ts * r * dent * (if pumpkin { 1.12 } else { 1.0 }), r * (if pumpkin { 0.76 } else { 0.95 }) * (1.0 - tc * sink), s * ts * r * dent * (if pumpkin { 1.12 } else { 1.08 }))
+                m.vertex(p, p3(0.0, 1.0, 0.0), 0.0, 0.0)
+                let w = noise.fbm3(p.x * 46.0, p.y * 26.0, p.z * 46.0, 3u32)
+                let col = if pumpkin { blend(rgb(222u8, 150u8, 46u8), rgb(104u8, 116u8, 46u8), ramp((0.55 - rib) / 0.5 + 0.3 * w)) }
+                    else { blend(rgb(118u8, 158u8, 84u8), rgb(28u8, 62u8, 34u8), ramp((std.f32.cos(a * 10.0 + w * 3.4) - 0.0) / 0.5)) }
+                paint.push(paint_of(col.mul(1.0 + 0.2 * w), p))
+            } }
+            let n = sides + 1
+            for j in 0..rows { for i in 0..sides { let q = j * n + i; m.triangle(q, q + n, q + n + 1); m.triangle(q, q + n + 1, q + 1) } }
+            bloodshot.mesh_recompute_normals(mut m)
+            for j in 0..rows + 1 { let q = j * n; let z = m.normals[q].add(m.normals[q + sides]).unit(); m.normals[q] = z; m.normals[q + sides] = z }
+            b.put(.Produce, m, paint.view_of())
+            let top = if pumpkin { r * 1.16 } else { r * 1.9 }
+            let stem: [bloodshot.V3; 3] = [p3(0.0, top - 0.02, 0.0), p3(0.004, top + 0.014, 0.0), p3(0.020, top + 0.030, 0.006)]
+            b.pipe(stem, if pumpkin { 0.012 } else { 0.005 }, if pumpkin { 0.008 } else { 0.003 }, 7, true, plain(rgb(122u8, 118u8, 66u8), 0.9, 0.3), .Produce)
+        }
+        .Aubergine => {
+            let c = plain(rgb(58u8, 26u8, 66u8), 0.12, 0.2)
+            let path: [bloodshot.V3; 4] = [p3(0.0, 0.032, -0.08), p3(0.0, 0.032, -0.02), p3(0.003, 0.028, 0.05), p3(0.01, 0.024, 0.11)]
+            b.pipe(path, 0.034, 0.018, 14, true, c, .Produce)
+            b.ball(p3(0.0, 0.032, -0.08), p3(0.033, 0.033, 0.03), 14, c, .Produce)
+            b.ball(p3(0.01, 0.024, 0.112), p3(0.021, 0.021, 0.018), 10, plain(rgb(92u8, 128u8, 58u8), 0.6, 0.2), .Produce)
+        }
+    }
+    b
+}
+/// Three differently grown copies of every vegetable, reused through all the crates.
+pub struct Larder { priv kinds: Vec<Veg>, priv made: Vec<Build> }
+pub fn larder(fine: bool) -> Larder {
+    let kinds: Vec<Veg> = [.Choy, .Leek, .Lettuce, .Cabbage, .Radish, .Onion, .Carrot, .Potato, .Tomato, .Squash, .Pumpkin, .Melon, .Aubergine]
+    let made: Vec<Build> = []
+    for k in kinds { for s in 0u32..3u32 { made.push(vegetable(k, s + 1u32, fine)) } }
+    Larder { kinds: move kinds, made: move made }
+}
+@derive(Copy)
+priv struct Pack { sx: f32, sz: f32, rows: u64, lying: bool }
+/// Heap vegetables over a w by d floor at height y, standing proud by `pile`.
+pub fn Build.fill(mut b: Build, l: Larder, k: Veg, w: f32, d: f32, y: f32, pile: f32) {
+    let at: u64 = 0
+    for i in 0..l.kinds.len() { if l.kinds[i] == k { at = i } }
+    // Footprint of one, layers, and whether it lies in rows.
+    let f: Pack = match k {
+        .Choy => Pack { sx: 0.085, sz: 0.16, rows: 2, lying: true }, .Leek => Pack { sx: 0.040, sz: 0.30, rows: 3, lying: true }, .Lettuce => Pack { sx: 0.17, sz: 0.17, rows: 1, lying: false }, .Cabbage => Pack { sx: 0.18, sz: 0.18, rows: 1, lying: false }
+        .Radish => Pack { sx: 0.13, sz: 0.12, rows: 2, lying: true }, .Onion => Pack { sx: 0.072, sz: 0.072, rows: 2, lying: false }, .Carrot => Pack { sx: 0.036, sz: 0.16, rows: 3, lying: true }, .Potato => Pack { sx: 0.066, sz: 0.072, rows: 2, lying: false }
+        .Tomato => Pack { sx: 0.066, sz: 0.066, rows: 2, lying: false }, .Squash => Pack { sx: 0.072, sz: 0.20, rows: 2, lying: true }, .Pumpkin => Pack { sx: 0.23, sz: 0.23, rows: 1, lying: false }, .Melon => Pack { sx: 0.22, sz: 0.22, rows: 1, lying: false }, .Aubergine => Pack { sx: 0.07, sz: 0.18, rows: 2, lying: true }
+    }
+    let sx = f.sx; let sz = f.sz; let rows = f.rows; let lying = f.lying
+    for layer in 0..rows {
+        let inset = layer.to_f32() * 0.35
+        let nx = std.num.max<u64>(1, std.f32.round(w / sx - inset).to_u64()); let nz = std.num.max<u64>(1, std.f32.round(d / sz - inset).to_u64())
+        for i in 0..nx { for j in 0..nz {
+            if layer > 0 && b.rand() < 0.14 { continue }
+            let x = ((i.to_f32() + 0.5) / nx.to_f32() - 0.5) * (w - inset * sx) + b.span(-0.12, 0.12) * sx
+            let z = ((j.to_f32() + 0.5) / nz.to_f32() - 0.5) * (d - inset * sz) + b.span(-0.12, 0.12) * sz
+            let dome = pile * (1.0 - 0.6 * ramp(fabs(x) / (w * 0.5))) * (1.0 - 0.4 * ramp(fabs(z) / (d * 0.5)))
+            let lift = y + dome + layer.to_f32() * (if sx < 0.05 { 0.026 } else { 0.044 })
+            let turn = if lying { b.span(-0.5, 0.5) + (if b.rand() < 0.3 { 2.6 } else { 0.0 }) } else { b.rand() * TAU }
+            let tip = b.span(-0.16, 0.16)
+            let pick = at * 3 + (b.rand() * 2.99).to_u64()
+            b.merge(l.made[pick], bloodshot.Transform3D.at(p3(x, lift, z - (if lying && k != .Squash && k != .Aubergine { 0.05 } else { 0.0 }))).yaw(turn).pitch(tip - (if lying { 0.16 } else { 0.0 })))
+        } }
+    }
+}
+
+// ---------------------------------------------------------------- planted things
+priv fn leafy() -> [bloodshot.V3; 2] { [rgb(64u8, 104u8, 40u8), rgb(104u8, 152u8, 56u8)] }
+/// A broad-leaved garden plant.
+pub fn Build.herb(mut b: Build, at: bloodshot.V3, size: f32, kind: u32) {
+    let g = match kind % 4u32 { 0u32 => [rgb(120u8, 160u8, 66u8), rgb(72u8, 128u8, 40u8)], 1u32 => [rgb(150u8, 60u8, 78u8), rgb(64u8, 104u8, 44u8)], 2u32 => [rgb(176u8, 198u8, 96u8), rgb(120u8, 168u8, 62u8)], _ => leafy() }
+    let n = 11 + (b.rand() * 6.0).to_u64()
+    for i in 0..n {
+        let r = i.to_f32() / n.to_f32()
+        b.blade(Blade { base: at.add(around(i.to_f32() * 2.4, 0.0).mul(0.012)), dir: around(i.to_f32() * 2.4 + b.span(-0.3, 0.3), 1.30 - 0.95 * r), len: size * b.span(0.75, 1.15), width: size * b.span(0.34, 0.46)
+            droop: 0.35 + 0.5 * r, fold: 0.3, ruffle: 0.06, widest: 0.62, stem: g[0], tip: g[1], shift: 0.35, rows: 7, cols: 4, stalk: 0.12 })
+    }
+}
+/// Arching strap leaves, like the fern at the corner of picture A.
+pub fn Build.fern(mut b: Build, at: bloodshot.V3, size: f32, count: u64) {
+    for i in 0..count {
+        let r = i.to_f32() / count.to_f32()
+        b.blade(Blade { base: at, dir: around(i.to_f32() * 2.4, 1.35 - 1.0 * r), len: size * b.span(0.8, 1.15), width: size * b.span(0.13, 0.19), droop: 0.5 + 0.6 * r, fold: 0.45, widest: 0.38
+            stem: rgb(88u8, 132u8, 50u8), tip: rgb(74u8, 138u8, 58u8), shift: 0.3, rows: 9, cols: 4, stalk: 0.2 })
+    }
+}
+/// A rounded bush built from many small leaves on hidden twigs.
+pub fn Build.shrub(mut b: Build, at: bloodshot.V3, size: bloodshot.V3, count: u64, leaf: f32, flowers: f32, petal: bloodshot.V3) {
+    b.ball(at.add(p3(0.0, size.y * 0.42, 0.0)), p3(size.x * 0.18, size.y * 0.24, size.z * 0.18), 12, plain(rgb(34u8, 50u8, 24u8), 1.0, 0.5), .Mineral)
+    for i in 0..count {
+        let t = 1.5 - 2.3 * (i.to_f32() + 0.5) / count.to_f32()
+        let d = around(i.to_f32() * 2.39996, t)
+        let r = b.span(0.50, 0.95)
+        let p = at.add(p3(d.x * size.x * 0.5 * r, size.y * (0.46 + 0.5 * d.y * r), d.z * size.z * 0.5 * r))
+        let lean = d.add(p3(b.span(-0.6, 0.6), b.span(0.0, 0.7), b.span(-0.6, 0.6)))
+        if b.rand() < flowers { b.bloom(p.add(d.mul(0.02)), d.add(p3(0.0, 0.5, 0.0)), leaf * 0.55, petal, 5) }
+        else { b.blade(Blade { base: p, dir: lean, len: leaf * b.span(0.9, 1.5), width: leaf * 0.62, droop: 0.4, fold: 0.3, stem: rgb(70u8, 108u8, 40u8), tip: rgb(112u8, 156u8, 62u8), rows: 3, cols: 2, stalk: 0.1 }) }
+    }
+}
+/// A flat flower facing `out`.
+pub fn Build.bloom(mut b: Build, at: bloodshot.V3, out: bloodshot.V3, r: f32, c: bloodshot.V3, petals: u64) {
+    let o = out.unit(); let u = o.cross(p3(0.31, 0.2, 0.93)).unit(); let v = o.cross(u)
+    for i in 0..petals {
+        let (s, k) = std.f32.sin_cos(TAU * i.to_f32() / petals.to_f32())
+        b.blade(Blade { base: at, dir: u.mul(k).add(v.mul(s)).add(o.mul(0.35)), face: o, len: r, width: r * 0.95, droop: 0.0, fold: 0.25, widest: 0.62, stem: c.mul(0.8), tip: c, rows: 3, cols: 2, class: .Petal, stalk: 0.2 })
+    }
+    b.ball(at.add(o.mul(r * 0.12)), p3(r * 0.16, r * 0.16, r * 0.16), 6, plain(rgb(226u8, 178u8, 70u8), 0.8, 0.1), .Produce)
+}
+/// Terracotta pot with a rolled rim, filled with soil.
+pub fn Build.pot(mut b: Build, at: bloodshot.V3, r: f32, h: f32) {
+    let keep = b.at
+    b.at = keep.compose(bloodshot.Transform3D.at(at))
+    let prof: [f32; 24] = [0.0, 0.004, r * 0.66, 0.0, r * 0.70, 0.008, r * 0.90, h * 0.76, r * 0.92, h * 0.78, r * 1.02, h * 0.80, r * 1.03, h * 0.97, r * 1.0, h, r * 0.90, h, r * 0.87, h * 0.97, r * 0.85, h * 0.84, 0.0, h * 0.86]
+    b.turn(prof, 36, 0.012, terracotta(), .Mineral)
+    let earth: [f32; 6] = [r * 0.88, h * 0.84, r * 0.5, h * 0.88, 0.0, h * 0.89]
+    b.turn(earth, 20, 0.2, soil(), .Mineral)
+    b.at = keep
+}
+/// A climbing or hanging vine: a stem along the path with leaves on both sides.
+pub fn Build.vine(mut b: Build, path: [bloodshot.V3], out: bloodshot.V3, leaf: f32, gap: f32) {
+    let len: f32 = 0.0
+    for i in 1..path.len { len += path[i].distance(path[i - 1]) }
+    b.pipe(path, 0.005, 0.002, 5, true, plain(rgb(104u8, 92u8, 56u8), 0.9, 0.3), .Mineral)
+    let n = (len / gap).to_u64()
+    for i in 0..n {
+        let p = along(path, (i.to_f32() + b.rand()) / n.to_f32())
+        let j = p3(b.span(-1.0, 1.0), b.span(-0.6, 0.35), b.span(-1.0, 1.0))
+        let d = j.add(out.mul(0.55))
+        b.blade(Blade { base: p.add(out.mul(0.008)).add(j.mul(leaf * 0.35)), dir: d, face: out.add(p3(0.0, 0.8, 0.0)), len: leaf * b.span(0.7, 1.25), width: leaf * b.span(0.62, 0.82), droop: 0.5, fold: 0.22, widest: 0.36
+            stem: rgb(74u8, 112u8, 42u8), tip: rgb(118u8, 158u8, 64u8), rows: 4, cols: 2, stalk: 0.1 })
+    }
+}
+
+// ---------------------------------------------------------------- cherry trees
+priv fn blossom_pink(t: f32) -> bloodshot.V3 { blend(rgb(253u8, 214u8, 224u8), rgb(255u8, 244u8, 246u8), t) }
+/// A tuft of blossoms about half a metre across, instanced through the crowns.
+pub fn blossom_tuft(seed: u32, count: u64, spread: f32) -> Build {
+    let b = Build.start(seed * 101u32, false)
+    let m = bloodshot.Mesh3D {}; let paint: Vec<bloodshot.Paint3D> = []
+    for i in 0..count {
+        let d = around(i.to_f32() * 2.39996, 1.5 - 3.0 * (i.to_f32() + 0.5) / count.to_f32())
+        let r = spread * std.f32.pow(b.rand(), 0.45) * b.span(0.6, 1.0)
+        let c = p3(d.x * r, d.y * r * 0.72, d.z * r)
+        let o = d.add(p3(b.span(-0.8, 0.8), b.span(-0.5, 0.9), b.span(-0.8, 0.8))).unit()
+        let u = o.cross(p3(0.31, 0.2, 0.93)).unit(); let v = o.cross(u)
+        let size = b.span(0.017, 0.024); let col = blossom_pink(b.rand())
+        for k in 0..5 {
+            let (s, cs) = std.f32.sin_cos(TAU * (k.to_f32() + b.rand() * 0.12) / 5.0)
+            let dir = u.mul(cs).add(v.mul(s)); let side = o.cross(dir)
+            let base = m.positions.len()
+            let cup = o.mul(size * 0.35)
+            let pts: [bloodshot.V3; 5] = [c, c.add(dir.mul(size * 0.62)).sub(side.mul(size * 0.46)).add(cup.mul(0.5)), c.add(dir.mul(size)).sub(side.mul(size * 0.16)).add(cup), c.add(dir.mul(size)).add(side.mul(size * 0.16)).add(cup), c.add(dir.mul(size * 0.62)).add(side.mul(size * 0.46)).add(cup.mul(0.5))]
+            for q in 0..5 { m.vertex(pts[q], o.sub(dir.mul(0.3)).unit(), 0.0, 0.0); paint.push(paint_of(if q == 0 { blend(col, rgb(236u8, 120u8, 156u8), 0.6) } else { col }, pts[q])) }
+            m.triangle(base, base + 1, base + 2); m.triangle(base, base + 2, base + 3); m.triangle(base, base + 3, base + 4)
+        }
+    }
+    b.put(.Petal, m, paint.view_of())
+    // A few bronze young leaves.
+    for _ in 0..5 { let p = p3(b.span(-0.7, 0.7) * spread, b.span(-0.4, 0.4) * spread, b.span(-0.7, 0.7) * spread)
+        b.blade(Blade { base: p, dir: p3(b.span(-1.0, 1.0), 0.3, b.span(-1.0, 1.0)), len: 0.05, width: 0.022, stem: rgb(150u8, 86u8, 62u8), tip: rgb(138u8, 130u8, 62u8), rows: 3, cols: 2 }) }
+    b
+}
+/// Trunk and boughs, with the spots where tufts sit.
+pub struct Tree { pub wood: Build, pub tufts: Vec<[f32; 5]> }
+priv struct Limb { from: bloodshot.V3, dir: bloodshot.V3, len: f32, r: f32, level: u32 }
+pub fn cherry(seed: u32, height: f32, reach: f32, dense: f32) -> Tree {
+    let b = Build.start(seed * 211u32 + 3u32, true)
+    let tufts: Vec<[f32; 5]> = []
+    let stack: Vec<Limb> = []
+    let fork = p3(b.span(-0.15, 0.15), height * 0.34, b.span(-0.15, 0.15))
+    let mid = p3(b.span(-0.16, 0.16), height * 0.17, b.span(-0.12, 0.12))
+    let trunk: [bloodshot.V3; 4] = [p3(0.0, -0.1, 0.0), mid.mul(0.5), mid, fork]
+    let r0 = height * 0.030
+    b.pipe(trunk, r0 * 1.35, r0 * 0.9, 18, true, bark(), .Mineral)
+    for i in 0..6 {
+        let a = i.to_f32() * 1.05 + b.span(-0.3, 0.3)
+        let root: [bloodshot.V3; 3] = [p3(0.0, 0.26, 0.0).add(around(a, 0.0).mul(r0 * 0.75)), around(a, 0.0).mul(r0 * 1.7).add(p3(0.0, 0.07, 0.0)), around(a, 0.0).mul(r0 * 3.3).add(p3(0.0, -0.04, 0.0))]
+        b.pipe(root, r0 * 0.5, r0 * 0.2, 9, true, bark(), .Mineral)
+    }
+    let boughs: u64 = 6
+    for i in 0..boughs {
+        let a = TAU * i.to_f32() / boughs.to_f32() + b.span(-0.35, 0.35)
+        stack.push(Limb { from: fork.sub(p3(0.0, 0.1 * (i % 3).to_f32(), 0.0)), dir: around(a, b.span(0.45, 1.0)), len: reach * b.span(0.5, 0.72), r: r0 * 0.58, level: 0u32 })
+    }
+    stack.push(Limb { from: fork, dir: p3(0.1, 1.0, 0.05), len: height * 0.34, r: r0 * 0.6, level: 0u32 })
+    let k: u64 = 0
+    while k < stack.len() && k < 2600 {
+        let q = Limb { from: stack[k].from, dir: stack[k].dir.unit(), len: stack[k].len, r: stack[k].r, level: stack[k].level }
+        k += 1
+        // Boughs wander, lift at the ends when young and droop when old.
+        let j1 = p3(b.span(-0.22, 0.22), b.span(-0.10, 0.22), b.span(-0.22, 0.22)); let j2 = p3(b.span(-0.3, 0.3), b.span(-0.16, 0.20), b.span(-0.3, 0.3))
+        let m1 = q.from.add(q.dir.add(j1).unit().mul(q.len * 0.5)); let end = m1.add(q.dir.add(j1).add(j2).unit().mul(q.len * 0.5))
+        let path: [bloodshot.V3; 3] = [q.from, m1, end]
+        b.pipe(path, q.r, q.r * 0.5, if q.level == 0u32 { 12 } else if q.level == 1u32 { 8 } else { 5 }, true, bark(), .Mineral)
+        if q.level >= 1u32 {
+            let n = std.f32.ceil(q.len * dense * (if q.level == 1u32 { 1.5 } else { 3.2 })).to_u64()
+            for i in 0..n {
+                let t = if q.level == 1u32 { b.span(0.45, 1.0) } else { (i.to_f32() + 0.5) / n.to_f32() * 0.85 + 0.2 }
+                let p = along(path, t)
+                tufts.push([p.x + b.span(-0.09, 0.09), p.y + b.span(-0.05, 0.10), p.z + b.span(-0.09, 0.09), b.rand() * TAU, b.span(0.75, 1.2)])
+            }
+        }
+        if q.level < 3u32 {
+            let kids = if q.level == 0u32 { 6u64 } else if q.level == 1u32 { 4 } else { 2 }
+            for i in 0..kids {
+                let t = mix(0.32, 1.0, (i.to_f32() + 0.6) / kids.to_f32())
+                let yaw = i.to_f32() * 2.4 + b.span(-0.6, 0.6)
+                let spread = around(yaw, b.span(-0.1, 0.5))
+                stack.push(Limb { from: along(path, t), dir: q.dir.mul(0.75).add(spread.mul(0.85)), len: q.len * b.span(0.42, 0.62), r: hi(q.r * mix(1.0, 0.5, t) * 0.55, 0.004), level: q.level + 1u32 })
+            }
+        }
+    }
+    Tree { wood: move b, tufts: move tufts }
+}

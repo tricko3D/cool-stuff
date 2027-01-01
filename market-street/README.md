@@ -1,0 +1,7 @@
+# Market street
+
+A rooftop garden market on top of a colossal building, modelled and shaded entirely in code with [Blood and Bloodshot](https://github.com/anomalyco/bloodshot). It is the street the [Sakura robot](../sakura-robot) will run through. Work in progress.
+
+Every prop is its own hand-written builder, using the same recipe as the robot: bevelled and carved geometry, paint, primer, bare material and grime layered per vertex, tiled normal and roughness maps, and worn printed markings.
+
+- [`source`](source): the Blood program that builds and renders the street. Build steps are in its README.
