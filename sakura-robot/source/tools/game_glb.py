@@ -172,7 +172,7 @@ for p in prints:
     x, y, w, h = spot[p.name]; marks.append((q, v, f, (p.uv[v] * [1, -1] + [0, 1]) * [w, h] + [x, y]))
 pick = lambda *f: [simple(p) for p in plain if p.finish in f]
 print('markings', [(q.name, len(f), np.abs(q.nor).sum(1).min().round(2)) for q, _, f, _ in marks][:6])
-bodies = [('body', [primitive(sides, M_BODY), primitive(marks, M_MARK)]), ('visor', [primitive(pick('Glass'), M_GLASS)]), ('eyes', [primitive(pick('Glow'), M_EYES)]), ('jacket', [primitive(pick('Film'), M_FILM)])]
+bodies = [('body', [primitive(sides, M_BODY), primitive(marks, M_MARK)]), ('visor', [primitive(pick('Glass'), M_GLASS)]), *[(n, [primitive([simple(p) for p in plain if p.finish == 'Glow' and p.name == n], M_EYES)]) for n in ('eyes', 'eyes_hearts', 'eyes_asleep')], ('jacket', [primitive(pick('Film'), M_FILM)])]
 print('her triangles', TRIS)
 
 # skeleton
@@ -236,8 +236,10 @@ def quats(M):
         if (q[i] * q[i - 1]).sum() < 0: q[i] *= -1
     return q.astype(np.float32)
 report = {}
+# when each boot is down, as shares of the cycle from the left heel strike; an end above 1 wraps into the next cycle
+PLANT = {n: dict(plant_left=[0, d], plant_right=[.5, .5 + d]) for n, d in dict(walk=.5625, run=.25, walk_back=.62, strafe_left=.58, strafe_right=.58, crouch_walk=.64).items()}
 for c in J['clips']:
-    k = c['frames']; a = np.array(B[c['start'] // 4:c['start'] // 4 + k * (NJ + 1) * 12]).reshape(k, NJ + 1, 4, 3).astype(float); R = np.swapaxes(a[:, :, 1:], 2, 3); O = a[:, :, 0]   # columns are axes
+    k = c['frames']; a = np.array(B[c['start'] // 4:c['start'] // 4 + k * (NJ + 2) * 12]).reshape(k, NJ + 2, 4, 3).astype(float); R = np.swapaxes(a[:, :, 1:], 2, 3); O = a[:, :, 0]   # columns are axes
     t = acc((np.arange(k) / (k - 1) * c['seconds']).astype(np.float32), 'SCALAR', None, True); S, C = [], []
     def track(node, path, v, kind):
         S.append(dict(input=t, output=acc(v.astype(np.float32), kind), interpolation='LINEAR')); C.append(dict(sampler=len(S) - 1, target=dict(node=node, path=path)))
@@ -246,7 +248,9 @@ for c in J['clips']:
         track(i, 'rotation', quats(L), 'VEC4')
         if parent[i] < 0: track(i, 'translation', O[:, i], 'VEC3')
     track(GUN, 'rotation', quats(R[:, NJ]), 'VEC4'); track(GUN, 'translation', O[:, NJ], 'VEC3')
-    G['animations'].append(dict(name=c['name'], samplers=S, channels=C, extras=dict(speed=round(c['speed'], 3), loop=c['loop'], seconds=round(c['seconds'], 4))))
+    if np.abs(O[:, NJ + 1]).max() > 1e-4:   # the magazine leaves its well
+        m = next(i for i, n in enumerate(G['nodes']) if n.get('name') == 'magazine'); track(m, 'rotation', quats(R[:, NJ + 1]), 'VEC4'); track(m, 'translation', O[:, NJ + 1], 'VEC3')
+    G['animations'].append(dict(name=c['name'], samplers=S, channels=C, extras=dict(speed=round(c['speed'], 3), loop=c['loop'], seconds=round(c['seconds'], 4), heading=c['heading'], faces=[[round(f / 60, 3), ['eyes', 'eyes_hearts', 'eyes_asleep'][n]] for f, n in c['faces']], **PLANT.get(c['name'], {}), **({'mag_out': .38, 'mag_in': 1.74, 'bolt_release': 1.86} if c['name'] == 'reload' else {}))))
     report[c['name']] = (R, O, c)
 first = report[J['clips'][0]['name']]; G['nodes'][GUN].update(translation=first[1][0, NJ].tolist(), rotation=quats(first[0][:1, NJ])[0].tolist())
 while len(blob) % 4: blob.append(0)

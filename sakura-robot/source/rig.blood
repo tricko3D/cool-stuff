@@ -87,7 +87,7 @@ pub fn joint_rest(j: u64) -> bloodshot.V3 {
 /// The joint a part is bolted to. side is LEFT or RIGHT for paired parts.
 pub fn joint_of(part: Part, side: u64) -> u64 {
     match part {
-        .Helmet | .Visor | .VisorSeal | .Brow | .Chin | .Eyes | .HeadBand | .Nape | .EarRing | .EarDisc | .EarCore | .FinHinge | .FinShoe | .Whip => HEAD
+        .Helmet | .Visor | .VisorSeal | .Brow | .Chin | .Eyes | .Mood { .. } | .HeadBand | .Nape | .EarRing | .EarDisc | .EarCore | .FinHinge | .FinShoe | .Whip => HEAD
         .Fin | .FinTip | .FinArm => side + FIN_J
         .Neck => NECK_J
         .Waist => SPINE
@@ -223,6 +223,18 @@ pub fn plant(mut p: Pose, side: u64, x: f32, z: f32, lift: f32, yaw: f32, pitch:
     let turn = tilt(yaw, pitch, 0.0)
     let knee = spin(bloodshot.v3(0.0, 1.0, 0.0), yaw * 0.8).vector(bloodshot.v3(0.0, 0.0, 1.0))
     reach(mut p, side + UPPER_LEG, side + LOWER_LEG, side + FOOT, bloodshot.v3(x, rest.y + lift, z), knee, bloodshot.v3(1.0, 0.0, 0.0), turn)
+}
+
+/// Stand a foot with its heel or toes raised: it rolls over the ball (toes down) or the heel (toes up), so the sole that
+/// stays down neither slides nor sinks. Angles in degrees, toe turns the toes back up.
+pub fn footfall(mut p: Pose, side: u64, x: f32, z: f32, lift: f32, yaw: f32, pitch: f32, toe: f32) {
+    let a = pitch * std.f32.PI / 180.0; let c = std.f32.cos(a); let s = std.f32.sin(a)
+    // Ankle above and ahead of the point it rolls over, in metres.
+    let up: f32 = if pitch > 0.0 { 0.0858 } else { 0.1175 }; let fore: f32 = if pitch > 0.0 { -0.1333 } else { 0.091 }
+    let rise = up * c - fore * s - up; let run = up * s + fore * c - fore
+    let w = yaw * std.f32.PI / 180.0
+    plant(mut p, side, x + run * std.f32.sin(w), z + run * std.f32.cos(w), lift + rise, yaw, pitch)
+    p.turn[side + TOES] = tilt(0.0, toe, 0.0)
 }
 
 /// A box with round edges, in millimetres.

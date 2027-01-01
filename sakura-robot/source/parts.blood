@@ -6,7 +6,7 @@ pub enum Finish { Pink, Salmon, Coral, Pale, Dark, Steel, Glass, Glow, Rubber, P
 
 @derive(Copy, Eq)
 pub enum Part {
-    Helmet, Visor, Brow, Chin, Eyes, HeadBand, Nape, EarRing, EarDisc, EarCore, Fin, FinTip, FinHinge, FinArm, FinShoe
+    Helmet, Visor, Brow, Chin, Eyes, Mood { kind: u8 }, HeadBand, Nape, EarRing, EarDisc, EarCore, Fin, FinTip, FinHinge, FinArm, FinShoe
     Neck, Chest, Collar, Sternum, CoreLight, Waist, Pelvis, HipChip
     HipBall, Thigh, HipCap, KneeChip, KneeJoint, KneeDisc, Kneecap, Shin, ShinChip, Calf, CalfSlats, CalfBed
     Sole, BootInner, Toecap, Heel, Strap, Buckle, AnkleDisc, BootCuff, BootGuard, GuardChip
@@ -34,6 +34,7 @@ impl bloodshot.SdfField for Sculpt {
             .Brow => brow_plate(x, y, z)
             .Chin => chin_plate(x, y, z)
             .Eyes => eyes(x, y, z)
+            .Mood { kind } => mood(kind, x, y, z)
             .HeadBand => head_band(x, y, z)
             .Nape => nape(x, y, z)
             .EarRing => ear_ring(x, y, z)
@@ -154,6 +155,8 @@ pub fn pieces() -> Vec<Piece> {
     add(mut out, "brow_plate", .Brow, .Salmon, .Centre, [236.0, 328.0, 164.0, 208.0, 98.0, 194.0], 0.9, P_HEAD)
     add(mut out, "chin_plate", .Chin, .Pink, .Centre, [248.0, 316.0, 320.0, 358.0, 120.0, 190.0], 0.9, P_HEAD)
     add(mut out, "eyes", .Eyes, .Glow, .Centre, [228.0, 336.0, 226.0, 286.0, 98.0, 184.0], 0.7, P_HEAD)
+    add(mut out, "eyes_hearts", Part.Mood { kind: 1u8 }, .Glow, .Centre, [224.0, 340.0, 236.0, 290.0, 98.0, 184.0], 0.7, P_HEAD)
+    add(mut out, "eyes_asleep", Part.Mood { kind: 2u8 }, .Glow, .Centre, [224.0, 340.0, 236.0, 290.0, 98.0, 184.0], 0.7, P_HEAD)
     add(mut out, "head_band", .HeadBand, .Dark, .Centre, [194.0, 370.0, 180.0, 238.0, 202.0, 306.0], 1.0, P_HEAD)
     add(mut out, "nape", .Nape, .Dark, .Centre, [230.0, 334.0, 250.0, 322.0, 202.0, 300.0], 1.0, P_HEAD)
     add(mut out, "ear_ring", .EarRing, .Pink, .Both, [332.0, 380.0, 204.0, 296.0, 172.0, 264.0], 0.9, P_HEAD)

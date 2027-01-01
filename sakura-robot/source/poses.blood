@@ -1,101 +1,61 @@
 /// Poses with the SIG MPX, after reference sheet 10. Gun space: x muzzle, y up, z her right, metres, bore at the origin.
 namespace bloodshot.sakura
 
-pub struct Act { pub pose: Pose, pub gun: Option<bloodshot.Transform3D> }
+/// mag is where the magazine sits from its well in gun space. face picks the display: 0 eyes, 1 hearts, 2 asleep.
+pub struct Act { pub pose: Pose, pub gun: Option<bloodshot.Transform3D>, pub mag: bloodshot.Transform3D, pub face: u64 }
 
 /// Gun placement from where its bore origin sits, where the muzzle looks, and which way the top rail faces.
 priv fn aimed(at: bloodshot.V3, muzzle: bloodshot.V3, top: bloodshot.V3) -> bloodshot.Transform3D {
     let m = frame(muzzle, top)
     bloodshot.Transform3D { origin: at, ..m }
 }
-/// Her trigger hand on the pistol grip: the palm lies flat on the side and back of the grip, high under the tang,
-/// then the fingers wrap the front and the thumb runs forward along the far side. The numbers come from
-/// tools/grip_fit.py, which seats the palm first and closes the digits from there.
-pub fn hold_grip(mut p: Pose, gun: bloodshot.Transform3D, elbow: bloodshot.V3) {
-    let fingers = bloodshot.v3(0.775, -0.269, 0.572)
-    let palm = bloodshot.v3(0.536, -0.200, -0.820)
-    grasp(mut p, RIGHT, gun.point(bloodshot.v3(0.0183, -0.0784, 0.0446)), gun.vector(fingers), gun.vector(palm), elbow)
-    // The trigger finger lies along the receiver unless she is firing.
-    curl(mut p, RIGHT, 0, 30.0, 0.0, 2.0, 26.0)
-    curl(mut p, RIGHT, 1, 43.0, 5.0, 22.0, -2.0)
-    curl(mut p, RIGHT, 2, 42.0, 5.0, 16.0, -4.0)
-    curl(mut p, RIGHT, 3, 36.0, 8.0, 10.0, -3.0)
-    curl(mut p, RIGHT, 4, 71.0, 2.0, 18.0, 26.0)
-}
-/// Her left palm on the outer face of the handguard with the fingers over the top rail, holding the gun to her chest.
-fn hold_over(mut p: Pose, gun: bloodshot.Transform3D, elbow: bloodshot.V3) {
-    let fingers = bloodshot.v3(-0.383, 0.917, -0.113)
-    let palm = bloodshot.v3(0.064, -0.096, -0.993)
-    grasp(mut p, LEFT, gun.point(bloodshot.v3(0.2525, 0.0361, 0.0504)), gun.vector(fingers), gun.vector(palm), elbow)
-    curl(mut p, LEFT, 0, 50.0, 2.0, 8.0, -4.0)
-    curl(mut p, LEFT, 1, 46.0, 0.0, 2.0, 3.0)
-    curl(mut p, LEFT, 2, 30.0, 0.0, 9.0, 4.0)
-    curl(mut p, LEFT, 3, 14.0, 4.0, 14.0, 4.0)
-    curl(mut p, LEFT, 4, 128.0, 20.0, 20.0, 60.0)
-}
-/// Her support hand flat under the handguard, x metres ahead of the bore origin, fingers up the far side.
-pub fn hold_guard(mut p: Pose, gun: bloodshot.Transform3D, x: f32, elbow: bloodshot.V3) {
-    grasp(mut p, LEFT, gun.point(bloodshot.v3(x, -0.0546, 0.0105)), gun.vector(bloodshot.v3(0.524, 0.017, 0.851)), gun.vector(bloodshot.v3(-0.068, 0.997, 0.022)), elbow)
-    curl(mut p, LEFT, 0, 21.0, 0.0, 17.0, -1.0)
-    curl(mut p, LEFT, 1, 38.0, 0.0, 13.0, 0.0)
-    curl(mut p, LEFT, 2, 47.0, 0.0, 9.0, 4.0)
-    curl(mut p, LEFT, 3, 58.0, 4.0, 4.0, 4.0)
-    curl(mut p, LEFT, 4, -10.0, 44.0, 58.0, 6.0)
-}
-priv fn relaxed(mut p: Pose, side: u64) {
-    for d in 0u64..4u64 { let k = d.to_f32(); curl(mut p, side, d, 10.0 + 3.0 * k, 14.0 + 3.0 * k, 8.0, 0.0) }
-    curl(mut p, side, 4, 8.0, 8.0, 6.0, 0.0)
-}
-@inline priv fn at3(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
 
-pub fn act(name: str) -> Act {
-    let p = rest_pose()
-    if name == "rest" { return Act { pose: move p, gun: .None } }
+/// The named poses as stances. Grip numbers come from tools/grip_fit.py, which seats the palm first.
+pub fn stance(name: str) -> Vec<f32> {
+    let s = Vec.filled<f32>(STANCE, 0.0)
+    put_row(mut s, S_FEET, [0.125, 0.03, 0.0, 12.0, 0.0, 0.0, -0.11, 0.0, 0.0, -10.0, 0.0, 0.0])
+    on_gun(mut s, 0, SUPPORT, SUPPORT_CURLS); on_gun(mut s, 1, GRIP, GRIP_CURLS)
     if name == "aim" {
-        p.shift = at3(0.01, -0.045, 0.0)
-        p.turn[HIPS] = tilt(-24.0, 3.0, 0.0)
-        p.turn[SPINE] = tilt(-8.0, 3.0, 0.0); p.turn[CHEST_J] = tilt(-6.0, 3.0, 0.0)
-        p.turn[NECK_J] = tilt(14.0, -2.0, -3.0); p.turn[HEAD] = tilt(22.0, -3.0, -4.0)
-        p.turn[LEFT + FIN_J] = tilt(0.0, -8.0, 0.0); p.turn[RIGHT + FIN_J] = tilt(0.0, -8.0, 0.0)
-        p.turn[RIGHT + CLAVICLE] = tilt(0.0, 0.0, 6.0)
-        p.turn[LEFT + CLAVICLE] = tilt(-14.0, 0.0, 0.0)
-        plant(mut p, LEFT, 0.16, 0.13, 0.0, 4.0, 0.0); plant(mut p, RIGHT, -0.17, -0.20, 0.0, -42.0, 0.0)
-        let gun = aimed(at3(-0.118, 1.300, 0.325), at3(0.02, 0.0, 1.0), at3(0.0, 1.0, 0.0))
-        hold_grip(mut p, gun, at3(-0.6, -0.8, 0.0)); hold_guard(mut p, gun, 0.285, at3(0.55, -0.85, 0.0))
-        return Act { pose: move p, gun: .Some(gun) }
+        put_row(mut s, S_SHIFT, [0.01, -0.045, 0.0, -24.0, 3.0, 0.0, -8.0, 3.0, 0.0, -6.0, 3.0, 0.0, 14.0, -2.0, -3.0, 22.0, -3.0, -4.0])
+        put_row(mut s, S_EARS, [0.0, -8.0, 0.0, 0.0, -8.0, 0.0, -14.0, 0.0, 0.0, 0.0, 0.0, 6.0])
+        put_row(mut s, S_FEET, [0.16, 0.13, 0.0, 4.0, 0.0, 0.0, -0.17, -0.20, 0.0, -42.0, 0.0, 0.0])
+        put_row(mut s, S_GUN, [-0.118, 1.300, 0.325, 0.02, 0.0, 1.0, 0.0, 1.0, 0.0])
+        elbow_to(mut s, 1, [-0.6, -0.8, 0.0]); elbow_to(mut s, 0, [0.55, -0.85, 0.0])
+        return s
     }
     if name == "hug" {
-        p.shift = at3(-0.012, -0.012, 0.0)
-        p.turn[HIPS] = tilt(4.0, 0.0, -2.0); p.turn[SPINE] = tilt(0.0, 2.0, 2.0); p.turn[CHEST_J] = tilt(0.0, 3.0, 2.0)
-        p.turn[NECK_J] = tilt(4.0, 4.0, 6.0); p.turn[HEAD] = tilt(6.0, 6.0, 9.0)
-        p.turn[LEFT + FIN_J] = tilt(0.0, -6.0, 22.0); p.turn[RIGHT + FIN_J] = tilt(0.0, 2.0, 2.0)
-        plant(mut p, LEFT, 0.10, 0.02, 0.0, 8.0, 0.0); plant(mut p, RIGHT, -0.10, 0.0, 0.0, -8.0, 0.0)
-        let gun = aimed(at3(-0.065, 1.165, 0.203), at3(0.858, 0.481, 0.18), at3(-0.473, 0.603, 0.643))
-        hold_grip(mut p, gun, at3(-0.93, -0.15, 0.34)); hold_over(mut p, gun, at3(0.83, -0.53, -0.16))
-        return Act { pose: move p, gun: .Some(gun) }
+        put_row(mut s, S_SHIFT, [-0.012, -0.012, 0.0, 4.0, 0.0, -2.0, 0.0, 2.0, 2.0, 0.0, 3.0, 2.0, 4.0, 4.0, 6.0, 6.0, 6.0, 9.0])
+        put_row(mut s, S_EARS, [0.0, -6.0, 22.0, 0.0, 2.0, 2.0])
+        put_row(mut s, S_FEET, [0.10, 0.02, 0.0, 8.0, 0.0, 0.0, -0.10, 0.0, 0.0, -8.0, 0.0, 0.0])
+        put_row(mut s, S_GUN, [-0.065, 1.165, 0.203, 0.858, 0.481, 0.18, -0.473, 0.603, 0.643])
+        on_gun(mut s, 0, OVER, OVER_CURLS); elbow_to(mut s, 1, [-0.93, -0.15, 0.34])
+        return s
     }
     if name == "shoulder" {
-        p.shift = at3(0.02, -0.012, 0.0)
-        p.turn[HIPS] = tilt(-6.0, 0.0, 3.0); p.turn[SPINE] = tilt(2.0, -2.0, -3.0); p.turn[CHEST_J] = tilt(3.0, -2.0, -3.0)
-        p.turn[NECK_J] = tilt(4.0, 0.0, 3.0); p.turn[HEAD] = tilt(8.0, 2.0, 5.0)
-        plant(mut p, LEFT, 0.13, 0.04, 0.0, 14.0, 0.0); plant(mut p, RIGHT, -0.10, -0.01, 0.0, -10.0, 0.0)
-        let gun = aimed(at3(-0.298, 1.378, 0.031), at3(0.413, 0.852, -0.322), at3(0.518, -0.511, -0.686))
-        hold_grip(mut p, gun, at3(0.05, -0.77, 0.64)); relaxed(mut p, LEFT)
-        p.turn[LEFT + UPPER_ARM] = tilt(0.0, 4.0, 2.0); p.turn[LEFT + LOWER_ARM] = spin(at3(-1.0, 0.0, 0.0), 10.0)
-        return Act { pose: move p, gun: .Some(gun) }
-    }
-    if name == "ears" {
-        // One ear perked and turned forward, the other flopped outward.
-        p.turn[LEFT + FIN_J] = tilt(0.0, 14.0, -14.0); p.turn[RIGHT + FIN_J] = tilt(8.0, -14.0, -44.0)
-        p.turn[NECK_J] = tilt(4.0, 0.0, 5.0); p.turn[HEAD] = tilt(6.0, 2.0, 8.0)
-        return Act { pose: move p, gun: .None }
+        put_row(mut s, S_SHIFT, [0.02, -0.012, 0.0, -6.0, 0.0, 3.0, 2.0, -2.0, -3.0, 3.0, -2.0, -3.0, 4.0, 0.0, 3.0, 8.0, 2.0, 5.0])
+        put_row(mut s, S_FEET, [0.13, 0.04, 0.0, 14.0, 0.0, 0.0, -0.10, -0.01, 0.0, -10.0, 0.0, 0.0])
+        put_row(mut s, S_GUN, [-0.298, 1.378, 0.031, 0.413, 0.852, -0.322, 0.518, -0.511, -0.686])
+        elbow_to(mut s, 1, [0.05, -0.77, 0.64])
+        in_room(mut s, 0, [0.315, 0.66, 0.05, 0.08, -1.0, 0.12, -1.0, -0.1, -0.1, 0.4, 0.0, -1.0], EASY_CURLS)
+        return s
     }
     // Low ready: stock by her right ribs, muzzle down across her left hip.
-    p.shift = at3(0.01, -0.014, 0.0)
-    p.turn[HIPS] = tilt(-4.0, 0.0, 2.0); p.turn[SPINE] = tilt(2.0, 1.0, -2.0); p.turn[CHEST_J] = tilt(2.0, 2.0, -2.0)
-    p.turn[NECK_J] = tilt(3.0, 2.0, 2.0); p.turn[HEAD] = tilt(6.0, 3.0, 4.0)
-    plant(mut p, LEFT, 0.125, 0.03, 0.0, 12.0, 0.0); plant(mut p, RIGHT, -0.11, 0.0, 0.0, -10.0, 0.0)
-    let gun = aimed(at3(-0.085, 1.105, 0.235), at3(0.80, -0.44, 0.40), at3(0.30, 0.86, 0.35))
-    hold_grip(mut p, gun, at3(-0.8, -0.5, -0.2)); hold_guard(mut p, gun, 0.285, at3(0.85, -0.5, -0.1))
-    Act { pose: move p, gun: .Some(gun) }
+    put_row(mut s, S_SHIFT, [0.01, -0.014, 0.0, -4.0, 0.0, 2.0, 2.0, 1.0, -2.0, 2.0, 2.0, -2.0, 3.0, 2.0, 2.0, 6.0, 3.0, 4.0])
+    put_row(mut s, S_GUN, [-0.085, 1.105, 0.235, 0.80, -0.44, 0.40, 0.30, 0.86, 0.35])
+    s
+}
+/// Which way an elbow swings while that hand holds the gun.
+fn elbow_to(mut s: Vec<f32>, side: u64, v: [f32; 3]) { for i in 0u64..3u64 { s[S_HANDS + side * HAND_ROW + 9 + i] = v[i] } }
+
+pub fn act(name: str) -> Act {
+    if name == "rest" || name == "ears" {
+        let p = rest_pose()
+        if name == "ears" {
+            // One ear perked and turned forward, the other flopped outward.
+            p.turn[LEFT + FIN_J] = tilt(0.0, 14.0, -14.0); p.turn[RIGHT + FIN_J] = tilt(8.0, -14.0, -44.0)
+            p.turn[NECK_J] = tilt(4.0, 0.0, 5.0); p.turn[HEAD] = tilt(6.0, 2.0, 8.0)
+        }
+        return Act { pose: move p, gun: .None, mag: bloodshot.Transform3D {}, face: 0 }
+    }
+    posed(stance(name))
 }

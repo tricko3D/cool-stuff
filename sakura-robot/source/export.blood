@@ -46,13 +46,20 @@ pub fn hand_over(placed: [Placed], softs: [Soft], path: str) needs { std.sys.Fs,
     for i in 0..list.len() {
         let c = list[i]
         let frames = std.f32.round(c.seconds * TRACK_RATE).to_u64()
-        j = "$j${if i > 0 { "," } else { "" }}{\"name\":\"${c.name}\",\"seconds\":${c.seconds},\"speed\":${c.speed},\"loop\":${c.turns},\"frames\":${frames + 1},\"start\":${b.len()}}"
+        // Which face her display shows, whenever it changes: frame, face.
+        let faces = ""; let last: u64 = 99
+        for f in 0u64..frames + 1 {
+            let a = moment(c.name, f.to_f32() / frames.to_f32())
+            if a.face != last { faces = "$faces${if last == 99 { "" } else { "," }}[$f,${a.face}]"; last = a.face }
+        }
+        j = "$j${if i > 0 { "," } else { "" }}{\"name\":\"${c.name}\",\"seconds\":${c.seconds},\"speed\":${c.speed},\"heading\":${c.heading},\"faces\":[$faces],\"loop\":${c.turns},\"frames\":${frames + 1},\"start\":${b.len()}}"
         for f in 0u64..frames + 1 {
             let u = f.to_f32() / frames.to_f32()
             let a = moment(c.name, if c.turns && f == frames { 0.0 } else { u })
             let w = solve(a.pose)
             for q in w { put_place(mut b, q) }
             put_place(mut b, if a.gun is .Some(g) { within(w[RIGHT + HAND], g) } else { bloodshot.Transform3D {} })
+            put_place(mut b, a.mag)
         }
     }
     j = "$j]}"

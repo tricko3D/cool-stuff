@@ -26,7 +26,7 @@ priv fn controls(mut params: bloodshot.FilmParams) -> Settings fails { bloodshot
         help: "draft meshes coarser for quick looks, light decimates every part for export and real-time previews" })?
     let pose = params.choice(bloodshot.ChoiceParam { name: "pose", initial: "rest", choices: ["rest", "ready", "aim", "hug", "shoulder", "ears"], domain: .Look
         help: "rest is the turnaround pose, the others hold the SIG MPX as on reference sheet 10" })?
-    let clip = params.choice(bloodshot.ChoiceParam { name: "clip", initial: "none", choices: ["none", "idle", "walk", "run"], domain: .Look
+    let clip = params.choice(bloodshot.ChoiceParam { name: "clip", initial: "none", choices: ["none", "idle", "walk", "run", "walk_back", "strafe_left", "strafe_right", "crouch_idle", "crouch_walk", "jump", "fall", "land", "aim", "fire", "reload", "dodge", "cute_hug", "cute_nap", "cute_twirl", "cute_ears", "cute_pat"], domain: .Look
         help: "Plays a clip instead of holding a pose. Seconds of film run through the clip in real time" })?
     let loops = params.float(bloodshot.FloatParam { name: "loops", domain: .Look, initial: 1.0, min: 1.0, max: 60.0
         help: "How many times the clip plays" })?
@@ -62,6 +62,7 @@ priv fn figure(mut s: bloodshot.Scene3D, r: Studio, act: Act, x: f32, yaw: f32, 
     for p in r.placed {
         if !r.settings.coat && (p.finish == .Film || p.finish == .Piping) { continue }
         if r.settings.lines && p.finish == .Glow { continue }
+        if p.name == "eyes" && act.face != 0 || p.name == "eyes_hearts" && act.face != 1 || p.name == "eyes_asleep" && act.face != 2 { continue }
         let m = if p.print is .Some(k) { r.prints[k].clone() }
             else if r.settings.solid && p.finish == .Film { bloodshot.Material3D { albedo: bloodshot.v3(0.8, 0.8, 0.8) } } else { look(r, p.finish) }
         if p.soft is .Some(k) {
@@ -73,7 +74,8 @@ priv fn figure(mut s: bloodshot.Scene3D, r: Studio, act: Act, x: f32, yaw: f32, 
         for part in r.gun {
             let steel = part.part.material.clone()
             let m = if part.part.material_name == "magazine" { bloodshot.Material3D { masks: bloodshot.MaterialMasks3D {}, transmission_roughness: 0.16, transparent_shadows: true, ..steel } } else { bloodshot.Material3D { specular_aa: 1.0, ..steel } }
-            s.instance(part.part.mesh, root.compose(at).compose(part.world), m)
+            let place = if (part.name.starts_with("magazine") && !part.name.starts_with("magazine_release") || part.name.starts_with("rounds")) { at.compose(act.mag) } else { at }
+            s.instance(part.part.mesh, root.compose(place).compose(part.world), m)
             s.set_instance_name("mpx_${part.name}")
         }
     }

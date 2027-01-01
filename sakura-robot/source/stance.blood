@@ -1,0 +1,121 @@
+/// A stance is her whole pose as a row of numbers: body turns in degrees, feet, gun and both hands. Clips are keys of
+/// stances with smooth curves between them, and the arms are solved afterwards, so hands never leave what they hold.
+namespace bloodshot.sakura
+
+pub const S_SHIFT: u64 = 0
+pub const S_HIPS: u64 = 3
+pub const S_SPINE: u64 = 6
+pub const S_CHEST: u64 = 9
+pub const S_NECK: u64 = 12
+pub const S_HEAD: u64 = 15
+/// Ears: yaw, pitch and roll, left then right.
+pub const S_EARS: u64 = 18
+/// Shoulder blades: yaw, pitch and roll, left then right.
+pub const S_BLADES: u64 = 24
+/// Feet: x, z, lift, yaw, pitch and toe bend, left then right.
+pub const S_FEET: u64 = 30
+/// The gun: bore origin, muzzle direction, top direction, then a spin in degrees about the trigger guard.
+pub const S_GUN: u64 = 42
+pub const S_SPIN: u64 = 51
+/// Hands, left then right: 12 numbers on the gun (knuckle, fingers, palm, elbow), the same 12 in the room, how much the
+/// room counts, and 20 curls.
+pub const S_HANDS: u64 = 52
+pub const HAND_ROW: u64 = 45
+/// 1 while the magazine rides in her right hand instead of its well.
+pub const S_MAG: u64 = 142
+pub const S_HATCH: u64 = 145
+pub const STANCE: u64 = 146
+
+
+pub const GRIP: [f32; 12] = [0.0183, -0.0784, 0.0446, 0.775, -0.269, 0.572, 0.536, -0.200, -0.820, -0.8, -0.5, -0.2]
+pub const GRIP_CURLS: [f32; 20] = [30.0, 0.0, 2.0, 26.0, 43.0, 5.0, 22.0, -2.0, 42.0, 5.0, 16.0, -4.0, 36.0, 8.0, 10.0, -3.0, 71.0, 2.0, 18.0, 26.0]
+pub const SUPPORT: [f32; 12] = [0.285, -0.0546, 0.0105, 0.524, 0.017, 0.851, -0.068, 0.997, 0.022, 0.85, -0.5, -0.1]
+pub const SUPPORT_CURLS: [f32; 20] = [21.0, 0.0, 17.0, -1.0, 38.0, 0.0, 13.0, 0.0, 47.0, 0.0, 9.0, 4.0, 58.0, 4.0, 4.0, 4.0, -10.0, 44.0, 58.0, 6.0]
+pub const OVER: [f32; 12] = [0.2525, 0.0361, 0.0504, -0.383, 0.917, -0.113, 0.064, -0.096, -0.993, 0.83, -0.53, -0.16]
+pub const OVER_CURLS: [f32; 20] = [50.0, 2.0, 8.0, -4.0, 46.0, 0.0, 2.0, 3.0, 30.0, 0.0, 9.0, 4.0, 14.0, 4.0, 14.0, 4.0, 128.0, 20.0, 20.0, 60.0]
+/// Her right hand around the magazine, thumb up.
+pub const MAG_GRIP: [f32; 12] = [0.198, -0.155, 0.045, 0.975, -0.06, -0.19, -0.19, 0.0, -0.98, -0.9, -0.5, 0.0]
+pub const MAG_CURLS: [f32; 20] = [58.0, 46.0, 24.0, 0.0, 58.0, 46.0, 24.0, 0.0, 58.0, 46.0, 24.0, 0.0, 58.0, 46.0, 24.0, 0.0, 70.0, 10.0, 20.0, 20.0]
+/// An open, easy hand.
+pub const EASY_CURLS: [f32; 20] = [12.0, 16.0, 8.0, 3.0, 15.0, 18.0, 10.0, 0.0, 18.0, 20.0, 10.0, -2.0, 21.0, 22.0, 12.0, -4.0, 8.0, 8.0, 6.0, 10.0]
+
+/// Write numbers into a stance from a place on.
+pub fn put_row(mut s: Vec<f32>, at: u64, v: [f32]) { for i in 0..v.len { s[at + i] = v[i] } }
+/// side 0 is her left hand, 1 her right.
+pub fn on_gun(mut s: Vec<f32>, side: u64, grip: [f32; 12], curls: [f32; 20]) {
+    let o = S_HANDS + side * HAND_ROW
+    for i in 0u64..12u64 { s[o + i] = grip[i] }
+    s[o + 24] = 0.0
+    for i in 0u64..20u64 { s[o + 25 + i] = curls[i] }
+}
+/// Put a hand somewhere in the room, in metres from the spot between her feet.
+pub fn in_room(mut s: Vec<f32>, side: u64, grip: [f32; 12], curls: [f32; 20]) {
+    let o = S_HANDS + side * HAND_ROW
+    for i in 0u64..12u64 { s[o + 12 + i] = grip[i] }
+    s[o + 24] = 1.0
+    for i in 0u64..20u64 { s[o + 25 + i] = curls[i] }
+}
+
+priv fn v_at(s: Vec<f32>, i: u64) -> bloodshot.V3 { bloodshot.v3(s[i], s[i + 1], s[i + 2]) }
+priv fn t_at(s: Vec<f32>, i: u64) -> bloodshot.Transform3D { tilt(s[i], s[i + 1], s[i + 2]) }
+/// Turn a stance into joints, with the arms and legs solved onto their targets.
+pub fn posed(s: Vec<f32>) -> Act {
+    let p = rest_pose()
+    p.shift = v_at(s, S_SHIFT)
+    p.turn[HIPS] = t_at(s, S_HIPS); p.turn[SPINE] = t_at(s, S_SPINE); p.turn[CHEST_J] = t_at(s, S_CHEST)
+    p.turn[NECK_J] = t_at(s, S_NECK); p.turn[HEAD] = t_at(s, S_HEAD)
+    p.turn[LEFT + FIN_J] = t_at(s, S_EARS); p.turn[RIGHT + FIN_J] = t_at(s, S_EARS + 3)
+    p.turn[LEFT + CLAVICLE] = t_at(s, S_BLADES); p.turn[RIGHT + CLAVICLE] = t_at(s, S_BLADES + 3)
+    p.turn[HATCH] = tilt(s[S_HATCH], 0.0, 0.0)
+    for side in [LEFT, RIGHT] {
+        let o = S_FEET + (if side == LEFT { 0u64 } else { 6u64 })
+        footfall(mut p, side, s[o], s[o + 1], s[o + 2], s[o + 3], s[o + 4], s[o + 5])
+    }
+    let gun = aimed(v_at(s, S_GUN), v_at(s, S_GUN + 3), v_at(s, S_GUN + 6))
+    for side in [LEFT, RIGHT] {
+        let o = S_HANDS + (if side == LEFT { 0u64 } else { HAND_ROW }); let w = s[o + 24]
+        // A hand on its way between gun and room moves along the straight line between the two.
+        let at = gun.point(v_at(s, o)).lerp(v_at(s, o + 12), w)
+        let fingers = gun.vector(v_at(s, o + 3)).lerp(v_at(s, o + 15), w); let palm = gun.vector(v_at(s, o + 6)).lerp(v_at(s, o + 18), w)
+        grasp(mut p, side, at, fingers, palm, v_at(s, o + 9).lerp(v_at(s, o + 21), w))
+        for d in 0u64..5u64 { let c = o + 25 + d * 4; curl(mut p, side, d, s[c], s[c + 1], s[c + 2], s[c + 3]) }
+    }
+    if s[S_SPIN] != 0.0 {
+        let pivot = bloodshot.v3(0.078, -0.056, 0.0)
+        let r = spin(bloodshot.v3(0.0, 0.0, 1.0), s[S_SPIN])
+        gun = gun.compose(bloodshot.Transform3D { origin: pivot.sub(r.vector(pivot)), ..r })
+    }
+    let mag = bloodshot.Transform3D {}
+    if s[S_MAG] > 0.5 {
+        // Where the hand sits on the gun when it holds the magazine in its well, undone, then the hand as it is now.
+        let c = carry(bloodshot.v3(0.0, -1.0, 0.0), bloodshot.v3(1.0, 0.0, 0.0), bloodshot.v3(MAG_GRIP[3], MAG_GRIP[4], MAG_GRIP[5]), bloodshot.v3(MAG_GRIP[6], MAG_GRIP[7], MAG_GRIP[8]))
+        let seat = bloodshot.v3(MAG_GRIP[0], MAG_GRIP[1], MAG_GRIP[2]).sub(c.vector(joint_rest(RIGHT + DIGITS + 3).sub(joint_rest(RIGHT + HAND))))
+        let hold = within(bloodshot.Transform3D { origin: seat, ..c }, bloodshot.Transform3D {})
+        mag = within(gun, solve(p)[RIGHT + HAND].compose(hold))
+    }
+    Act { pose: move p, gun: .Some(gun), mag, face: 0 }
+}
+
+/// A moment in a clip.
+pub struct Key { pub at: f32, pub s: Vec<f32> }
+/// Smooth curve through the keys. A number never swings past the keys around it, so held poses stay held.
+pub fn between(keys: Vec<Key>, t: f32) -> Vec<f32> {
+    let n = keys.len()
+    if t <= keys[0].at { return keys[0].s.clone() }
+    if t >= keys[n - 1].at { return keys[n - 1].s.clone() }
+    let i: u64 = 0
+    while keys[i + 1].at <= t { i += 1 }
+    let h = keys[i + 1].at - keys[i].at; let u = (t - keys[i].at) / h
+    let out = keys[i].s.clone()
+    for k in 0u64..STANCE {
+        let b = keys[i].s[k]; let c = keys[i + 1].s[k]; let d1 = (c - b) / h
+        let m0: f32 = 0.0; let m1: f32 = 0.0
+        if i > 0 { m0 = eased((b - keys[i - 1].s[k]) / (keys[i].at - keys[i - 1].at), d1) }
+        if i + 2 < n { m1 = eased(d1, (keys[i + 2].s[k] - c) / (keys[i + 2].at - keys[i + 1].at)) }
+        let q = 1.0 - u
+        out[k] = b * (1.0 + 2.0 * u) * q * q + m0 * h * u * q * q + c * u * u * (3.0 - 2.0 * u) - m1 * h * u * u * q
+    }
+    out
+}
+/// Slope at a key: none at a turning point, otherwise the gentler mean of its two sides.
+priv fn eased(a: f32, b: f32) -> f32 { if a * b <= 0.0 { 0.0 } else { 2.0 * a * b / (a + b) } }

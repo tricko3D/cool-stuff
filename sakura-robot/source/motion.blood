@@ -1,13 +1,31 @@
 /// Her clips. Each one is a pose for every moment, so the film and the game read the same motion.
 namespace bloodshot.sakura
 
+/// heading is where she travels, in degrees from straight ahead toward her left.
 /// seconds is the length of the clip, speed the ground speed in metres per second that keeps planted feet still.
-pub struct Clip { pub name: str, pub seconds: f32, pub speed: f32, pub turns: bool }
+pub struct Clip { pub name: str, pub seconds: f32, pub speed: f32, pub turns: bool, pub heading: f32 }
 pub fn clips() -> Vec<Clip> {
     [
-        Clip { name: "idle", seconds: 4.0, speed: 0.0, turns: true }
-        Clip { name: "walk", seconds: 0.9, speed: 1.6, turns: true }
-        Clip { name: "run", seconds: 0.5666667, speed: 5.0, turns: true }
+        Clip { name: "idle", seconds: 4.0, speed: 0.0, turns: true, heading: 0.0 }
+        Clip { name: "walk", seconds: 0.9, speed: 1.6, turns: true, heading: 0.0 }
+        Clip { name: "run", seconds: 0.6333333, speed: 5.0, turns: true, heading: 0.0 }
+        Clip { name: "walk_back", seconds: 0.9, speed: 1.05, turns: true, heading: 180.0 }
+        Clip { name: "strafe_left", seconds: 0.8, speed: 1.4, turns: true, heading: 90.0 }
+        Clip { name: "strafe_right", seconds: 0.8, speed: 1.4, turns: true, heading: -90.0 }
+        Clip { name: "crouch_idle", seconds: 4.0, speed: 0.0, turns: true, heading: 0.0 }
+        Clip { name: "crouch_walk", seconds: 1.0, speed: 0.9, turns: true, heading: 0.0 }
+        Clip { name: "jump", seconds: 0.4, speed: 0.0, turns: false, heading: 0.0 }
+        Clip { name: "fall", seconds: 0.8, speed: 0.0, turns: true, heading: 0.0 }
+        Clip { name: "land", seconds: 0.5, speed: 0.0, turns: false, heading: 0.0 }
+        Clip { name: "aim", seconds: 2.4, speed: 0.0, turns: true, heading: 0.0 }
+        Clip { name: "fire", seconds: 0.1, speed: 0.0, turns: true, heading: 0.0 }
+        Clip { name: "reload", seconds: 2.3, speed: 0.0, turns: false, heading: 0.0 }
+        Clip { name: "dodge", seconds: 0.7, speed: 0.0, turns: false, heading: 0.0 }
+        Clip { name: "cute_hug", seconds: 4.0, speed: 0.0, turns: false, heading: 0.0 }
+        Clip { name: "cute_nap", seconds: 5.6, speed: 0.0, turns: false, heading: 0.0 }
+        Clip { name: "cute_twirl", seconds: 2.6, speed: 0.0, turns: false, heading: 0.0 }
+        Clip { name: "cute_ears", seconds: 2.8, speed: 0.0, turns: false, heading: 0.0 }
+        Clip { name: "cute_pat", seconds: 4.0, speed: 0.0, turns: false, heading: 0.0 }
     ]
 }
 priv fn p3(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
@@ -70,8 +88,19 @@ priv fn flop(mut p: Pose, back: f32, left: f32, right: f32) {
 priv fn shoulder_arms(move p: Pose, hold: bloodshot.Transform3D, nudge: bloodshot.V3, turn: bloodshot.Transform3D) -> Act {
     let chest = solve(p)[CHEST_J]
     let gun = chest.compose(bloodshot.Transform3D { origin: hold.origin.add(nudge), ..turn.compose(only_turn(hold)) })
-    hold_grip(mut p, gun, chest.vector(p3(-0.8, -0.5, -0.2))); hold_guard(mut p, gun, 0.285, chest.vector(p3(0.85, -0.5, -0.1)))
-    Act { pose: move p, gun: .Some(gun) }
+    take(mut p, gun, RIGHT, GRIP, GRIP_CURLS, chest.vector(p3(-0.8, -0.5, -0.2))); take(mut p, gun, LEFT, SUPPORT, SUPPORT_CURLS, chest.vector(p3(0.85, -0.5, -0.1)))
+    Act { pose: move p, gun: .Some(gun), mag: bloodshot.Transform3D {}, face: 0 }
+}
+/// Loose shoulders: each blade swings forward with the opposite leg and drops as its own side takes weight, a little after
+/// the chest. fore and drop in degrees. The hands stay on the gun, so elbows give instead.
+priv fn loose(mut p: Pose, u: f32, fore: f32, drop: f32) {
+    let swing = wave(u - 0.25 - 0.06) * fore; let sink = wave(u * 2.0 - 0.16) * drop
+    let tip = wave(u - 0.10) * drop * 0.6
+    p.turn[LEFT + CLAVICLE] = tilt(-swing, 0.0, sink + tip); p.turn[RIGHT + CLAVICLE] = tilt(-swing, 0.0, -sink + tip)
+}
+priv fn take(mut p: Pose, gun: bloodshot.Transform3D, side: u64, g: [f32; 12], c: [f32; 20], out: bloodshot.V3) {
+    grasp(mut p, side, gun.point(p3(g[0], g[1], g[2])), gun.vector(p3(g[3], g[4], g[5])), gun.vector(p3(g[6], g[7], g[8])), out)
+    for d in 0u64..5u64 { curl(mut p, side, d, c[d * 4], c[d * 4 + 1], c[d * 4 + 2], c[d * 4 + 3]) }
 }
 
 priv fn idle(u: f32) -> Act {
@@ -93,6 +122,7 @@ priv fn walking(u: f32) -> Act {
     let hold = carried(act("ready"))
     let p = stride(WALK_GAIT, u, 3.0)
     let bob = wave(u * 2.0 - 0.18); let side = wave(u + 0.22)
+    loose(mut p, u, 5.0, 2.4)
     flop(mut p, 1.0 + 3.0 * wave(u * 2.0 - 0.02), 1.0 * side, -1.0 * side)
     // Lag and weight: the gun dips after each step and swings a little against the chest.
     shoulder_arms(move p, hold, p3(0.004 * side, 0.006 * bob, 0.002 * bob), tilt(1.6 * side, 1.2 * bob, 1.2 * side))
@@ -101,12 +131,277 @@ priv fn running(u: f32) -> Act {
     let hold = carried(act("ready"))
     let p = stride(RUN_GAIT, u, 15.0)
     let bob = wave(u * 2.0 + 0.10); let side = wave(u + 0.25)
+    loose(mut p, u, 7.0, 3.4)
     flop(mut p, 20.0 + 8.0 * wave(u * 2.0 - 0.05), 3.0 * side, -3.0 * side)
-    shoulder_arms(move p, hold, p3(0.010 * side, 0.060 + 0.012 * bob, 0.030), tilt(4.0 * side - 4.0, 3.0 * bob - 14.0, 6.0 + 3.0 * side))
+    shoulder_arms(move p, hold, p3(0.008 * side, 0.075 + 0.010 * bob, 0.060), tilt(3.0 * side - 4.0, 2.5 * bob - 18.0, 6.0 + 3.0 * side))
 }
+/// A stepping gait in any direction. Angles in degrees, lengths in metres, travel per cycle; land and leave are the foot's
+/// tilt as it touches down and lifts off, face is where hips and feet point while the chest stays ahead.
+priv struct Step { way: f32, face: f32, travel: f32, down: f32, wide: f32, low: f32, lean: f32, land: f32, leave: f32, rise: f32 }
+priv fn stepping(u: f32, g: Step) -> Act {
+    let hold = carried(act("ready"))
+    let p = rest_pose()
+    let w = g.way * std.f32.PI / 180.0; let f = g.face * std.f32.PI / 180.0; let mid = g.down * 0.5
+    // Lowest just after each landing, highest over the standing foot; weight leans toward that foot.
+    let bob = wave(u * 2.0 - mid * 2.0 + 0.25); let side = wave(u - mid + 0.25); let fore = wave(u + 0.25)
+    let sway = 0.022 * side
+    p.shift = p3(sway * std.f32.cos(f), -g.low + 0.010 * bob, -sway * std.f32.sin(f))
+    let twist = -7.0 * fore * (if g.way == 180.0 { -1.0 } else { 1.0 })
+    p.turn[HIPS] = tilt(g.face + twist, g.lean * 0.45, -2.5 * side)
+    let back = -(g.face + twist) * 0.46
+    p.turn[SPINE] = tilt(back, g.lean * 0.3, 1.5 * side); p.turn[CHEST_J] = tilt(back, g.lean * 0.25, 1.5 * side)
+    p.turn[NECK_J] = tilt(-g.face * 0.04, -g.lean * 0.4, 0.0); p.turn[HEAD] = tilt(-g.face * 0.04, -g.lean * 0.45 + 1.0 * bob, -0.6 * side)
+    for s in [LEFT, RIGHT] {
+        let out: f32 = if s == LEFT { 1.0 } else { -1.0 }
+        let t = u + (if s == LEFT { 0.0 } else { 0.5 }); t = t - std.f32.floor(t)
+        let reach_half = g.travel * mid
+        let along: f32 = 0.0; let pitch: f32 = 0.0; let lift: f32 = 0.0
+        if t < g.down {
+            let k = t / g.down
+            along = reach_half - g.travel * t
+            pitch = g.land * (1.0 - ramp(k / 0.25)) + g.leave * ramp((k - 0.62) / 0.52)
+        } else {
+            // The air part leaves and arrives at the speed of the ground, so there is no scuff.
+            let k = (t - g.down) / (1.0 - g.down); let q = 1.0 - k; let m = -g.travel * (1.0 - g.down)
+            along = -reach_half * (1.0 + 2.0 * k) * q * q + m * k * q * q + reach_half * k * k * (3.0 - 2.0 * k) - m * k * k * q
+            lift = g.rise * 16.0 * k * k * q * q * 0.5 + g.rise * 0.6 * std.f32.sin(std.f32.PI * k)
+            let end = g.leave * ramp(0.38 / 0.52)
+            pitch = end + (g.land - end) * ramp(k) + 12.0 * std.f32.sin(std.f32.PI * k) * q * (if g.leave > 0.0 { 1.0 } else { 0.0 })
+        }
+        let x = out * g.wide * std.f32.cos(f) + along * std.f32.sin(w); let z = -out * g.wide * std.f32.sin(f) + along * std.f32.cos(w) - 0.012
+        footfall(mut p, s, x, z, lift, g.face + out * 5.0, pitch, if pitch > 0.0 { -pitch * (if t < g.down { 1.0 } else { 1.0 - 0.6 * std.f32.sin(std.f32.PI * (t - g.down) / (1.0 - g.down)) }) } else { 0.0 })
+    }
+    loose(mut p, u, if g.way == 180.0 { -4.0 } else { 4.0 }, 2.0)
+    flop(mut p, 2.0 + 3.0 * wave(u * 2.0 - mid * 2.0 + 0.1), 1.5 * side, -1.5 * side)
+    shoulder_arms(move p, hold, p3(0.003 * side, 0.004 * bob + g.low * 0.40, g.low * 0.28), tilt(1.2 * side, 1.0 * bob - g.low * 80.0, 1.0 * side))
+}
+// ---------------------------------------------------------------- keyed clips
+/// A key from a stance and the numbers that differ from it.
+priv fn key(mut list: Vec<Key>, at: f32, s: Vec<f32>) { list.push(Key { at, s: s.clone() }) }
+priv fn add_to(mut s: Vec<f32>, at: u64, v: [f32]) { for i in 0..v.len { s[at + i] = s[at + i] + v[i] } }
+/// Fold all four fingers and the thumb of a hand by one amount, 0 open to 1 fist.
+priv fn fist(mut s: Vec<f32>, side: u64, t: f32) {
+    for d in 0u64..4u64 { put_row(mut s, S_HANDS + side * HAND_ROW + 25 + d * 4, [t * 62.0 + 6.0, t * 62.0 + 8.0, t * 40.0 + 4.0, 4.0 - 2.5 * d.to_f32()]) }
+    put_row(mut s, S_HANDS + side * HAND_ROW + 41, [8.0 + 40.0 * t, 6.0 + 20.0 * t, 6.0 + 20.0 * t, 20.0])
+}
+/// Small life on top of the keys: breathing, and a body that never quite stops.
+priv fn alive(mut s: Vec<f32>, sec: f32, amount: f32) {
+    let b = wave(sec * 0.5) * amount; let w = wave(sec * 0.25 + 0.1) * amount
+    add_to(mut s, S_SHIFT, [0.004 * w, 0.002 * b, 0.0, 0.0, 0.0, 0.5 * w]); add_to(mut s, S_CHEST, [0.0, -0.9 * b, -0.3 * w])
+    add_to(mut s, S_NECK, [0.0, 0.7 * b, 0.0]); add_to(mut s, S_EARS, [0.0, 1.0 * b, 0.0, 0.0, 1.0 * b, 0.0]); add_to(mut s, S_GUN, [0.002 * w, 0.0025 * b, 0.001 * b])
+}
+
+priv fn aiming(u: f32) -> Act {
+    let s = stance("aim")
+    let b = wave(u)
+    add_to(mut s, S_SHIFT, [0.002 * b, 0.0015 * b, 0.0]); add_to(mut s, S_CHEST, [0.0, -0.6 * b, 0.0])
+    // The gun itself stays still: the game adds sway and recoil on top.
+    add_to(mut s, S_EARS, [0.0, 1.2 * b, 0.0, 0.0, 1.2 * b, 0.0])
+    posed(s)
+}
+/// One shot of a burst at 600 rounds a minute: a sharp push back, then the spring of her arms.
+priv fn firing(u: f32) -> Act {
+    let s = stance("aim")
+    let kick = (if u < 0.16 { ramp(u / 0.16) } else { std.f32.exp(-(u - 0.16) * 5.5) * (1.0 - ramp((u - 0.7) / 0.3)) })
+    put_row(mut s, S_HANDS + HAND_ROW + 25, [40.0, 2.0, 4.0, 22.0])
+    add_to(mut s, S_GUN, [0.0, 0.0025 * kick, -0.011 * kick, 0.004 * kick, 0.020 * kick, 0.0])
+    add_to(mut s, S_CHEST, [-1.0 * kick, -1.2 * kick, 0.0]); add_to(mut s, S_HEAD, [0.0, 0.9 * kick, 0.0]); add_to(mut s, S_EARS, [0.0, -3.0 * kick, 0.0, 0.0, -3.0 * kick, 0.0])
+    posed(s)
+}
+/// The old magazine goes into the hatch on her right thigh, a fresh one comes out of it.
+priv fn reloading(t: f32) -> Act {
+    let k: Vec<Key> = []
+    let a = stance("ready"); key(mut k, 0.0, a)
+    // Lift the gun across her chest, magazine toward her right hand.
+    let b = a.clone()
+    put_row(mut b, S_GUN, [-0.075, 1.16, 0.25, 0.72, 0.16, 0.66, -0.10, 0.96, -0.16])
+    put_row(mut b, S_NECK, [0.0, 10.0, 2.0, 2.0, 14.0, 2.0]); on_gun(mut b, 1, MAG_GRIP, MAG_CURLS)
+    let r = b.clone(); let o = S_HANDS + HAND_ROW; add_to(mut r, o, [-0.07, 0.0, 0.05]); fist(mut r, 1, 0.1); key(mut k, 0.20, r)
+    key(mut k, 0.36, b)
+    let c = b.clone(); add_to(mut c, o, [-0.01, -0.13, 0.01]); c[S_MAG] = 1.0
+    let c0 = b.clone(); c0[S_MAG] = 1.0; key(mut k, 0.40, c0); key(mut k, 0.56, c)
+    // Down to the hip. The hatch swings open to meet her hand.
+    let d = b.clone(); d[S_MAG] = 1.0
+    in_room(mut d, 1, [-0.262, 0.735, 0.055, 0.12, -0.97, 0.22, 0.99, 0.10, -0.06, -0.55, 0.1, -0.85], MAG_CURLS)
+    put_row(mut d, S_SHIFT, [0.022, -0.035, 0.0, -2.0, 3.0, -3.0, 0.0, 3.0, -7.0, -4.0, 4.0, -8.0, -10.0, 12.0, -4.0, -16.0, 16.0, -5.0])
+    d[S_HATCH] = 105.0; put_row(mut d, S_EARS, [0.0, -6.0, 4.0, 0.0, 10.0, -8.0])
+    let d1 = d.clone(); add_to(mut d1, o + 12, [-0.05, 0.05, 0.0]); d1[S_HATCH] = 90.0; key(mut k, 0.84, d1)
+    let d2 = d.clone(); add_to(mut d2, o + 12, [0.035, -0.02, 0.0]); key(mut k, 1.00, d2); key(mut k, 1.10, d2)
+    let e = d1.clone(); e[S_HATCH] = 60.0; key(mut k, 1.24, e)
+    // Back up, line up, and push home with a little bounce.
+    let f = c.clone(); add_to(mut f, o, [0.0, -0.01, 0.0]); key(mut k, 1.56, f)
+    let g = c0.clone(); add_to(mut g, S_GUN, [0.0, 0.014, 0.0]); put_row(mut g, S_EARS, [0.0, 8.0, -5.0, 0.0, 8.0, 5.0]); key(mut k, 1.72, g)
+    let h = b.clone(); key(mut k, 1.78, h)
+    let i = a.clone(); add_to(mut i, o, [-0.03, -0.01, 0.05]); fist(mut i, 1, 0.2); key(mut k, 2.02, i)
+    key(mut k, 2.3, a)
+    let s = between(k, t)
+    // The magazine leaves and enters its well on the exact frame her hand is there.
+    s[S_MAG] = if t >= 0.38 && t < 1.74 { 1.0 } else { 0.0 }
+    posed(s)
+}
+/// Down on the balls of her feet, gun up across her knee.
+priv fn crouched() -> Vec<f32> {
+    let s = stance("ready")
+    put_row(mut s, S_SHIFT, [0.0, -0.32, -0.03, -8.0, 16.0, 0.0, 2.0, 9.0, 0.0, 3.0, 7.0, 0.0, 1.0, -13.0, 1.0, 3.0, -14.0, 3.0])
+    put_row(mut s, S_FEET, [0.15, 0.19, 0.0, 14.0, 0.0, 0.0, -0.15, -0.17, 0.0, -16.0, 32.0, -32.0])
+    put_row(mut s, S_GUN, [-0.10, 0.865, 0.37, 0.72, -0.16, 0.56, 0.18, 0.96, 0.18])
+    s
+}
+priv fn crouching(u: f32) -> Act {
+    let s = crouched(); let b = wave(u * 2.0); let w = wave(u)
+    add_to(mut s, S_SHIFT, [0.004 * w, 0.003 * b, 0.0]); add_to(mut s, S_CHEST, [0.0, -0.8 * b, 0.0]); add_to(mut s, S_HEAD, [5.0 * w, 0.5 * b, 0.0])
+    add_to(mut s, S_EARS, [0.0, 2.0 * b, 2.0 * w, 0.0, 2.0 * b, 2.0 * w]); add_to(mut s, S_GUN, [0.003 * w, 0.003 * b, 0.0])
+    posed(s)
+}
+/// In the air: knees up, toes hanging, ears streaming. The game moves her up and down, the clip only bends her.
+priv fn airborne() -> Vec<f32> {
+    let s = stance("ready")
+    put_row(mut s, S_SHIFT, [0.0, 0.0, 0.0, -4.0, 8.0, 0.0, 2.0, 3.0, 0.0, 2.0, 3.0, 0.0, 1.0, -2.0, 1.0, 2.0, -2.0, 2.0])
+    put_row(mut s, S_EARS, [0.0, 10.0, -12.0, 0.0, 10.0, 12.0])
+    put_row(mut s, S_FEET, [0.12, 0.10, 0.16, 8.0, 18.0, -6.0, -0.12, -0.13, 0.055, -8.0, 40.0, -10.0])
+    put_row(mut s, S_GUN, [-0.085, 1.135, 0.255, 0.80, -0.26, 0.44, 0.22, 0.92, 0.30])
+    s
+}
+priv fn jumping(t: f32) -> Act {
+    let k: Vec<Key> = []
+    let a = stance("ready"); key(mut k, 0.0, a)
+    let b = a.clone(); put_row(mut b, S_SHIFT, [0.0, -0.17, -0.02, -4.0, 20.0, 0.0, 2.0, 7.0, 0.0, 2.0, 6.0, 0.0, 1.0, -12.0, 1.0, 2.0, -14.0, 2.0]); put_row(mut b, S_EARS, [0.0, -16.0, 6.0, 0.0, -16.0, -6.0]); add_to(mut b, S_GUN, [0.0, -0.17, 0.06]); key(mut k, 0.11, b)
+    // Full stretch off her toes.
+    let c = a.clone(); put_row(mut c, S_SHIFT, [0.0, 0.055, 0.0, -4.0, 0.0, 0.0, 2.0, -3.0, 0.0, 2.0, -3.0, 0.0, 1.0, -3.0, 1.0, 2.0, -5.0, 2.0]); put_row(mut c, S_EARS, [0.0, -22.0, 4.0, 0.0, -22.0, -4.0])
+    put_row(mut c, S_FEET, [0.125, 0.01, 0.0, 10.0, 42.0, -34.0, -0.11, -0.01, 0.0, -10.0, 42.0, -34.0]); add_to(mut c, S_GUN, [0.0, 0.085, 0.02]); key(mut k, 0.21, c)
+    key(mut k, 0.40, airborne())
+    posed(between(k, t))
+}
+priv fn falling(u: f32) -> Act {
+    let s = airborne(); let a = wave(u); let b = wave(u * 2.0)
+    add_to(mut s, S_FEET, [0.0, 0.010 * a, 0.008 * b, 0.0, 3.0 * a, 0.0, 0.0, -0.012 * a, 0.008 * a, 0.0, 4.0 * b, 0.0]); add_to(mut s, S_EARS, [0.0, 4.0 * b, 2.0 * a, 0.0, 4.0 * b, 2.0 * a]); add_to(mut s, S_GUN, [0.0, 0.004 * a, 0.0]); add_to(mut s, S_CHEST, [1.0 * a, 0.0, 0.8 * a])
+    posed(s)
+}
+priv fn landing(t: f32) -> Act {
+    let k: Vec<Key> = []
+    let a = stance("ready"); key(mut k, 0.0, airborne())
+    let b = a.clone(); put_row(mut b, S_SHIFT, [0.0, -0.06, 0.0, -4.0, 8.0, 0.0, 2.0, 4.0, 0.0, 2.0, 4.0, 0.0, 1.0, -4.0, 1.0, 2.0, -4.0, 2.0]); put_row(mut b, S_FEET, [0.125, 0.03, 0.0, 12.0, 0.0, 0.0, -0.11, 0.0, 0.0, -10.0, 0.0, 0.0]); add_to(mut b, S_GUN, [0.0, -0.01, 0.02]); put_row(mut b, S_EARS, [0.0, 14.0, -6.0, 0.0, 14.0, 6.0]); key(mut k, 0.07, b)
+    let c = b.clone(); put_row(mut c, S_SHIFT, [0.0, -0.20, -0.03, -4.0, 22.0, 0.0, 2.0, 8.0, 0.0, 2.0, 7.0, 0.0, 1.0, -10.0, 1.0, 2.0, -10.0, 2.0]); add_to(mut c, S_GUN, [0.0, -0.19, 0.05]); put_row(mut c, S_EARS, [0.0, 26.0, 6.0, 0.0, 26.0, -6.0]); key(mut k, 0.17, c)
+    let d = a.clone(); add_to(mut d, S_SHIFT, [0.0, 0.006, 0.0]); add_to(mut d, S_GUN, [0.0, 0.006, 0.0]); put_row(mut d, S_EARS, [0.0, -8.0, 0.0, 0.0, -8.0, 0.0]); key(mut k, 0.38, d); key(mut k, 0.50, a)
+    posed(between(k, t))
+}
+/// A low, quick duck and push. The game supplies the travel.
+priv fn dodging(t: f32) -> Act {
+    let k: Vec<Key> = []
+    let a = stance("ready"); key(mut k, 0.0, a)
+    let b = a.clone()
+    put_row(mut b, S_SHIFT, [0.0, -0.27, -0.03, -14.0, 24.0, 0.0, -2.0, 14.0, 0.0, 0.0, 12.0, 0.0, 6.0, -18.0, 0.0, 8.0, -20.0, 0.0])
+    put_row(mut b, S_FEET, [0.17, 0.20, 0.0, 10.0, 0.0, 0.0, -0.17, -0.24, 0.0, -18.0, 30.0, -30.0]); put_row(mut b, S_EARS, [0.0, -34.0, 6.0, 0.0, -34.0, -6.0])
+    put_row(mut b, S_GUN, [-0.10, 0.90, 0.40, 0.70, -0.20, 0.55, 0.20, 0.95, 0.20]); key(mut k, 0.17, b)
+    let c = b.clone(); add_to(mut c, S_SHIFT, [0.0, 0.07, 0.03]); put_row(mut c, S_FEET, [0.15, 0.10, 0.06, 10.0, -8.0, 0.0, -0.16, -0.18, 0.03, -14.0, 40.0, -10.0]); add_to(mut c, S_GUN, [0.0, 0.06, 0.02]); key(mut k, 0.36, c)
+    let d = a.clone(); add_to(mut d, S_SHIFT, [0.0, -0.07, 0.0, 0.0, 6.0, 0.0]); put_row(mut d, S_EARS, [0.0, 16.0, 0.0, 0.0, 16.0, 0.0]); add_to(mut d, S_GUN, [0.0, -0.045, 0.02]); key(mut k, 0.53, d)
+    key(mut k, 0.70, a)
+    posed(between(k, t))
+}
+/// Hug the gun, hearts on her display, one foot popped up behind her.
+priv fn hugging(t: f32) -> Act {
+    let k: Vec<Key> = []
+    let a = stance("ready"); key(mut k, 0.0, a)
+    let o = S_HANDS
+    // Her left hand swings round the outside of the handguard.
+    let m = a.clone(); put_row(mut m, o, [0.27, -0.03, 0.115, -0.1, 0.62, 0.55, 0.0, 0.62, -0.78, 0.85, -0.5, -0.1]); fist(mut m, 0, 0.05)
+    put_row(mut m, S_GUN, [-0.075, 1.13, 0.245, 0.86, 0.02, 0.36, -0.06, 0.80, 0.52]); put_row(mut m, S_EARS, [0.0, 12.0, -6.0, 0.0, 12.0, 6.0]); key(mut k, 0.34, m)
+    let h = stance("hug"); let h0 = h.clone(); add_to(mut h0, S_SHIFT, [0.0, -0.02, 0.0]); key(mut k, 0.70, h0)
+    // Squeeze, sway to one side, sway to the other.
+    let w = h.clone(); add_to(mut w, S_SHIFT, [0.030, 0.004, 0.0, 6.0, 0.0, 3.0, 2.0, 0.0, 3.0, 3.0, 0.0, 4.0, 0.0, 2.0, 4.0, 0.0, 4.0, 6.0]); add_to(mut w, S_GUN, [0.030, 0.004, -0.008])
+    put_row(mut w, S_EARS, [0.0, -10.0, 30.0, 0.0, 6.0, 8.0]); put_row(mut w, S_FEET + 6, [-0.09, -0.20, 0.055, -4.0, 62.0, 0.0]); key(mut k, 1.35, w)
+    let w2 = w.clone(); add_to(mut w2, S_SHIFT, [0.004, 0.0, 0.0, 3.0, 0.0, 1.0]); add_to(mut w2, S_FEET + 7, [-0.02, 0.03, 0.0, 10.0]); key(mut k, 1.95, w2)
+    let v = h.clone(); add_to(mut v, S_SHIFT, [-0.016, -0.004, 0.0, -6.0, 0.0, -3.0, -2.0, 0.0, -3.0, -3.0, 0.0, -3.0, 0.0, 0.0, -8.0, 0.0, 2.0, -12.0]); add_to(mut v, S_GUN, [-0.018, 0.0, -0.004]); put_row(mut v, S_EARS, [0.0, 2.0, -4.0, 0.0, -8.0, -26.0]); key(mut k, 2.70, v)
+    key(mut k, 3.15, h); let m2 = m.clone(); put_row(mut m2, S_EARS, [0.0, 4.0, 0.0, 0.0, 4.0, 0.0]); key(mut k, 3.60, m2); key(mut k, 4.0, a)
+    let s = between(k, t); alive(mut s, t, 0.8 * swell(t, 0.0, 0.6, 3.4, 4.0))
+    let act = posed(s); act.face = if t > 0.55 && t < 3.25 { 1 } else { 0 }; act
+}
+/// Low battery: she nods off standing up, sinks, and jolts awake.
+priv fn napping(t: f32) -> Act {
+    let k: Vec<Key> = []
+    let a = stance("ready"); key(mut k, 0.0, a)
+    let b = a.clone(); put_row(mut b, S_NECK, [0.0, 14.0, 3.0, 2.0, 16.0, 5.0]); put_row(mut b, S_EARS, [0.0, 6.0, 16.0, 0.0, 6.0, -16.0]); add_to(mut b, S_SHIFT, [0.0, -0.01, 0.0]); add_to(mut b, S_GUN, [0.0, -0.02, 0.0]); key(mut k, 0.9, b)
+    let c = a.clone(); put_row(mut c, S_NECK, [0.0, 6.0, 1.0, 2.0, 6.0, 1.0]); put_row(mut c, S_EARS, [0.0, 2.0, 6.0, 0.0, 2.0, -6.0]); key(mut k, 1.35, c)
+    let d = a.clone(); put_row(mut d, S_SHIFT, [0.016, -0.045, -0.01, -4.0, 4.0, 2.0, 2.0, 9.0, 1.0, 2.0, 8.0, 1.0, 1.0, 12.0, 7.0, 3.0, 13.0, 12.0]); put_row(mut d, S_EARS, [0.0, 14.0, 44.0, 0.0, 14.0, -46.0])
+    put_row(mut d, S_GUN, [-0.095, 1.005, 0.262, 0.74, -0.58, 0.34, 0.38, 0.78, 0.44]); key(mut k, 2.5, d)
+    let e = d.clone(); add_to(mut e, S_SHIFT, [0.004, 0.006, 0.0, 0.0, 0.0, 0.5, 0.0, -2.0, 0.5, 0.0, -2.0, 0.5, 0.0, -2.0, 1.0, 0.0, -2.0, 1.0]); add_to(mut e, S_GUN, [0.0, 0.008, 0.0]); key(mut k, 3.2, e); key(mut k, 3.95, d)
+    // Awake, ears first.
+    let f = a.clone(); put_row(mut f, S_SHIFT, [0.0, 0.0, -0.01, -6.0, -3.0, 0.0, 0.0, -5.0, 0.0, 0.0, -5.0, 0.0, 0.0, -8.0, 0.0, 0.0, -8.0, 0.0]); put_row(mut f, S_EARS, [0.0, 16.0, -10.0, 0.0, 16.0, 10.0]); put_row(mut f, S_GUN, [-0.085, 1.155, 0.255, 0.80, -0.30, 0.44, 0.24, 0.90, 0.30])
+    put_row(mut f, S_FEET, [0.125, 0.03, 0.0, 12.0, 8.0, -8.0, -0.11, 0.0, 0.0, -10.0, 8.0, -8.0]); key(mut k, 4.12, f)
+    let g = a.clone(); add_to(mut g, S_SHIFT, [0.0, -0.03, 0.0]); put_row(mut g, S_HEAD, [20.0, 2.0, 2.0]); put_row(mut g, S_EARS, [0.0, 10.0, -4.0, 0.0, 10.0, 4.0]); key(mut k, 4.38, g)
+    let g2 = a.clone(); put_row(mut g2, S_HEAD, [-18.0, 2.0, -2.0]); put_row(mut g2, S_EARS, [0.0, 4.0, 8.0, 0.0, 4.0, 10.0]); key(mut k, 4.66, g2)
+    let g3 = a.clone(); put_row(mut g3, S_HEAD, [12.0, 2.0, 4.0]); key(mut k, 4.94, g3); key(mut k, 5.6, a)
+    let s = between(k, t); alive(mut s, t, 0.7)
+    let act = posed(s); act.face = if t > 2.0 && t < 4.02 { 2 } else { 0 }; act
+}
+/// The gun goes twice around her trigger finger and lands back in both hands.
+priv fn twirling(t: f32) -> Act {
+    let k: Vec<Key> = []
+    let a = stance("ready"); key(mut k, 0.0, a)
+    let o = S_HANDS + HAND_ROW
+    // Muzzle up beside her, left hand off.
+    let up = a.clone(); put_row(mut up, S_GUN, [-0.275, 1.19, 0.40, -0.16, 0.95, 0.20, 0.14, 0.22, -0.96]); elbow_to(mut up, 1, [-0.6, -0.8, 0.1])
+    in_room(mut up, 0, [0.30, 0.95, 0.20, 0.35, -0.55, 0.75, -0.55, -0.75, -0.2, 0.7, -0.3, -0.6], EASY_CURLS)
+    put_row(mut up, S_SHIFT, [0.016, -0.03, 0.0, -2.0, 0.0, 2.0, -2.0, 0.0, -2.0, -2.0, 0.0, -2.0, -6.0, 4.0, 0.0, -10.0, 4.0, 2.0]); put_row(mut up, S_EARS, [0.0, 8.0, -6.0, 0.0, 8.0, 6.0]); key(mut k, 0.42, up)
+    let q = up.clone(); add_to(mut q, S_SHIFT, [0.0, 0.012, 0.0]); add_to(mut q, S_GUN, [-0.01, 0.03, 0.02])
+    // Only the first finger stays in the guard while it turns.
+    put_row(mut q, o, [0.100, -0.050, 0.066, 0.05, 0.05, -1.0, 0.0, -1.0, -0.05, -0.6, -0.8, 0.1]); put_row(mut q, o + 25, [4.0, 6.0, 6.0, 0.0, 66.0, 74.0, 40.0, 0.0, 70.0, 76.0, 40.0, 0.0, 74.0, 78.0, 40.0, 0.0, 20.0, 20.0, 20.0, 30.0])
+    key(mut k, 0.64, q); let q2 = q.clone(); add_to(mut q2, S_GUN, [0.0, 0.015, 0.0]); put_row(mut q2, S_HEAD, [-14.0, 0.0, 6.0]); key(mut k, 1.10, q2); key(mut k, 1.58, q)
+    let back = up.clone(); add_to(mut back, S_GUN, [0.0, -0.025, 0.0]); put_row(mut back, S_EARS, [0.0, 14.0, -10.0, 0.0, 14.0, 10.0]); key(mut k, 1.80, back)
+    let near = a.clone(); let l = S_HANDS; add_to(mut near, l, [0.0, -0.05, -0.02]); fist(mut near, 0, 0.1); key(mut k, 2.22, near); key(mut k, 2.6, a)
+    let s = between(k, t)
+    s[S_SPIN] = 720.0 * ramp((t - 0.60) / 1.02)
+    alive(mut s, t, 0.5); posed(s)
+}
+/// Her ears take turns: one listens, the other rests, then both snap up.
+priv fn perking(t: f32) -> Act {
+    let k: Vec<Key> = []
+    let a = stance("ready"); key(mut k, 0.0, a)
+    let b = a.clone(); put_row(mut b, S_NECK, [6.0, 2.0, 6.0, 10.0, 2.0, 9.0]); put_row(mut b, S_EARS, [0.0, 16.0, -14.0, 8.0, -14.0, -46.0]); add_to(mut b, S_SHIFT, [0.010, 0.0, 0.0, 0.0, 0.0, 2.0]); key(mut k, 0.30, b); let b2 = b.clone(); add_to(mut b2, S_EARS, [0.0, -5.0, 4.0]); key(mut k, 0.62, b2); key(mut k, 0.90, b)
+    let c = a.clone(); put_row(mut c, S_NECK, [-4.0, 2.0, -6.0, -8.0, 2.0, -9.0]); put_row(mut c, S_EARS, [-8.0, -14.0, 46.0, 0.0, 16.0, 14.0]); add_to(mut c, S_SHIFT, [-0.014, 0.0, 0.0, 0.0, 0.0, -3.0]); key(mut k, 1.18, c); let c2 = c.clone(); add_to(mut c2, S_EARS + 3, [0.0, -5.0, -4.0]); key(mut k, 1.48, c2); key(mut k, 1.72, c)
+    let d = a.clone(); put_row(mut d, S_NECK, [2.0, -3.0, 0.0, 3.0, -4.0, 0.0]); put_row(mut d, S_EARS, [0.0, 18.0, -12.0, 0.0, 18.0, 12.0]); add_to(mut d, S_SHIFT, [0.0, 0.008, 0.0]); key(mut k, 1.94, d); key(mut k, 2.2, d); key(mut k, 2.8, a)
+    let s = between(k, t); alive(mut s, t, 0.7); posed(s)
+}
+/// Look left, look right, all clear: good gun.
+priv fn patting(t: f32) -> Act {
+    let k: Vec<Key> = []
+    let a = stance("ready"); key(mut k, 0.0, a)
+    let l = a.clone(); put_row(mut l, S_CHEST, [8.0, 2.0, 0.0, 16.0, 0.0, 0.0, 24.0, 0.0, 2.0]); put_row(mut l, S_EARS, [0.0, 14.0, -6.0, 0.0, 6.0, 0.0]); key(mut k, 0.38, l); key(mut k, 0.72, l)
+    let r = a.clone(); put_row(mut r, S_CHEST, [-7.0, 2.0, 0.0, -14.0, 0.0, 0.0, -22.0, 0.0, -2.0]); put_row(mut r, S_EARS, [0.0, 6.0, 0.0, 0.0, 14.0, 6.0]); key(mut k, 1.12, r); key(mut k, 1.46, r)
+    let pat: [f32; 12] = [0.105, 0.070, 0.016, -0.42, -0.04, 0.90, 0.0, -1.0, -0.05, 0.85, 0.1, -0.3]
+    let o = S_HANDS
+    let d = a.clone(); put_row(mut d, S_NECK, [2.0, 14.0, 4.0, 4.0, 15.0, 8.0]); put_row(mut d, S_EARS, [0.0, 4.0, 18.0, 0.0, 4.0, -14.0]); add_to(mut d, S_GUN, [0.0, 0.01, 0.0])
+    for i in 0u64..12u64 { d[o + i] = pat[i] }
+    put_row(mut d, o + 25, [8.0, 10.0, 6.0, 3.0, 8.0, 10.0, 6.0, 0.0, 8.0, 10.0, 6.0, 0.0, 8.0, 10.0, 6.0, -3.0, 4.0, 4.0, 4.0, 20.0])
+    let high = d.clone(); add_to(mut high, o, [0.0, 0.085, 0.0])
+    let away = d.clone(); put_row(mut away, o, [0.20, 0.05, -0.14, 0.1, 0.5, 0.85, 0.1, -0.85, 0.5]); key(mut k, 1.80, away)
+    key(mut k, 2.02, high)
+    for i in 0u64..3u64 { let at = 2.18 + 0.34 * i.to_f32(); let low = d.clone(); add_to(mut low, S_GUN, [0.0, -0.010, 0.0]); add_to(mut low, S_HEAD, [0.0, 2.0, 0.0]); key(mut k, at, low); if i < 2 { key(mut k, at + 0.17, high) } }
+    key(mut k, 3.08, high); let away2 = away.clone(); put_row(mut away2, S_EARS, [0.0, 8.0, 0.0, 0.0, 8.0, 0.0]); key(mut k, 3.34, away2); key(mut k, 4.0, a)
+    let s = between(k, t); alive(mut s, t, 0.6)
+    let act = posed(s); act.face = if t > 2.1 && t < 3.3 { 2 } else { 0 }; act
+}
+
 /// Her pose at a share of the clip, 0 to 1.
 pub fn moment(name: str, u: f32) -> Act {
     if name == "walk" { return walking(u) }
     if name == "run" { return running(u) }
+    if name == "walk_back" { return stepping(u, Step { way: 180.0, face: 0.0, travel: 0.9 * 1.05, down: 0.62, wide: 0.105, low: 0.055, lean: -2.0, land: 20.0, leave: -9.0, rise: 0.05 }) }
+    if name == "strafe_left" { return stepping(u, Step { way: 90.0, face: 58.0, travel: 0.8 * 1.4, down: 0.58, wide: 0.125, low: 0.075, lean: 3.0, land: -10.0, leave: 24.0, rise: 0.045 }) }
+    if name == "strafe_right" { return stepping(u, Step { way: -90.0, face: -58.0, travel: 0.8 * 1.4, down: 0.58, wide: 0.125, low: 0.075, lean: 3.0, land: -10.0, leave: 24.0, rise: 0.045 }) }
+    if name == "crouch_walk" { return stepping(u, Step { way: 0.0, face: 0.0, travel: 0.90, down: 0.64, wide: 0.125, low: 0.25, lean: 24.0, land: -8.0, leave: 30.0, rise: 0.05 }) }
+    if name == "crouch_idle" { return crouching(u) }
+    if name == "jump" { return jumping(u * 0.4) }
+    if name == "fall" { return falling(u) }
+    if name == "land" { return landing(u * 0.5) }
+    if name == "aim" { return aiming(u) }
+    if name == "fire" { return firing(u) }
+    if name == "reload" { return reloading(u * 2.3) }
+    if name == "dodge" { return dodging(u * 0.7) }
+    if name == "cute_hug" { return hugging(u * 4.0) }
+    if name == "cute_nap" { return napping(u * 5.6) }
+    if name == "cute_twirl" { return twirling(u * 2.6) }
+    if name == "cute_ears" { return perking(u * 2.8) }
+    if name == "cute_pat" { return patting(u * 4.0) }
     idle(u)
 }

@@ -31,11 +31,16 @@ Ink passes: `BLOODSHOT_AOV_DIR=<dir> BLOODSHOT_AOV=normal,depth,id`, once with `
 
 ## Clips and the browser version
 
-`motion.blood` holds her clips: `--set view=turn --set clip=idle|walk|run --set loops=3` plays one. The stride tables in
+`motion.blood` holds her clips: `--set view=turn --set clip=walk --set loops=3` plays one. They run at 60 frames a second:
+idle, walk, run, walk_back, strafe_left, strafe_right, crouch_idle, crouch_walk, jump, fall, land, aim, fire, reload,
+dodge, cute_hug, cute_nap, cute_twirl, cute_ears, cute_pat. `stance.blood` turns a row of numbers (body, feet, gun, hands)
+into a pose, and keyed clips are curves between such rows, with both arms solved onto the gun afterwards. The stride tables in
 `gait_data.blood` were measured from motion made with the Ajian Motion engine (MIT licence) by `tools/bake_gait.py`.
 
 `../model/sakura_game.glb` is the light version: metres, Y up, facing +Z, origin between her feet, 64 joints with
 humanoid names, meshopt and WebP. The `MPX` node sits under `rightHand` with `magazine`, `charging_handle`, `trigger`,
 `bolt_catch` and the empties `muzzle`, `eject`, `grip_left`, `sight`. Clips play in place; `extras.speed` is the ground
-speed in metres per second. To rebuild it: run the film once with `--set game=yes`, then `tools/game_glb.py` and
+speed in metres per second, `extras.heading` its direction in degrees toward her left, `plant_left` and `plant_right` when each
+boot is down. Three display faces are separate meshes, `eyes`, `eyes_hearts` and `eyes_asleep`: show one at a time,
+`extras.faces` lists when to switch. `reload` also moves the `magazine` node, with `mag_out`, `mag_in`, `bolt_release` times. To rebuild it: run the film once with `--set game=yes`, then `tools/game_glb.py` and
 `tools/game_pack.mjs`. `tools/check_gait.py` measures foot sliding.

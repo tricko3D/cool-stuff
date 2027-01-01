@@ -11,7 +11,16 @@ def turn(p,a): # pitch a>0 tips toes down: z'= z cos + ... Rx(a): y'=y c - z s ;
     c,s=np.cos(a),np.sin(a);return p[0]*c-p[1]*s,p[0]*s+p[1]*c
 def low(a,ball,heel,toe): # ankle height that puts the sole on the floor
     b=-turn(ball,a)[0]+toe;h=-turn(heel,a)[0];return np.maximum(b,h)
-def build(f,T,v,lean,twist,roll,drop,stance):
+def soft(x,most): # keep only the slow waves of a cycle: the source shakes her body several times a stride, which reads as jitter
+    F=np.fft.rfft(x,axis=0);F[most+1:]=0;return np.fft.irfft(F,len(x),axis=0)
+def relax(x,stance,strength): # smooth the air part of a cycle, leaving every row on the ground exactly as it is
+    K_=len(x);D=np.zeros((K_,K_))
+    for i in range(K_):
+        for j,c in zip((-1,0,1,2),(-1,3,-3,1)): D[i,(i+j)%K_]+=c
+    air=np.arange(stance+1,K_);gnd=np.arange(0,stance+1)
+    A=strength*D.T@D+np.eye(K_);b=x-strength*(D.T@D)[:,gnd]@x[gnd]
+    y=x.copy();y[air]=np.linalg.solve(A[np.ix_(air,air)],b[air]);return y
+def build(f,T,v,lean,twist,roll,drop,stance,ease,bounce):
     W,O,n,fps=get(f);a=O['leftFoot'];h=O['hips'];F=W['leftFoot'];tW=W['leftToes']
     sp=np.gradient(a[:,2])*fps;S=sp<(.5 if 'walk' in f else 1.5);e=np.where(S[1:]&~S[:-1])[0];e=e[(e>75)][:-1];m=np.diff(e).mean()
     vz=(h[e[-1],2]-h[e[0],2])/(e[-1]-e[0])
@@ -61,6 +70,9 @@ def build(f,T,v,lean,twist,roll,drop,stance):
     hx=sym(h[:,0],-1)
     pel=np.stack([sym(H[:,0],-1)*twist,sym(H[:,1],1)-H[60:-30,1].mean(),sym(H[:,2],-1)*roll],1)
     ch=np.stack([sym(C[:,0],-1)*twist*.8,(sym(C[:,1],1)-C[60:-30,1].mean())*.5,sym(C[:,2],-1)*roll*.8],1)
+    hx=soft(hx,2);hy=soft(hy,2)*bounce;pel=soft(pel,2);ch=soft(ch,2)
+    x=relax(x,stance,ease);za=relax(za,stance,ease);th=relax(th,stance,ease);to=relax(to,stance,ease)
+    ya=np.maximum(relax(ya,stance,ease),floor_(th,to)+np.where(down,0,keep*.6))
     # pelvis as high as the legs allow
     need=[]
     for j in range(K):
@@ -71,7 +83,7 @@ def build(f,T,v,lean,twist,roll,drop,stance):
     print('pelvis ceiling',min(need).__round__(3),'rest .887 ->', 'legs at',(x.min().round(3),x.max().round(3)),'z',za.min().round(3),za.max().round(3))
     base=min(min(need),.887)-drop
     return dict(ankle=np.stack([x,ya,za],1),foot=np.stack([np.degrees(th),np.degrees(np.minimum(to,th) if False else to)],1),hip=np.stack([hx,hy+base-.887,0*hx],1),pelvis=pel,chest=ch)
-D={'WALK':build('walk.json',.9,1.6,2,.9,.55,.006,18),'RUN':build('run.json',34/60,5.,10,.6,.45,.022,6)}
+D={'WALK':build('walk.json',.9,1.6,2,.9,.55,.006,18,1.,1.),'RUN':build('run.json',38/60,5.,10,.5,.45,.016,8,6.,1.1)}
 o=['/// One stride of walking and running, 32 steps from the left heel strike. Made by tools/bake_gait.py from motion generated with','/// Ajian Motion (MIT licence), refitted to her legs so that a planted foot moves back at exactly the ground speed.','namespace bloodshot.sakura','']
 for n_,d in D.items():
     v_=np.hstack([d[k_] for k_ in('ankle','foot','hip','pelvis','chest')])
