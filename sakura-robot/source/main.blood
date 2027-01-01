@@ -24,8 +24,8 @@ priv fn controls(mut params: bloodshot.FilmParams) -> Settings fails { bloodshot
         help: "Denoiser passes. Use 0 with many samples for the cleanest film" })?
     let detail = params.choice(bloodshot.ChoiceParam { name: "detail", initial: "full", choices: ["full", "draft", "light"], domain: .Look
         help: "draft meshes coarser for quick looks, light decimates every part for export and real-time previews" })?
-    let pose = params.choice(bloodshot.ChoiceParam { name: "pose", initial: "rest", choices: ["rest", "ready", "aim", "hug", "shoulder", "ears"], domain: .Look
-        help: "rest is the turnaround pose, the others hold the SIG MPX as on reference sheet 10" })?
+    let pose = params.choice(bloodshot.ChoiceParam { name: "pose", initial: "rest", choices: ["rest", "ready", "aim", "hug", "shoulder", "ears", "wave"], domain: .Look
+        help: "rest is the turnaround pose, ears and wave have empty hands, the others hold the SIG MPX as on reference sheet 10" })?
     let clip = params.choice(bloodshot.ChoiceParam { name: "clip", initial: "none", choices: ["none", "idle", "walk", "walk_video", "run", "walk_back", "strafe_left", "strafe_right", "crouch_idle", "crouch_walk", "jump", "fall", "land", "aim", "fire", "reload", "dodge", "cute_hug", "cute_nap", "cute_twirl", "cute_ears", "cute_pat"], domain: .Look
         help: "Plays a clip instead of holding a pose. Seconds of film run through the clip in real time" })?
     let loops = params.float(bloodshot.FloatParam { name: "loops", domain: .Look, initial: 1.0, min: 1.0, max: 60.0

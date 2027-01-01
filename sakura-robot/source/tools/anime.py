@@ -64,7 +64,7 @@ def stroke(mask, width, soft, spurs=0, merge=0, short=0):
     """An even pen line along a mask of edge pixels. merge joins edges that run closer than that, short drops little ticks, which would flicker."""
     if not mask.any(): return mask.astype(np.float32)
     if merge: mask = distance_transform_edt(distance_transform_edt(~mask) <= merge / 2) > merge / 2
-    line = trim(thin(gaussian_filter(mask.astype(np.float32), soft) > .42), spurs)
+    line = trim(thin(gaussian_filter(mask.astype(np.float32), min(soft, 1.35)) > .42), spurs)
     if not line.any(): return np.zeros((2,) + line.shape, np.float32) if short else line.astype(np.float32)
     far, (y, x) = distance_transform_edt(~line, return_indices=True); pen = (far <= width / 2).astype(np.float32)
     ink = step(.30, .70, gaussian_filter(pen, soft))
@@ -111,7 +111,7 @@ def draw(paint, coat, tick, lines=None):
     near = maximum_filter(her, 3); dz = jump(z); lines = fine(paint, tick)[0] if lines is None else lines
     rim_of = jump(big(gaussian_filter(her.astype(np.float32), S) > .5, 400 * S * S).astype(np.float32)) > 0  # her silhouette, also where a boot meets the floor
     outline = stroke(chain(((dz > .05) | rim_of) & near, ((dz > .025) | rim_of) & near, 40 * S), 3.8 * S, .9 * S, round(9 * S))
-    ink = np.maximum(outline, lines * .75)[..., None] * (1 - maximum_filter(eyes, (3, 3, 1)))
+    ink = np.maximum(outline, lines * .75)[..., None] * (1 - maximum_filter(eyes, (3, 3, 1)) * ~maximum_filter(wall, round(8 * S) | 1)[..., None])  # eyes stay clean, except where one reaches her outline
     dark = INK * (1 - maximum_filter(gun, (3, 3, 1))) + GUN_INK * maximum_filter(gun, (3, 3, 1))
     flat = flat * (1 - ink) + dark * ink
     # The clear jacket: a pale edge and a faint veil where it is in front of her.
