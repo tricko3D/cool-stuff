@@ -35,7 +35,7 @@ Ink passes: `BLOODSHOT_AOV_DIR=<dir> BLOODSHOT_AOV=normal,depth,id`, once with `
 idle, walk, walk_video, run, walk_back, strafe_left, strafe_right, crouch_idle, crouch_walk, jump, fall, land, aim, fire, reload,
 dodge, cute_hug, cute_nap, cute_twirl, cute_ears, cute_pat. `stance.blood` turns a row of numbers (body, feet, gun, hands)
 into a pose, and keyed clips are curves between such rows, with both arms solved onto the gun afterwards. The stride tables in
-`gait_data.blood` were measured from motion made with the Ajian Motion engine (MIT licence) by `tools/bake_gait.py`; `walk_video` is read from a generated video (`gait_video.blood`).
+`gait_data.blood` were measured from motion made with the Ajian Motion engine (MIT licence) by `tools/bake_gait.py`; `walk_video` is a slower, more graceful one read from generated videos (`gait_video.blood`).
 
 Six helper joints per side keep bending parts full: shoulder cap, elbow, wrist, hip, knee and forearm. They take a share of their
 neighbour's turn in `solve` (rig.blood), so clips never set them. The forearm shell takes 35% of the hand's twist, and the jacket

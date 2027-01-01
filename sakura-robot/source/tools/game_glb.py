@@ -238,7 +238,7 @@ def quats(M):
     return q.astype(np.float32)
 report = {}
 # when each boot is down, as shares of the cycle from the left heel strike; an end above 1 wraps into the next cycle
-PLANT = {n: dict(plant_left=[0, d], plant_right=[.5, .5 + d]) for n, d in dict(walk=.5625, walk_video=.594, run=.25, walk_back=.62, strafe_left=.58, strafe_right=.58, crouch_walk=.64).items()}
+PLANT = {n: dict(plant_left=[0, d], plant_right=[.5, .5 + d]) for n, d in dict(walk=.5625, walk_video=.625, run=.25, walk_back=.62, strafe_left=.58, strafe_right=.58, crouch_walk=.64).items()}
 for c in J['clips']:
     k = c['frames']; a = np.array(B[c['start'] // 4:c['start'] // 4 + k * (NJ + 2) * 12]).reshape(k, NJ + 2, 4, 3).astype(float); R = np.swapaxes(a[:, :, 1:], 2, 3); O = a[:, :, 0]   # columns are axes
     t = acc((np.arange(k) / (k - 1) * c['seconds']).astype(np.float32), 'SCALAR', None, True); S, C = [], []

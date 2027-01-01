@@ -8,7 +8,7 @@ pub fn clips() -> Vec<Clip> {
     [
         Clip { name: "idle", seconds: 4.0, speed: 0.0, turns: true, heading: 0.0 }
         Clip { name: "walk", seconds: 1.0, speed: 1.45, turns: true, heading: 0.0 }
-        Clip { name: "walk_video", seconds: 1.2, speed: 1.05, turns: true, heading: 0.0 }
+        Clip { name: "walk_video", seconds: 1.2, speed: 0.91, turns: true, heading: 0.0 }
         Clip { name: "run", seconds: 0.6333333, speed: 5.0, turns: true, heading: 0.0 }
         Clip { name: "walk_back", seconds: 0.9, speed: 1.05, turns: true, heading: 180.0 }
         Clip { name: "strafe_left", seconds: 0.8, speed: 1.4, turns: true, heading: 90.0 }
@@ -137,19 +137,23 @@ priv fn walking(u: f32) -> Act {
     // Lag and weight: the gun dips after each step and swings a little against the chest.
     shoulder_arms(move p, hold, p3(0.010 * side, 0.008 * bob, 0.004 * bob), tilt(3.2 * side, 1.8 * bob, 2.6 * wave(u + 0.12)))
 }
-/// The slower walk read from Patrick's video: same gun hold, its own stride and shoulders.
+/// The graceful walk read from Patrick's videos: the same gun hold, its own stride, shoulders, head and ears.
 priv fn strolling(u: f32) -> Act {
     let hold = carried(act("ready"))
-    let p = stride(WALK_VIDEO_GAIT, u, 3.0, 0.022, 0.0)
+    let p = stride(WALK_GRACE_GAIT, u, 3.0, 0.022, 0.0)
     let bob = wave(u * 2.0 - 0.18); let side = wave(u + 0.22)
-    let l = shoulder_row(u); let r = shoulder_row(u + 0.5)
+    let l = shoulder_row(u); let r = shoulder_row(u + 0.5); let g = row(WALK_GRACE_GAIT, u)
     p.turn[LEFT + CLAVICLE] = tilt(-l[0], 0.0, -l[1]); p.turn[RIGHT + CLAVICLE] = tilt(r[0], 0.0, r[1])
-    flop(mut p, 1.0 + 3.0 * wave(u * 2.0 - 0.02), 1.0 * side, -1.0 * side)
-    shoulder_arms(move p, hold, p3(0.004 * side, 0.005 * bob, 0.002 * bob), tilt(1.6 * side, 1.2 * bob, 1.2 * side))
+    // Her face stays on its path, nods after each step and tips toward the standing leg.
+    let nod = tilt(-g[11] * 0.40, -3.0 * 0.42 - g[12] * 0.3 + 0.9 * wave(u * 2.0 - 0.07), -g[13] * 0.5 + 2.25 * wave(u - 0.15))
+    p.turn[NECK_J] = nod; p.turn[HEAD] = nod
+    let back = 3.0 + 9.0 * wave(u * 2.0 - 0.06); let lean = 6.5 * wave(u - 0.23)
+    p.turn[LEFT + FIN_J] = tilt(0.0, -back, 3.0 + lean); p.turn[RIGHT + FIN_J] = tilt(0.0, -back * 0.9, -3.0 + lean)
+    shoulder_arms(move p, hold, p3(0.010 * side, 0.008 * bob, 0.004 * bob), tilt(3.2 * side, 1.8 * bob, 2.6 * wave(u + 0.12)))
 }
 priv fn shoulder_row(phase: f32) -> [f32; 2] {
     let u = (phase - std.f32.floor(phase)) * 32.0; let i = std.f32.floor(u).to_u64(); let f = u - i.to_f32()
-    let a = WALK_VIDEO_SHOULDER[i % 32]; let b = WALK_VIDEO_SHOULDER[(i + 1) % 32]
+    let a = WALK_GRACE_SHOULDER[i % 32]; let b = WALK_GRACE_SHOULDER[(i + 1) % 32]
     [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
 }
 priv fn running(u: f32) -> Act {
