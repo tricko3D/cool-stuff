@@ -66,7 +66,7 @@ priv fn figure(mut s: bloodshot.Scene3D, r: Studio, x: f32, yaw: f32, first: boo
     if r.act.gun is .Some(at) {
         for part in r.gun {
             let steel = part.part.material.clone()
-            let m = if part.part.material_name == "magazine" { bloodshot.Material3D { transmission_roughness: 0.16, transparent_shadows: true, ..steel } } else { bloodshot.Material3D { specular_aa: 1.0, ..steel } }
+            let m = if part.part.material_name == "magazine" { bloodshot.Material3D { masks: bloodshot.MaterialMasks3D {}, transmission_roughness: 0.16, transparent_shadows: true, ..steel } } else { bloodshot.Material3D { specular_aa: 1.0, ..steel } }
             s.instance(part.part.mesh, root.compose(at).compose(part.world), m)
             s.set_instance_name("mpx_${part.name}")
         }

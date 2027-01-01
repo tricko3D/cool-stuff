@@ -68,7 +68,7 @@ pub fn act(name: str) -> Act {
         p.turn[HIPS] = tilt(-6.0, 0.0, 3.0); p.turn[SPINE] = tilt(2.0, -2.0, -3.0); p.turn[CHEST_J] = tilt(3.0, -2.0, -3.0)
         p.turn[NECK_J] = tilt(4.0, 0.0, 3.0); p.turn[HEAD] = tilt(8.0, 2.0, 5.0)
         plant(mut p, LEFT, 0.13, 0.04, 0.0, 14.0, 0.0); plant(mut p, RIGHT, -0.10, -0.01, 0.0, -10.0, 0.0)
-        let gun = aimed(at3(-0.199, 1.326, 0.03), at3(0.108, 0.721, -0.684), at3(0.721, -0.531, -0.446))
+        let gun = aimed(at3(-0.214, 1.328, 0.03), at3(0.05, 0.725, -0.687), at3(0.721, -0.531, -0.446))
         hold_grip(mut p, gun, at3(-0.23, -0.93, 0.28)); relaxed(mut p, LEFT)
         p.turn[LEFT + UPPER_ARM] = tilt(0.0, 4.0, 2.0); p.turn[LEFT + LOWER_ARM] = spin(at3(-1.0, 0.0, 0.0), 10.0)
         return Act { pose: move p, gun: .Some(gun) }

@@ -260,15 +260,19 @@ priv fn digit_gap(p: Pose, side: u64, digit: u64, s: u64, gun: bloodshot.Transfo
 pub fn close(mut p: Pose, side: u64, digit: u64, gun: bloodshot.Transform3D, most: [f32; 3], spread: f32) {
     let t: [f32; 3] = [0.0, 0.0, 0.0]
     for s in 0u64..3u64 {
+        // A bone that cannot clear the gun at any angle takes the angle that sinks in least.
         let best: f32 = -24.0; let touched = false; let found = false
+        let room: f32 = -1.0e9; let spare: f32 = 0.0
         let k: f32 = -24.0
         while k <= most[s] && !touched {
             t[s] = k
             curl(mut p, side, digit, t[0], t[1], t[2], spread)
-            if digit_gap(p, side, digit, s, gun) >= 0.0 { best = k; found = true } else if found { touched = true }
+            let gap = digit_gap(p, side, digit, s, gun)
+            if gap > room { room = gap; spare = k }
+            if gap >= -0.4 { best = k; found = true } else if found { touched = true }
             k += 2.0
         }
-        t[s] = if found { best } else { 0.0 }
+        t[s] = if found { best } else { spare }
     }
     curl(mut p, side, digit, t[0], t[1], t[2], spread)
 }
@@ -295,7 +299,10 @@ pub fn coat_weight(w: bloodshot.V3, sleeve: bool) -> (u64, u64, f32) {
     let side = if w.x < 0.0 { RIGHT } else { LEFT }
     let x = MID_X + fabs(w.x) / UNIT; let y = GROUND_Y - w.y / UNIT; let z = MID_Z - w.z / UNIT
     if sleeve {
-        if y > 500.0 { return (side + UPPER_ARM, side + LOWER_ARM, ramp((y + 0.27 * (x - 440.0) - 536.0) / 92.0)) }
+        // Around the elbow the sleeve rides on the hinge itself, so the elbow cap stays inside it.
+        let t = y + 0.27 * (x - 440.0)
+        if t > 585.0 { return (side + ELBOW_JOINT, side + LOWER_ARM, ramp((t - 616.0) / 46.0)) }
+        if y > 500.0 { return (side + UPPER_ARM, side + ELBOW_JOINT, ramp((t - 508.0) / 46.0)) }
         return (CHEST_J, side + UPPER_ARM, ramp((x - 372.0 + 0.35 * (y - 400.0)) / 52.0))
     }
     let ey = (y - 440.0) / 50.0; let ez = (z - 244.0) / 44.0
