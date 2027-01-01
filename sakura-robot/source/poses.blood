@@ -39,11 +39,14 @@ pub fn stance(name: str) -> Vec<f32> {
         in_room(mut s, 0, [0.315, 0.66, 0.05, 0.08, -1.0, 0.12, -1.0, -0.1, -0.1, 0.4, 0.0, -1.0], EASY_CURLS)
         return s
     }
-    // Low ready: stock by her right ribs, muzzle down across her left hip.
+    // Carry: the gun lies flat along her chest, stock in front of her right shoulder, muzzle down past her left thigh.
     put_row(mut s, S_SHIFT, [0.01, -0.014, 0.0, -4.0, 0.0, 2.0, 2.0, 1.0, -2.0, 2.0, 2.0, -2.0, 3.0, 2.0, 2.0, 6.0, 3.0, 4.0])
-    put_row(mut s, S_GUN, [-0.085, 1.105, 0.235, 0.80, -0.44, 0.40, 0.30, 0.86, 0.35])
+    put_row(mut s, S_GUN, [-0.078, 1.135, 0.203, 0.48, -0.86, 0.11, 0.83, 0.46, 0.20])
+    elbow_to(mut s, 1, READY_ELBOW)
     s
 }
+/// Her right elbow while she carries the gun: low and close to her side.
+pub const READY_ELBOW: [f32; 3] = [-0.66, -0.68, -0.34]
 /// Which way an elbow swings while that hand holds the gun.
 fn elbow_to(mut s: Vec<f32>, side: u64, v: [f32; 3]) { for i in 0u64..3u64 { s[S_HANDS + side * HAND_ROW + 9 + i] = v[i] } }
 
