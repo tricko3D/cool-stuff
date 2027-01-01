@@ -120,9 +120,11 @@ impl bloodshot.Painter for Studio {
         let c = r.settings
         stage.scene3d.begin(r.lens, bloodshot.Trace3D {
             sample_key: .Some(7u64), spp: c.samples, bounces: 6u32, denoise_passes: c.clean, coverage_filter: 0.62, exposure: 1.06
-            hdri: bloodshot.Environment3D { image: r.dome, linear_filter: true, strength: 1.45 }
+            hdri: bloodshot.Environment3D { image: r.dome, linear_filter: true, strength: 1.25 }
             fog: bloodshot.Fog { density: r.haze, start_m: 30.0, height_falloff: 0.004, base_y: -60.0, color: p3(0.52, 0.74, 1.02), sky_distance_m: 0.0, max_opacity: 0.94 }
         })
+        // Light bounced back from the sunlit side of the street.
+        stage.scene3d.directional(r.panel, p3(-0.52, 0.62, 0.58).unit().mul(-1.0), 24.0, p3(1.0, 0.84, 0.66).mul(1.5))
         stage.scene3d.directional(r.panel, sun_toward().mul(-1.0), 0.55, p3(1.0, 0.87, 0.68).mul(8.0))
         for q in r.puts { for p in r.stock.pieces[q.what] {
             let m = if p.print is .Some(k) { r.stock.prints[k].clone() } else { look_of(r, p.class) }

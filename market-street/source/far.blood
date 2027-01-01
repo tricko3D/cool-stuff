@@ -1,7 +1,7 @@
 /// The city beyond the railing: towers of impossible size, garden terraces, air freighters and the sea of cloud.
 namespace bloodshot.market
 
-priv fn pale() -> Coat { Coat { base: rgb(158u8, 168u8, 176u8), rough: 0.8, under: rgb(128u8, 138u8, 146u8), bare: rgb(184u8, 190u8, 192u8), wear: 0.3, dirt: 0.5, drift: 0.2, splash: 0.0 } }
+priv fn pale() -> Coat { Coat { base: rgb(164u8, 166u8, 166u8), rough: 0.8, under: rgb(128u8, 138u8, 146u8), bare: rgb(184u8, 190u8, 192u8), wear: 0.3, dirt: 0.5, drift: 0.2, splash: 0.0 } }
 /// A tower standing on y = 0. Tiers step in, fins run up each tier, gardens spill over every ledge.
 pub fn Build.tower(mut b: Build, width: f32, height: f32, tiers: u64) {
     let y: f32 = 0.0; let w = width
@@ -9,6 +9,9 @@ pub fn Build.tower(mut b: Build, width: f32, height: f32, tiers: u64) {
         let h = height / tiers.to_f32() * b.span(0.8, 1.25); let d = w * b.span(0.8, 1.0)
         let mid = p3(0.0, y + h * 0.5, 0.0)
         b.slab(mid, p3(w, h, d))
+        // A second block turned an eighth makes the plan a star.
+        b.beam(Beam { a: p3(0.0, y, 0.0), b: p3(0.0, y + h * b.span(0.92, 1.08), 0.0), w: w * 0.86, h: d * 0.86, up: p3(0.707, 0.0, 0.707), coat: pale(), class: .Far, step: h / 6.0, bevel: w * 0.02 })
+        for i in 0..8 { let a = (i.to_f32() + 0.5) * TAU / 8.0; let (sn, cs) = std.f32.sin_cos(a); let c = p3(cs * w * 0.60, 0.0, sn * d * 0.60); let up = h * b.span(0.55, 1.10); b.slab(p3(c.x, y + up * 0.5, c.z), p3(w * 0.10, up, w * 0.10)); b.slab(p3(c.x, y + up, c.z), p3(w * 0.05, h * 0.16, w * 0.05)) }
         // Storey bands, recessed bays and vertical fins on each face.
         let bands = std.num.max<u64>(2, (h / (width * 0.16)).to_u64())
         for i in 0..bands { let by = y + h * (i.to_f32() + 0.5) / bands.to_f32(); b.slab(p3(0.0, by, 0.0), p3(w * 1.025, h * 0.10 / bands.to_f32() * 2.0, d * 1.025))
@@ -31,7 +34,7 @@ pub fn Build.tower(mut b: Build, width: f32, height: f32, tiers: u64) {
         for i in 0..90 { let side = i % 3; let u = b.span(-0.55, 0.55); let r = w * b.span(0.010, 0.032)
             let p = if side == 0 { p3(u * w, ly + r * 0.5, d * 0.55) } else if side == 1 { p3(w * 0.55, ly + r * 0.5, u * d) } else { p3(-w * 0.55, ly + r * 0.5, u * d) }
             b.clump(p, p3(r * 1.5, r * b.span(0.8, 1.6), r)) ; if b.rand() < 0.4 { b.clump(p.sub(p3(0.0, r * 1.6, 0.0)), p3(r * 0.9, r * 1.7, r * 0.5)) } }
-        y += h; w *= b.span(0.70, 0.86)
+        y += h; w *= b.span(0.78, 0.92)
     }
     b.slab(p3(0.0, y + height * 0.05, 0.0), p3(w * 0.3, height * 0.1, w * 0.3)); b.slab(p3(0.0, y + height * 0.11, 0.0), p3(w * 0.06, height * 0.14, w * 0.06))
 }

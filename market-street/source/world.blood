@@ -323,7 +323,7 @@ pub fn world(mut g: bloodshot.Geometry3D, mut s: Stock, mut puts: Vec<Put>, l: L
     for t in trees { wood.push(s.keep(mut g, t.wood.twin())?) }
     for q in [[2.0f32, LOOP_X, LOOP_Z, 0.4, 1.30], [0.0, 6.6, -24.0, 1.2, 1.15], [1.0, 4.4, -37.0, 2.2, 0.9], [1.0, -12.0, -25.0, 0.6, 1.2], [0.0, -4.75, -3.1, 3.4, 1.02], [1.0, 4.75, -0.5, 4.4, 1.42], [0.0, -9.6, 12.0, 0.2, 1.1], [2.0, 9.5, 20.5, 2.0, 0.9], [1.0, -5.4, 17.5, 5.1, 1.0]] {
         let k = q[0].to_u64(); let lean: f32 = if q[1] == 4.75 { 0.10 } else { 0.0 }; let root = bloodshot.Transform3D.at(p3(q[1], PAVE, q[2])).yaw(PI * 0.5).pitch(-lean).yaw(-PI * 0.5 + q[3]).scaled(q[4], q[4], q[4]); puts.push(Put { what: wood[k], at: root })
-        for i in 0..trees[k].tufts.len() { let t = trees[k].tufts[i]; let spot = root.point(p3(t[0], t[1], t[2])); if lean > 0.0 && spot.y < 3.55 { continue }; puts.push(Put { what: puffs[i % 4], at: root.compose(bloodshot.Transform3D.at(p3(t[0], t[1], t[2])).yaw(t[3]).scaled(t[4], t[4], t[4])) }) } }
+        for i in 0..trees[k].tufts.len() { let t = trees[k].tufts[i]; let spot = root.point(p3(t[0], t[1], t[2])); if lean > 0.0 && spot.y < 3.55 { continue }; if (i * 7) % 10 < 3 { continue }; puts.push(Put { what: puffs[i % 4], at: root.compose(bloodshot.Transform3D.at(p3(t[0], t[1], t[2])).yaw(t[3]).scaled(t[4], t[4], t[4])) }) } }
 
     // ---- greenhouse and deck behind the first camera. Move both with these two lines.
     let deck_at = bloodshot.Transform3D.at(p3(-1.0, PAVE, 26.0)).yaw(PI); let glass_at = bloodshot.Transform3D.at(p3(4.5, PAVE + 3.3, 34.0)).yaw(PI + 0.95)
@@ -333,7 +333,7 @@ pub fn world(mut g: bloodshot.Geometry3D, mut s: Stock, mut puts: Vec<Put>, l: L
     let apron = Build.start(183u32, false); apron.sheet(60, 50, [36.0, 30.0], deck_wood(), .Mineral) { q => p3(-16.0 + 36.0 * q.x, PAVE - 0.02, 46.0 - 24.0 * q.y) }; puts.push(Put { what: s.keep(mut g, move apron)?, at: here })
 
     // ---- the city
-    let t1 = Build.start(191u32, false); t1.tower(150.0, 620.0, 6); let t2 = Build.start(192u32, false); t2.tower(95.0, 420.0, 5); let t3 = Build.start(193u32, false); t3.tower(120.0, 520.0, 4); let r1 = Build.start(194u32, false); r1.terrace_rock(110.0, 120.0)
+    let t1 = Build.start(191u32, false); t1.tower(125.0, 700.0, 8); let t2 = Build.start(192u32, false); t2.tower(80.0, 460.0, 7); let t3 = Build.start(193u32, false); t3.tower(100.0, 540.0, 6); let r1 = Build.start(194u32, false); r1.terrace_rock(110.0, 120.0)
     let c1 = s.keep(mut g, move t1)?; let c2 = s.keep(mut g, move t2)?; let c3 = s.keep(mut g, move t3)?; let c4 = s.keep(mut g, move r1)?
     let far: [[f32; 6]; 15] = [[0.0, 20.0, -820.0, -190.0, 0.3, 1.2], [1.0, -90.0, -1150.0, -150.0, 0.5, 1.0], [1.0, -210.0, -1500.0, -160.0, 0.1, 1.2], [2.0, 420.0, -1250.0, -200.0, 0.7, 1.1], [2.0, -560.0, -1100.0, -240.0, 0.4, 1.0], [3.0, -75.0, -430.0, -72.0, 0.2, 1.0], [3.0, 70.0, -520.0, -80.0, -0.3, 1.1], [3.0, 210.0, -460.0, -110.0, 0.5, 1.2], [3.0, -260.0, -560.0, -115.0, 0.1, 1.3], [0.0, 600.0, 300.0, -250.0, 1.2, 1.0], [2.0, -700.0, 100.0, -220.0, 0.8, 1.2], [1.0, -260.0, 900.0, -190.0, 0.0, 1.1], [0.0, 300.0, 1200.0, -260.0, 0.4, 1.1], [3.0, -200.0, 500.0, -120.0, 0.0, 1.2], [1.0, 900.0, -500.0, -150.0, 0.3, 1.4]]
     let kinds: [u64; 4] = [c1, c2, c3, c4]

@@ -48,7 +48,7 @@ pub fn vegetable(k: Veg, seed: u32, fine: bool) -> Build {
     let b = Build.start(seed * 13u32 + 5u32, fine)
     match k {
         .Choy => {
-            let white = rgb(232u8, 236u8, 210u8); let green = rgb(62u8, 116u8, 44u8)
+            let white = rgb(232u8, 236u8, 210u8); let green = rgb(84u8, 142u8, 56u8)
             for i in 0..9 {
                 let a = i.to_f32() * 2.4; let (s, c) = std.f32.sin_cos(a)
                 let r = 0.012 + 0.002 * i.to_f32()
@@ -58,7 +58,7 @@ pub fn vegetable(k: Veg, seed: u32, fine: bool) -> Build {
             b.ball(p3(0.0, 0.045, 0.012), p3(0.030, 0.030, 0.035), 10, plain(white, 0.6, 0.1), .Produce)
         }
         .Leek => {
-            let white = rgb(238u8, 238u8, 218u8); let green = rgb(70u8, 112u8, 62u8)
+            let white = rgb(238u8, 238u8, 218u8); let green = rgb(92u8, 138u8, 78u8)
             let path: [bloodshot.V3; 3] = [p3(0.0, 0.02, 0.0), p3(0.002, 0.021, 0.14), p3(0.0, 0.024, 0.28)]
             b.pipe(path, 0.017, 0.015, 10, true, plain(white, 0.5, 0.12), .Produce)
             for i in 0..6 {
@@ -181,6 +181,8 @@ pub fn Build.fill(mut b: Build, l: Larder, k: Veg, w: f32, d: f32, y: f32, pile:
         .Tomato => Pack { sx: 0.066, sz: 0.066, rows: 2, lying: false }, .Squash => Pack { sx: 0.072, sz: 0.20, rows: 2, lying: true }, .Pumpkin => Pack { sx: 0.23, sz: 0.23, rows: 1, lying: false }, .Melon => Pack { sx: 0.22, sz: 0.22, rows: 1, lying: false }, .Aubergine => Pack { sx: 0.07, sz: 0.18, rows: 2, lying: true }
     }
     let sx = f.sx; let sz = f.sz; let rows = f.rows; let lying = f.lying
+    // Leafy kinds lie roots to the front, as a stallholder lays them out.
+    let leafy_end = lying && k != .Squash && k != .Aubergine
     for layer in 0..rows {
         let inset = layer.to_f32() * 0.35
         let nx = std.num.max<u64>(1, std.f32.round(w / sx - inset).to_u64()); let nz = std.num.max<u64>(1, std.f32.round(d / sz - inset).to_u64())
@@ -190,10 +192,10 @@ pub fn Build.fill(mut b: Build, l: Larder, k: Veg, w: f32, d: f32, y: f32, pile:
             let z = ((j.to_f32() + 0.5) / nz.to_f32() - 0.5) * (d - inset * sz) + b.span(-0.12, 0.12) * sz
             let dome = pile * (1.0 - 0.6 * ramp(fabs(x) / (w * 0.5))) * (1.0 - 0.4 * ramp(fabs(z) / (d * 0.5)))
             let lift = y + dome + layer.to_f32() * (if sx < 0.05 { 0.026 } else { 0.044 })
-            let turn = if lying { b.span(-0.5, 0.5) + (if b.rand() < 0.3 { 2.6 } else { 0.0 }) } else { b.rand() * TAU }
+            let turn = if lying { b.span(-0.5, 0.5) + (if b.rand() < 0.12 { 2.6 } else { 0.0 }) } else { b.rand() * TAU }
             let tip = b.span(-0.16, 0.16)
             let pick = at * 3 + (b.rand() * 2.99).to_u64()
-            b.merge(l.made[pick], bloodshot.Transform3D.at(p3(x, lift, z - (if lying && k != .Squash && k != .Aubergine { 0.05 } else { 0.0 }))).yaw(turn).pitch(tip - (if lying { 0.16 } else { 0.0 })))
+            b.merge(l.made[pick], bloodshot.Transform3D.at(p3(x, lift, z + (if leafy_end { 0.09 } else { 0.0 }))).yaw(turn + (if leafy_end { PI } else { 0.0 })).pitch(tip - (if lying { 0.16 } else { 0.0 })))
         } }
     }
 }
