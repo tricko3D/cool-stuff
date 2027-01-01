@@ -9,6 +9,9 @@ export class GameSound extends Sound {
   pop(d) { this.note(520, .12, .05 / (1 + d * .05), 'square'); this.note(780, .16, .05 / (1 + d * .05), 'square', .07); }
   score(big) { (big ? [880, 1174.7, 1760] : [880, 1174.7]).forEach((f, i) => this.note(f, .35, .09, 'triangle', i * .06)); }
   orb(d) { if (!this.context || this.isMuted) return; this.tone(620, .28, .16 / (1 + d * .06), .5, 'sine'); }
+  // The holdout's own sounds: soft bells and round little voices.
+  boop(k) { this.note([620, 780, 330][k] * (1 + random() * .12), .12, .07, 'sine'); } sleepy() { [784, 659.3, 523.3, 392].forEach((f, i) => this.note(f, .4, .06, 'triangle', i * .09)); } plop() { this.note(196, .22, .1, 'sine'); } bubble() { this.note(900, .09, .05, 'sine'); this.note(1350, .1, .04, 'sine', .05); } grab() { this.note(988, .1, .06, 'square'); this.note(1318, .14, .05, 'square', .08); }
+  home() { this.note(1046.5, .3, .07); this.note(1568, .4, .06, 'triangle', .08); } cheer() { [523.3, 659.3, 784, 1046.5, 1318.5].forEach((f, i) => this.note(f, .7, .07, 'triangle', i * .1)); } wave() { [392, 523.3, 659.3].forEach((f, i) => this.note(f, .5, .08, 'triangle', i * .16)); }
   hurt() { if (!this.context || this.isMuted) return; this.tone(300, .3, .4, .45, 'triangle'); }
   thud(d) { if (!this.context || this.isMuted) return; this.burst({ frequency: 260, seconds: .2, gain: 1.4 / (1 + d * .08), type: 'lowpass', quality: 1 }); this.score(true); }
 }
