@@ -83,7 +83,7 @@ def build(f,T,v,lean,twist,roll,drop,stance,ease,bounce):
     print('pelvis ceiling',min(need).__round__(3),'rest .887 ->', 'legs at',(x.min().round(3),x.max().round(3)),'z',za.min().round(3),za.max().round(3))
     base=min(min(need),.887)-drop
     return dict(ankle=np.stack([x,ya,za],1),foot=np.stack([np.degrees(th),np.degrees(np.minimum(to,th) if False else to)],1),hip=np.stack([hx,hy+base-.887,0*hx],1),pelvis=pel,chest=ch)
-D={'WALK':build('walk.json',.9,1.6,2,.9,.55,.006,18,1.,1.),'RUN':build('run.json',38/60,5.,10,.5,.45,.016,8,6.,1.1)}
+D={'WALK':build('walk.json',1.,1.45,2,1.25,1.3,.012,18,1.5,1.15),'RUN':build('run.json',38/60,5.,10,.5,.45,.016,8,6.,1.1)}
 o=['/// One stride of walking and running, 32 steps from the left heel strike. Made by tools/bake_gait.py from motion generated with','/// Ajian Motion (MIT licence), refitted to her legs so that a planted foot moves back at exactly the ground speed.','namespace bloodshot.sakura','']
 for n_,d in D.items():
     v_=np.hstack([d[k_] for k_ in('ankle','foot','hip','pelvis','chest')])

@@ -3,7 +3,7 @@
 /// view=turn photographs one figure: try --set view=turn --set yaw=35 --set zoom=3 --set aim_y=1.5.
 namespace bloodshot.sakura
 
-priv struct Settings { turn: bool, bare: bool, light: bool, fine: bool, yaw: f32, zoom: f32, aim_x: f32, aim_y: f32, coat: bool, solid: bool, lines: bool, clean: u32, samples: u32, act: str, clip: str, loops: u64, keep: bool }
+priv struct Settings { turn: bool, bare: bool, light: bool, fine: bool, yaw: f32, zoom: f32, aim_x: f32, aim_y: f32, coat: bool, solid: bool, lines: bool, clean: u32, samples: u32, act: str, anime: str, clip: str, loops: u64, keep: bool }
 
 priv fn controls(mut params: bloodshot.FilmParams) -> Settings fails { bloodshot.Error } {
     let view = params.choice(bloodshot.ChoiceParam { name: "view", initial: "sheet", choices: ["sheet", "turn", "model"], domain: .Camera
@@ -26,13 +26,15 @@ priv fn controls(mut params: bloodshot.FilmParams) -> Settings fails { bloodshot
         help: "draft meshes coarser for quick looks, light decimates every part for export and real-time previews" })?
     let pose = params.choice(bloodshot.ChoiceParam { name: "pose", initial: "rest", choices: ["rest", "ready", "aim", "hug", "shoulder", "ears"], domain: .Look
         help: "rest is the turnaround pose, the others hold the SIG MPX as on reference sheet 10" })?
-    let clip = params.choice(bloodshot.ChoiceParam { name: "clip", initial: "none", choices: ["none", "idle", "walk", "run", "walk_back", "strafe_left", "strafe_right", "crouch_idle", "crouch_walk", "jump", "fall", "land", "aim", "fire", "reload", "dodge", "cute_hug", "cute_nap", "cute_twirl", "cute_ears", "cute_pat"], domain: .Look
+    let clip = params.choice(bloodshot.ChoiceParam { name: "clip", initial: "none", choices: ["none", "idle", "walk", "walk_video", "run", "walk_back", "strafe_left", "strafe_right", "crouch_idle", "crouch_walk", "jump", "fall", "land", "aim", "fire", "reload", "dodge", "cute_hug", "cute_nap", "cute_twirl", "cute_ears", "cute_pat"], domain: .Look
         help: "Plays a clip instead of holding a pose. Seconds of film run through the clip in real time" })?
     let loops = params.float(bloodshot.FloatParam { name: "loops", domain: .Look, initial: 1.0, min: 1.0, max: 60.0
         help: "How many times the clip plays" })?
+    let anime = params.choice(bloodshot.ChoiceParam { name: "anime", initial: "off", choices: ["off", "paint", "coat"], domain: .Look
+        help: "Passes for the anime look, put together by tools/anime.py: paint is her under one hard sun without the clear jacket, coat is the jacket's shape" })?
     let game = params.choice(bloodshot.ChoiceParam { name: "game", initial: "no", choices: ["no", "yes"], domain: .Look
         help: "yes writes target/sakura_game.bin and .json for tools/game_glb.py" })?
-    Settings { clip: clip.clone(), loops: loops.to_u64(), keep: game == "yes", act: pose.clone(), turn: view != "sheet", bare: view == "model", light: detail == "light", fine: detail == "full", yaw: yaw.to_f32(), zoom: zoom.to_f32(), aim_x: aim_x.to_f32(), aim_y: aim_y.to_f32()
+    Settings { anime: anime.clone(), clip: clip.clone(), loops: loops.to_u64(), keep: game == "yes", act: pose.clone(), turn: view != "sheet", bare: view == "model", light: detail == "light", fine: detail == "full", yaw: yaw.to_f32(), zoom: zoom.to_f32(), aim_x: aim_x.to_f32(), aim_y: aim_y.to_f32()
         coat: coat == "on" || coat == "solid", lines: coat == "lines", solid: coat == "solid", clean: clean.to_u32(), samples: samples.to_u32() }
 }
 
@@ -59,21 +61,31 @@ priv fn look(r: Studio, f: Finish) -> bloodshot.Material3D {
 priv fn figure(mut s: bloodshot.Scene3D, r: Studio, act: Act, x: f32, yaw: f32, first: bool) {
     let root = bloodshot.Transform3D.at(bloodshot.v3(x, 0.0, 0.0)).yaw(yaw * std.f32.PI / 180.0)
     let world = solve(act.pose)
+    let flat = r.settings.anime != "off"
     for p in r.placed {
+        if r.settings.anime == "paint" && p.finish == .Film { continue }
         if !r.settings.coat && (p.finish == .Film || p.finish == .Piping) { continue }
         if r.settings.lines && p.finish == .Glow { continue }
         if p.name == "eyes" && act.face != 0 || p.name == "eyes_hearts" && act.face != 1 || p.name == "eyes_asleep" && act.face != 2 { continue }
         let m = if p.print is .Some(k) { r.prints[k].clone() }
             else if r.settings.solid && p.finish == .Film { bloodshot.Material3D { albedo: bloodshot.v3(0.8, 0.8, 0.8) } } else { look(r, p.finish) }
+        let grow: f32 = 1.0
+        if flat {
+            // Matte groups tell tools/anime.py what to leave unshaded: 1 eyes (or jacket), 2 visor, 3 gun.
+            if p.finish == .Glow { m = bloodshot.Material3D { albedo: bloodshot.v3(0.95, 0.20, 0.42), matte_group: 1u8 }; grow = 1.035 }
+            else if p.finish == .Glass { m = bloodshot.Material3D { albedo: bloodshot.v3(0.02, 0.01, 0.016), matte_group: 2u8 } }
+            else if p.finish == .Film { m = bloodshot.Material3D { albedo: bloodshot.v3(0.8, 0.8, 0.8), matte_group: 1u8 } }
+        }
         if p.soft is .Some(k) {
             if first { s.dynamic_instance(r.softs[k].dyn, bend_soft(r.softs[k], world.view_of()), 0u64, root, m) } else { s.instance(r.softs[k].dyn.mesh, root, m) }
-        } else { s.instance(p.mesh, root.compose(world[p.joint]).compose(bloodshot.Transform3D.at(p.at.sub(joint_rest(p.joint)))), m) }
+        } else { s.instance(p.mesh, root.compose(world[p.joint]).compose(bloodshot.Transform3D.at(p.at.sub(joint_rest(p.joint))).scaled(grow, grow, grow)), m) }
         s.set_instance_name(p.name)
     }
     if act.gun is .Some(at) {
         for part in r.gun {
             let steel = part.part.material.clone()
             let m = if part.part.material_name == "magazine" { bloodshot.Material3D { masks: bloodshot.MaterialMasks3D {}, transmission_roughness: 0.16, transparent_shadows: true, ..steel } } else { bloodshot.Material3D { specular_aa: 1.0, ..steel } }
+            if flat { if part.part.material_name == "magazine" { m = bloodshot.Material3D { albedo: bloodshot.v3(0.035, 0.03, 0.04) } }; m.matte_group = 3u8 }
             let place = if (part.name.starts_with("magazine") && !part.name.starts_with("magazine_release") || part.name.starts_with("rounds")) { at.compose(act.mag) } else { at }
             s.instance(part.part.mesh, root.compose(place).compose(part.world), m)
             s.set_instance_name("mpx_${part.name}")
@@ -95,7 +107,7 @@ impl bloodshot.Painter for Studio {
         let far = span * 0.5 / std.f32.tan(fov * std.f32.PI / 360.0)
         let lens = bloodshot.Camera3D { eye: aim.add(bloodshot.v3(0.0, 0.0, far)), target: aim, fov_y_deg: fov, focus_distance: far }
         stage.scene3d.begin(lens, bloodshot.Trace3D {
-            sample_key: .Some(7u64), spp: c.samples, bounces: 8u32, denoise_passes: c.clean, coverage_filter: 0.62, split_glass: true
+            sample_key: .Some(if r.settings.anime == "off" { 7u64 } else { std.f32.floor(sample.t_ns.to_f32() / 1.0e9 * 60.0 + 0.01).to_u64() }), spp: c.samples, bounces: 8u32, denoise_passes: c.clean, coverage_filter: 0.62, split_glass: true
             environment: bloodshot.v3(0.24, 0.235, 0.25), zenith: bloodshot.v3(0.34, 0.34, 0.36), exposure: 1.3
         })
         if !c.bare { stage.scene3d.instance(r.wall, bloodshot.Transform3D.at(bloodshot.v3(0.0, 0.0, 0.0)), bloodshot.Material3D {
@@ -103,11 +115,15 @@ impl bloodshot.Painter for Studio {
         }) }
         let up = bloodshot.v3(0.0, 1.0, 0.0)
         let mid = bloodshot.v3(0.0, 0.95, 0.0)
+        if c.anime != "off" {
+            stage.scene3d.area_light(r.card, bloodshot.v3(-4.6, 7.4, 7.4), mid, up, 0.12, 0.12, bloodshot.v3(1.0, 1.0, 1.0).mul(60000.0))
+        } else {
         stage.scene3d.area_light(r.card, bloodshot.v3(-3.0, 4.6, 6.0), mid, up, 2.6, 1.8, bloodshot.v3(1.0, 0.975, 0.95).mul(560.0))
         stage.scene3d.area_light(r.card, bloodshot.v3(4.5, 2.0, 5.0), mid, up, 2.0, 3.0, bloodshot.v3(0.90, 0.95, 1.0).mul(40.0))
         // Tall strips behind her on both sides draw the long edge highlights that read as painted metal.
         stage.scene3d.area_light(r.card, bloodshot.v3(-4.6, 1.8, -2.6), mid, up, 0.5, 3.6, bloodshot.v3(1.0, 0.95, 0.96).mul(260.0))
         stage.scene3d.area_light(r.card, bloodshot.v3(4.6, 1.8, -2.6), mid, up, 0.5, 3.6, bloodshot.v3(0.92, 0.95, 1.0).mul(260.0))
+        }
         let act = r.act.clone()
         for k in clips() { if c.turn && k.name == c.clip { act = moment(k.name, sample.t_ns.to_f32() / 1.0e9 / k.seconds % 1.0) } }
         if c.turn { figure(mut stage.scene3d, r, act, 0.0, c.yaw, true) } else {
@@ -277,7 +293,7 @@ priv fn film(settings: Settings) -> bloodshot.Scene<Studio> needs { std.tasks.Ta
     let bends: Vec<Vec<f32>> = []
     for k in 0..4 {
         let h = carve(Piece { name: "screw", part: Part.Bolt { kind: k.to_u8() }, finish: .Steel, side: .Centre
-            span: [-5.0, 5.0, -5.0, 5.0, -3.0, 2.6], cell: if settings.light { 0.9 } else { 0.36 }, pivot: [0.0, 0.0, 0.0] }, Settings { light: false, act: settings.act.clone(), clip: settings.clip.clone(), ..settings })?
+            span: [-5.0, 5.0, -5.0, 5.0, -3.0, 2.6], cell: if settings.light { 0.9 } else { 0.36 }, pivot: [0.0, 0.0, 0.0] }, Settings { light: false, act: settings.act.clone(), anime: settings.anime.clone(), clip: settings.clip.clone(), ..settings })?
         // Screw heads stay in sheet space until they are seated.
         for i in 0..h.mesh.positions.len() { h.mesh.positions[i] = h.points[i]; let n = h.mesh.normals[i]; h.mesh.normals[i] = bloodshot.v3(n.x, -n.y, -n.z) }
         bends.push(h.edge.clone()); heads.push(h.mesh.clone())
@@ -299,13 +315,18 @@ priv fn film(settings: Settings) -> bloodshot.Scene<Studio> needs { std.tasks.Ta
         let points = m.positions.clone()
         settle(mut m, [MID_X, GROUND_Y, MID_Z])
         let finish: Finish = if h.ribbed { .Rubber } else { .Salmon }
-        let part: Vec<f32> = []
-        for i in 0..m.uvs.len() { part.push(ramp((m.uvs[i].v - 0.12) / 0.76)); m.uvs[i] = bloodshot.UV3D { u: m.uvs[i].u * 0.4, v: m.uvs[i].v * 1.2 } }
+        let part: Vec<f32> = []; let late: Vec<bool> = []
+        for i in 0..m.uvs.len() {
+            let t = lo(hi((m.uvs[i].v - 0.12) / 0.38, 0.0), 2.0)
+            late.push(t > 1.0); part.push(ramp(if t > 1.0 { t - 1.0 } else { t }))
+            m.uvs[i] = bloodshot.UV3D { u: m.uvs[i].u * 0.4, v: m.uvs[i].v * 1.2 }
+        }
         for side in [LEFT, RIGHT] {
-            let (i, j) = hose_ends(h.name, side)
-            let a = Vec.filled<u8>(points.len(), i.to_u8()); let b = Vec.filled<u8>(points.len(), j.to_u8())
+            let (i, k, j) = hose_ends(h.name, side)
+            let a: Vec<u8> = []; let b: Vec<u8> = []
+            for l in late { a.push((if l { k } else { i }).to_u8()); b.push((if l { j } else { k }).to_u8()) }
             let skin = dress(points.view_of(), edge.view_of(), finish, side == RIGHT)
-            drape(mut g, mut placed, mut softs, "${h.name}_${if side == LEFT { "L" } else { "R" }}", if side == LEFT { m.clone() } else { mirrored(m) }, .Some(skin), finish, a, b, part, settings.keep)?
+            drape(mut g, mut placed, mut softs, "${h.name}_${if side == LEFT { "L" } else { "R" }}", if side == LEFT { m.clone() } else { mirrored(m) }, .Some(skin), finish, a, b, part.clone(), settings.keep)?
         }
     }
     let prints: Vec<bloodshot.Material3D> = []

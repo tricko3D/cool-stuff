@@ -7,7 +7,8 @@ pub struct Clip { pub name: str, pub seconds: f32, pub speed: f32, pub turns: bo
 pub fn clips() -> Vec<Clip> {
     [
         Clip { name: "idle", seconds: 4.0, speed: 0.0, turns: true, heading: 0.0 }
-        Clip { name: "walk", seconds: 0.9, speed: 1.6, turns: true, heading: 0.0 }
+        Clip { name: "walk", seconds: 1.0, speed: 1.45, turns: true, heading: 0.0 }
+        Clip { name: "walk_video", seconds: 1.2, speed: 1.05, turns: true, heading: 0.0 }
         Clip { name: "run", seconds: 0.6333333, speed: 5.0, turns: true, heading: 0.0 }
         Clip { name: "walk_back", seconds: 0.9, speed: 1.05, turns: true, heading: 180.0 }
         Clip { name: "strafe_left", seconds: 0.8, speed: 1.4, turns: true, heading: 90.0 }
@@ -58,14 +59,21 @@ priv fn row(t: [[f32; 14]; 32], phase: f32) -> [f32; 14] {
     out
 }
 /// Set one leg from a row of a stride.
-priv fn step(mut p: Pose, side: u64, r: [f32; 14], out: f32) {
+priv fn step(mut p: Pose, side: u64, r: [f32; 14], out: f32, wide: f32, round: f32) {
     let s: f32 = if side == LEFT { 1.0 } else { -1.0 }
     let knee = p3(s * 0.10, 0.0, 1.0)
-    reach(mut p, side + UPPER_LEG, side + LOWER_LEG, side + FOOT, p3(s * (r[0] + 0.022), r[1], r[2] - 0.012), knee, p3(1.0, 0.0, 0.0), tilt(s * out, r[3], 0.0))
+    reach(mut p, side + UPPER_LEG, side + LOWER_LEG, side + FOOT, p3(s * (r[0] + wide + round), r[1], r[2] - 0.012), knee, p3(1.0, 0.0, 0.0), tilt(s * out, r[3], 0.0))
     p.turn[side + TOES] = tilt(0.0, r[4] - r[3], 0.0)
 }
+/// How far a boot is through its swing: 0 while planted, 1 in the middle of the air, smooth at both ends.
+priv fn mid_swing(phase: f32) -> f32 {
+    let u = (phase - std.f32.floor(phase) - 0.62) / 0.36
+    if u <= 0.0 || u >= 1.0 { return 0.0 }
+    let b = std.f32.sin(u * 3.14159265)
+    b * b
+}
 /// Legs, hips, spine and head of a walk or a run. lean tips her forward, in degrees.
-priv fn stride(t: [[f32; 14]; 32], phase: f32, lean: f32) -> Pose {
+priv fn stride(t: [[f32; 14]; 32], phase: f32, lean: f32, wide: f32, around: f32) -> Pose {
     let p = rest_pose()
     let l = row(t, phase); let r = row(t, phase + 0.5)
     p.shift = p3(l[5], l[6], 0.0)
@@ -76,7 +84,7 @@ priv fn stride(t: [[f32; 14]; 32], phase: f32, lean: f32) -> Pose {
     // Her face stays level and on its path while the chest works underneath.
     p.turn[NECK_J] = tilt(-l[11] * 0.42, -lean * 0.42 - l[12] * 0.4, -l[13] * 0.4)
     p.turn[HEAD] = tilt(-l[11] * 0.42, -lean * 0.42 - l[12] * 0.4, -l[13] * 0.4)
-    step(mut p, LEFT, l, 5.0); step(mut p, RIGHT, r, 5.0)
+    step(mut p, LEFT, l, 5.0, wide, mid_swing(phase) * around); step(mut p, RIGHT, r, 5.0, wide, mid_swing(phase + 0.5) * around)
     p
 }
 /// Ears are light: they lag behind every bob of the head.
@@ -120,16 +128,33 @@ priv fn idle(u: f32) -> Act {
 }
 priv fn walking(u: f32) -> Act {
     let hold = carried(act("ready"))
-    let p = stride(WALK_GAIT, u, 3.0)
+    let p = stride(WALK_GAIT, u, 1.0, -0.006, 0.045)
     let bob = wave(u * 2.0 - 0.18); let side = wave(u + 0.22)
-    loose(mut p, u, 5.0, 2.4)
+    // Her head tips a little toward the standing leg, and chest and shoulders answer the hips late.
+    p.turn[HEAD] = p.turn[HEAD].compose(tilt(0.0, 0.0, 1.8 * wave(u - 0.10)))
+    loose(mut p, u, 7.0, 3.6)
     flop(mut p, 1.0 + 3.0 * wave(u * 2.0 - 0.02), 1.0 * side, -1.0 * side)
     // Lag and weight: the gun dips after each step and swings a little against the chest.
-    shoulder_arms(move p, hold, p3(0.004 * side, 0.006 * bob, 0.002 * bob), tilt(1.6 * side, 1.2 * bob, 1.2 * side))
+    shoulder_arms(move p, hold, p3(0.010 * side, 0.008 * bob, 0.004 * bob), tilt(3.2 * side, 1.8 * bob, 2.6 * wave(u + 0.12)))
+}
+/// The slower walk read from Patrick's video: same gun hold, its own stride and shoulders.
+priv fn strolling(u: f32) -> Act {
+    let hold = carried(act("ready"))
+    let p = stride(WALK_VIDEO_GAIT, u, 3.0, 0.022, 0.0)
+    let bob = wave(u * 2.0 - 0.18); let side = wave(u + 0.22)
+    let l = shoulder_row(u); let r = shoulder_row(u + 0.5)
+    p.turn[LEFT + CLAVICLE] = tilt(-l[0], 0.0, -l[1]); p.turn[RIGHT + CLAVICLE] = tilt(r[0], 0.0, r[1])
+    flop(mut p, 1.0 + 3.0 * wave(u * 2.0 - 0.02), 1.0 * side, -1.0 * side)
+    shoulder_arms(move p, hold, p3(0.004 * side, 0.005 * bob, 0.002 * bob), tilt(1.6 * side, 1.2 * bob, 1.2 * side))
+}
+priv fn shoulder_row(phase: f32) -> [f32; 2] {
+    let u = (phase - std.f32.floor(phase)) * 32.0; let i = std.f32.floor(u).to_u64(); let f = u - i.to_f32()
+    let a = WALK_VIDEO_SHOULDER[i % 32]; let b = WALK_VIDEO_SHOULDER[(i + 1) % 32]
+    [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
 }
 priv fn running(u: f32) -> Act {
     let hold = carried(act("ready"))
-    let p = stride(RUN_GAIT, u, 15.0)
+    let p = stride(RUN_GAIT, u, 15.0, 0.022, 0.0)
     let bob = wave(u * 2.0 + 0.10); let side = wave(u + 0.25)
     loose(mut p, u, 7.0, 3.4)
     flop(mut p, 20.0 + 8.0 * wave(u * 2.0 - 0.05), 3.0 * side, -3.0 * side)
@@ -385,6 +410,7 @@ priv fn patting(t: f32) -> Act {
 /// Her pose at a share of the clip, 0 to 1.
 pub fn moment(name: str, u: f32) -> Act {
     if name == "walk" { return walking(u) }
+    if name == "walk_video" { return strolling(u) }
     if name == "run" { return running(u) }
     if name == "walk_back" { return stepping(u, Step { way: 180.0, face: 0.0, travel: 0.9 * 1.05, down: 0.62, wide: 0.105, low: 0.055, lean: -2.0, land: 20.0, leave: -9.0, rise: 0.05 }) }
     if name == "strafe_left" { return stepping(u, Step { way: 90.0, face: 58.0, travel: 0.8 * 1.4, down: 0.58, wide: 0.125, low: 0.075, lean: 3.0, land: -10.0, leave: 24.0, rise: 0.045 }) }
