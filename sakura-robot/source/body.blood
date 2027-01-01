@@ -5,7 +5,7 @@ namespace bloodshot.sakura
 /// Inset by 8 and grown back in `visor_hole`, which rounds every corner.
 priv const VISOR: [f32; 28] = [250.0, 200.0, 259.0, 212.0, 305.0, 212.0, 314.0, 200.0, 331.0, 194.0, 348.0, 204.0, 354.0, 240.0
     350.0, 280.0, 334.0, 306.0, 304.0, 321.0, 260.0, 321.0, 230.0, 306.0, 214.0, 280.0, 210.0, 240.0]
-priv const VISOR_S: [f32; 18] = [60.0, 170.0, 122.0, 170.0, 143.0, 196.0, 153.0, 222.0, 156.0, 250.0, 153.0, 280.0, 144.0, 308.0, 133.0, 345.0, 60.0, 345.0]
+priv const VISOR_S: [f32; 18] = [60.0, 170.0, 122.0, 170.0, 143.0, 196.0, 153.0, 222.0, 156.0, 250.0, 154.0, 280.0, 152.0, 308.0, 158.0, 345.0, 60.0, 345.0]
 priv const VISOR_L: [f32; 4] = [220.0, 206.0, 234.0, 190.0]
 priv const BROW: [f32; 12] = [246.0, 170.0, 318.0, 170.0, 322.0, 186.0, 309.0, 203.0, 255.0, 203.0, 242.0, 186.0]
 priv const CHIN: [f32; 12] = [262.0, 326.0, 302.0, 326.0, 310.0, 336.0, 306.0, 352.0, 258.0, 352.0, 254.0, 336.0]
@@ -46,6 +46,8 @@ priv fn helmet(x: f32, y: f32, z: f32) -> f32 {
     d
 }
 priv fn visor(x: f32, y: f32, z: f32) -> f32 { both(skull(x, y, z) + 1.5, visor_hole(x, y, z) + 1.0, 2.5) }
+/// Black gasket behind the glass, so the gap around it never shows the pink shell.
+priv fn visor_seal(x: f32, y: f32, z: f32) -> f32 { both(skull(x, y, z) + 3.6, visor_hole(x, y, z) - 1.2, 1.0) }
 priv fn brow_plate(x: f32, y: f32, z: f32) -> f32 { both(both(skull(x, y, z) - 3.4, poly(BROW, x, y), 2.5), z - 190.0, 1.0) }
 priv fn chin_plate(x: f32, y: f32, z: f32) -> f32 {
     both(both(skull(x, y, z) - 4.0, poly(CHIN, x, y), 2.5), z - 185.0, 2.0)
@@ -170,7 +172,6 @@ priv fn chest(x: f32, y: f32, z: f32) -> f32 {
         d = hi(d, lo(-(poly(COLLAR, x, y) - 0.8), form + 6.0))
         d = hi(d, lo(-(poly(STERNUM, x, y) - 0.8), form + 6.0))
         d = groove(d, line([346.0, 400.0, 352.0, 440.0, 344.0, 520.0, 350.0, 575.0], m, y), 1.1, 2.0)
-        d = pocket(d, ball(m - 354.0, y - 556.0, 0.0, 5.5), 2.0)
         d = pocket(d, ball(m - 352.0, y - 392.0, 0.0, 3.0), 2.0)
         d = groove(d, line([346.0, 512.0, 330.0, 506.0, 300.0, 512.0, 282.0, 512.0], m, y), 0.9, 1.6)
         d = groove(d, line([352.0, 440.0, 372.0, 452.0, 384.0, 448.0], m, y), 0.9, 1.6)
@@ -485,7 +486,7 @@ priv fn pull_tab(x: f32, y: f32, z: f32) -> f32 {
 }
 priv fn strap(x: f32, y: f32, z: f32) -> f32 {
     let d = both(boot_form(x, y, z, 4.5), poly(STRAP, z, y), 3.5)
-    both(d, -boot_form(x, y, z, -1.0), 0.5)
+    both(d, -boot_form(x, y, z, 0.8), 2.0)
 }
 priv fn buckle(x: f32, y: f32, z: f32) -> f32 {
     let u = (z - 190.0) * 0.79 + (y - 1324.0) * 0.61

@@ -15,7 +15,7 @@ pub enum Part {
     Phalanx { f: u8, s: u8 }
     FingerJoint { f: u8, s: u8 }
     FingerPad { f: u8 }
-    Spine, Rail, PullTab, Whip, ForePlate, Charm
+    VisorSeal, Spine, Rail, PullTab, Whip, ForePlate, Charm
     Bolt { kind: u8 }
     CoatHem, CoatZip, CoatPocket, CoatCords, SleeveCuff
 }
@@ -91,6 +91,7 @@ impl bloodshot.SdfField for Sculpt {
             .Phalanx { f, s } => phalanx(p, f, s)
             .FingerJoint { f, s } => finger_joint(p, f, s)
             .FingerPad { f } => finger_pad(p, f)
+            .VisorSeal => visor_seal(x, y, z)
             .Spine => spine(x, y, z)
             .Rail => rail(x, y, z)
             .PullTab => pull_tab(x, y, z)
@@ -143,6 +144,7 @@ pub fn pieces() -> Vec<Piece> {
     let out: Vec<Piece> = []
     add(mut out, "helmet", .Helmet, .Pink, .Centre, [196.0, 368.0, 130.0, 352.0, 98.0, 304.0], 1.0, P_HEAD)
     add(mut out, "visor", .Visor, .Glass, .Centre, [205.0, 359.0, 180.0, 336.0, 98.0, 190.0], 1.2, P_HEAD)
+    add(mut out, "visor_seal", .VisorSeal, .Rubber, .Centre, [203.0, 361.0, 178.0, 340.0, 98.0, 192.0], 1.0, P_HEAD)
     add(mut out, "brow_plate", .Brow, .Salmon, .Centre, [236.0, 328.0, 164.0, 208.0, 98.0, 194.0], 0.9, P_HEAD)
     add(mut out, "chin_plate", .Chin, .Pink, .Centre, [248.0, 316.0, 320.0, 358.0, 120.0, 190.0], 0.9, P_HEAD)
     add(mut out, "eyes", .Eyes, .Glow, .Centre, [228.0, 336.0, 226.0, 286.0, 98.0, 184.0], 0.7, P_HEAD)
@@ -180,7 +182,7 @@ pub fn pieces() -> Vec<Piece> {
     add(mut out, "boot_inner", .BootInner, .Dark, .Both, [310.0, 446.0, 1258.0, 1370.0, 84.0, 296.0], 1.2, P_ANKLE)
     add(mut out, "boot_toe", .Toecap, .Coral, .Both, [320.0, 452.0, 1300.0, 1370.0, 82.0, 170.0], 1.0, P_ANKLE)
     add(mut out, "boot_heel", .Heel, .Coral, .Both, [304.0, 442.0, 1280.0, 1370.0, 168.0, 296.0], 1.1, P_ANKLE)
-    add(mut out, "boot_strap", .Strap, .Pale, .Both, [312.0, 446.0, 1280.0, 1350.0, 144.0, 218.0], 1.0, P_ANKLE)
+    add(mut out, "boot_strap", .Strap, .Pale, .Both, [312.0, 446.0, 1280.0, 1350.0, 144.0, 218.0], 0.7, P_ANKLE)
     add(mut out, "boot_buckle", .Buckle, .Coral, .Both, [382.0, 448.0, 1308.0, 1340.0, 174.0, 206.0], 0.7, P_ANKLE)
     add(mut out, "ankle_disc", .AnkleDisc, .Steel, .Both, [322.0, 424.0, 1278.0, 1328.0, 206.0, 256.0], 0.9, P_ANKLE)
     add(mut out, "boot_cuff", .BootCuff, .Coral, .Both, [326.0, 424.0, 1236.0, 1288.0, 176.0, 286.0], 1.0, P_KNEE)
