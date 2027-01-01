@@ -193,7 +193,7 @@ pub fn Build.fill(mut b: Build, l: Larder, k: Veg, w: f32, d: f32, y: f32, pile:
             let z = ((j.to_f32() + 0.5) / nz.to_f32() - 0.5) * (d - inset * sz) + b.span(-0.12, 0.12) * sz
             let dome = pile * (1.0 - 0.6 * ramp(fabs(x) / (w * 0.5))) * (1.0 - 0.4 * ramp(fabs(z) / (d * 0.5)))
             let lift = y + dome + layer.to_f32() * (if sx < 0.05 { 0.026 } else { 0.044 })
-            let turn = if lying { b.span(-0.5, 0.5) * (if k == .Leek { 0.3 } else { 0.7 }) + (if b.rand() < 0.12 { 2.6 } else { 0.0 }) } else { b.rand() * TAU }
+            let turn = if lying { b.span(-0.5, 0.5) * (if k == .Leek { 0.3 } else { 0.7 }) + (if b.rand() < 0.12 && k != .Leek && k != .Choy { 2.6 } else { 0.0 }) } else { b.rand() * TAU }
             let tip = b.span(-0.16, 0.16)
             let pick = at * 3 + (b.rand() * 2.99).to_u64()
             b.merge(l.made[pick], bloodshot.Transform3D.at(p3(x, lift, z + (if leafy_end { if d < 0.5 { 0.01 } else if k == .Leek { 0.10 } else { 0.06 } } else { 0.0 }))).yaw(turn + (if leafy_end { PI } else { 0.0 })).pitch(tip - (if lying { 0.16 } else { 0.0 })))

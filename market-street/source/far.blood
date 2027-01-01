@@ -69,7 +69,7 @@ pub fn Build.terrace_rock(mut b: Build, w: f32, h: f32) {
     for t in 0..4 {
         let k = h * (0.34 - 0.05 * t.to_f32()); let ox = b.span(-0.12, 0.12) * w
         b.slab(p3(ox, y + k * 0.5, 0.0), p3(s, k, s * 0.8))
-        for i in 0..7 { let f = (i.to_f32() + 0.5) / 7.0 - 0.5; b.slab(p3(ox + f * s, y + k * 0.5, s * 0.40), p3(s * 0.05, k * 1.02, s * 0.06)) }
+        for i in 0..7 { let f = (i.to_f32() + 0.5) / 7.0 - 0.5; b.slab(p3(ox + f * s, y + k * 0.5, 0.0), p3(s * 0.05, k * 1.02, s * 0.86)); b.slab(p3(ox, y + k * 0.5, f * s * 0.8), p3(s * 1.05, k * 1.02, s * 0.04)); b.slab(p3(ox, y + k * (i.to_f32() + 0.5) / 7.0, 0.0), p3(s * 1.03, k * 0.03, s * 0.83)) }
         for _ in 0..9 { b.slab(p3(ox + b.span(-0.45, 0.45) * s, y + k * b.span(0.2, 0.85), s * 0.40), p3(s * b.span(0.03, 0.08), k * b.span(0.10, 0.3), s * 0.05)) }
         for i in 0..90 { let u = b.span(-0.5, 0.5); let r = w * b.span(0.012, 0.034); let z = if i % 2 == 0 { s * 0.4 } else { b.span(-0.2, 0.4) * s }
             b.clump(p3(ox + u * s, y + k + r * 0.5, z), p3(r * 1.5, r * b.span(0.8, 1.5), r * 1.2)); if i % 3 == 0 { b.clump(p3(ox + u * s, y + k - r, s * 0.41), p3(r, r * 1.8, r * 0.5)) } }
