@@ -1,0 +1,267 @@
+/// Sakura: a pink sakura robot with antenna fins and a clear hooded jacket. Unposed model study.
+/// view=sheet photographs front, three-quarter, side and back on the framing of reference sheet 02.
+/// view=turn photographs one figure: try --set view=turn --set yaw=35 --set zoom=3 --set aim_y=1.5.
+namespace bloodshot.sakura
+
+@derive(Copy)
+priv struct Settings { turn: bool, bare: bool, light: bool, fine: bool, yaw: f32, zoom: f32, aim_x: f32, aim_y: f32, coat: bool, solid: bool, lines: bool, clean: u32, samples: u32 }
+
+priv fn controls(mut params: bloodshot.FilmParams) -> Settings fails { bloodshot.Error } {
+    let view = params.choice(bloodshot.ChoiceParam { name: "view", initial: "sheet", choices: ["sheet", "turn", "model"], domain: .Camera
+        help: "sheet shows four views on the framing of reference sheet 02, turn shows one figure, model is the figure alone for --export-glb" })?
+    let yaw = params.float(bloodshot.FloatParam { name: "yaw", domain: .Camera, initial: 0.0, min: -360.0, max: 360.0
+        help: "Turn of the figure in degrees. 35 is the three-quarter view, -90 her left side, 180 the back" })?
+    let zoom = params.float(bloodshot.FloatParam { name: "zoom", domain: .Camera, initial: 1.0, min: 0.5, max: 20.0
+        help: "Magnification about the aim point" })?
+    let aim_x = params.float(bloodshot.FloatParam { name: "aim_x", domain: .Camera, initial: 0.0, min: -2.0, max: 2.0
+        help: "Aim point across the frame in metres" })?
+    let aim_y = params.float(bloodshot.FloatParam { name: "aim_y", domain: .Camera, initial: 0.9, min: -1.0, max: 3.0
+        help: "Aim point height in metres" })?
+    let coat = params.choice(bloodshot.ChoiceParam { name: "jacket", initial: "on", choices: ["on", "off", "solid", "lines"], domain: .Look
+        help: "off removes the clear jacket, solid makes it opaque to read its shape, lines is off without the glowing eyes for ink passes" })?
+    let samples = params.float(bloodshot.FloatParam { name: "samples", domain: .Look, initial: 32.0, min: 1.0, max: 2048.0
+        help: "Light paths traced per pixel" })?
+    let clean = params.float(bloodshot.FloatParam { name: "denoise", domain: .Look, initial: 2.0, min: 0.0, max: 6.0
+        help: "Denoiser passes. Use 0 with many samples for the cleanest film" })?
+    let detail = params.choice(bloodshot.ChoiceParam { name: "detail", initial: "full", choices: ["full", "draft", "light"], domain: .Look
+        help: "draft meshes coarser for quick looks, light decimates every part for export and real-time previews" })?
+    Settings { turn: view != "sheet", bare: view == "model", light: detail == "light", fine: detail == "full", yaw: yaw.to_f32(), zoom: zoom.to_f32(), aim_x: aim_x.to_f32(), aim_y: aim_y.to_f32()
+        coat: coat == "on" || coat == "solid", lines: coat == "lines", solid: coat == "solid", clean: clean.to_u32(), samples: samples.to_u32() }
+}
+
+priv struct Placed { name: str, mesh: bloodshot.MeshId, at: bloodshot.V3, finish: Finish, print: Option<u64> }
+
+pub struct Studio {
+    priv settings: Settings
+    priv placed: Vec<Placed>
+    priv looks: Vec<bloodshot.Material3D>
+    priv prints: Vec<bloodshot.Material3D>
+    priv card: bloodshot.MeshId
+    priv wall: bloodshot.MeshId
+}
+
+priv const FINISHES: [Finish; 12] = [.Pink, .Salmon, .Coral, .Pale, .Dark, .Steel, .Glass, .Glow, .Rubber, .Paper, .Film, .Piping]
+priv fn look(r: Studio, f: Finish) -> bloodshot.Material3D {
+    for i in 0..FINISHES.len { if FINISHES[i] == f { return r.looks[i].clone() } }
+    r.looks[0].clone()
+}
+
+priv fn figure(mut s: bloodshot.Scene3D, r: Studio, x: f32, yaw: f32) {
+    let root = bloodshot.Transform3D.at(bloodshot.v3(x, 0.0, 0.0)).yaw(yaw * std.f32.PI / 180.0)
+    for p in r.placed {
+        if !r.settings.coat && (p.finish == .Film || p.finish == .Piping) { continue }
+        if r.settings.lines && p.finish == .Glow { continue }
+        s.instance(p.mesh, root.compose(bloodshot.Transform3D.at(p.at)), if p.print is .Some(k) { r.prints[k].clone() }
+            else if r.settings.solid && p.finish == .Film { bloodshot.Material3D { albedo: bloodshot.v3(0.8, 0.8, 0.8) } } else { look(r, p.finish) })
+        s.set_instance_name(p.name)
+    }
+}
+
+priv fn sheet_x(px: f32) -> f32 { (px - 1344.0) * UNIT }
+
+impl bloodshot.Painter for Studio {
+    fn draw(r: Studio, _sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+        view.stack("studio", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v => () }
+        let c = r.settings
+        // Sheet 02 is 1344 x 756 pixels, two units each. Its middle sits 682 units above the ground line.
+        let tall = 1512.0 * UNIT
+        let aim = if c.turn { bloodshot.v3(c.aim_x, c.aim_y, 0.0) } else { bloodshot.v3(0.0, 686.0 * UNIT, 0.0) }
+        let span = if c.turn { tall / c.zoom } else { tall }
+        let fov: f32 = 7.0
+        let far = span * 0.5 / std.f32.tan(fov * std.f32.PI / 360.0)
+        let lens = bloodshot.Camera3D { eye: aim.add(bloodshot.v3(0.0, 0.0, far)), target: aim, fov_y_deg: fov, focus_distance: far }
+        stage.scene3d.begin(lens, bloodshot.Trace3D {
+            sample_key: .Some(7u64), spp: c.samples, bounces: 8u32, denoise_passes: c.clean, coverage_filter: 0.62, split_glass: true
+            environment: bloodshot.v3(0.24, 0.235, 0.25), zenith: bloodshot.v3(0.34, 0.34, 0.36), exposure: 1.3
+        })
+        if !c.bare { stage.scene3d.instance(r.wall, bloodshot.Transform3D.at(bloodshot.v3(0.0, 0.0, 0.0)), bloodshot.Material3D {
+            albedo: bloodshot.v3(0.8, 0.8, 0.8), roughness: 0.95
+        }) }
+        let up = bloodshot.v3(0.0, 1.0, 0.0)
+        let mid = bloodshot.v3(0.0, 0.95, 0.0)
+        stage.scene3d.area_light(r.card, bloodshot.v3(-3.0, 4.6, 6.0), mid, up, 2.6, 1.8, bloodshot.v3(1.0, 0.975, 0.95).mul(560.0))
+        stage.scene3d.area_light(r.card, bloodshot.v3(4.5, 2.0, 5.0), mid, up, 2.0, 3.0, bloodshot.v3(0.90, 0.95, 1.0).mul(40.0))
+        // Tall strips behind her on both sides draw the long edge highlights that read as painted metal.
+        stage.scene3d.area_light(r.card, bloodshot.v3(-4.6, 1.8, -2.6), mid, up, 0.5, 3.6, bloodshot.v3(1.0, 0.95, 0.96).mul(260.0))
+        stage.scene3d.area_light(r.card, bloodshot.v3(4.6, 1.8, -2.6), mid, up, 0.5, 3.6, bloodshot.v3(0.92, 0.95, 1.0).mul(260.0))
+        if c.turn { figure(mut stage.scene3d, r, 0.0, c.yaw) } else {
+            figure(mut stage.scene3d, r, sheet_x(342.0), 0.0)
+            figure(mut stage.scene3d, r, sheet_x(1028.0), 35.0)
+            figure(mut stage.scene3d, r, sheet_x(1685.0), -90.0)
+            figure(mut stage.scene3d, r, sheet_x(2348.0), 180.0)
+        }
+        stage.set_cinema_grade(bloodshot.gpu.CinemaGrade.studio_neutral())
+    }
+}
+
+priv fn cells(a: f32, z: f32, cell: f32) -> u32 { std.f32.ceil((z - a) / cell).to_u32() }
+
+/// A piece in metres about its pivot, with its sheet-space points and how sharply each one bends.
+priv struct Carved { mesh: bloodshot.Mesh3D, points: Vec<bloodshot.V3>, edge: Vec<f32> }
+
+/// Move sheet-space vertices to metres and centre them on the pivot.
+priv fn settle(mut m: bloodshot.Mesh3D, pivot: [f32; 3]) {
+    let o = to_world(pivot[0], pivot[1], pivot[2])
+    for i in 0..m.positions.len() {
+        let q = m.positions[i]; let k = m.normals[i]
+        m.positions[i] = to_world(q.x, q.y, q.z).sub(o)
+        m.normals[i] = bloodshot.v3(k.x, -k.y, -k.z)
+    }
+}
+priv fn carve(p: Piece, settings: Settings) -> Carved needs { std.tasks.Tasks } fails { bloodshot.Error } {
+    let b = p.span
+    let cell = if settings.fine { p.cell * 0.72 } else { p.cell }
+    let grid = bloodshot.SdfGrid {
+        min: bloodshot.v3(b[0], b[2], b[4]), max: bloodshot.v3(b[1], b[3], b[5])
+        nx: cells(b[0], b[1], cell), ny: cells(b[2], b[3], cell), nz: cells(b[4], b[5], cell), lipschitz: 2.2
+    }
+    let field = Sculpt { part: p.part }
+    let made = bloodshot.sdf_mesh_field_par(field, grid, 0u32)?
+    if made.mesh.indices.len() == 0 { fail bloodshot.err(bloodshot.ErrorKind.Verify, "sakura: ${p.name} is empty") }
+    let m = made.mesh.clone()
+    if settings.light {
+        let budget = ((m.indices.len() / 3) / 14).to_u32()
+        m = m.decimated(bloodshot.DecimateSpec { target_tris: if budget < 250u32 { 250u32 } else { budget }, crease_deg: 32.0 })
+    }
+    bloodshot.sdf_recompute_normals(mut m, field, 0.35)
+    let points = m.positions.clone()
+    let edge = edges_of(field, points.view_of())
+    settle(mut m, p.pivot)
+    Carved { mesh: move m, points: move points, edge: move edge }
+}
+/// Paint a carved piece and hang it on the figure, once per side it lives on.
+priv fn hang(mut g: bloodshot.Geometry3D, mut placed: Vec<Placed>, name: str, c: Carved, finish: Finish, side: Side, pivot: [f32; 3]) needs { std.tasks.Tasks } fails { bloodshot.Error } {
+    let o = to_world(pivot[0], pivot[1], pivot[2])
+    if side == .Both || side == .RightOnly {
+        let m = mirrored(c.mesh)
+        let id = if layered(finish) { g.painted_mesh(move m, dress(c.points.view_of(), c.edge.view_of(), finish, true).view_of())? } else { g.add(move m) }
+        placed.push(Placed { name: "${name}_R", mesh: id, at: bloodshot.v3(-o.x, o.y, o.z), finish, print: .None })
+    }
+    if side != .RightOnly {
+        let m = c.mesh.clone()
+        let id = if layered(finish) { g.painted_mesh(move m, dress(c.points.view_of(), c.edge.view_of(), finish, false).view_of())? } else { g.add(move m) }
+        placed.push(Placed { name: if side == .Centre { name.clone() } else { "${name}_L" }, mesh: id, at: o, finish, print: .None })
+    }
+}
+/// Every screw that belongs to one piece, as one mesh.
+priv fn fasten(p: Piece, all: [Screw], heads: [bloodshot.Mesh3D], bends: [Vec<f32>]) -> Option<Carved> needs { std.sys.Stdio } {
+    let m = bloodshot.Mesh3D {}
+    let edge: Vec<f32> = []
+    let f = Sculpt { part: p.part }
+    for i in 0..all.len {
+        let s = all[i]
+        if s.part != p.part { continue }
+        let kind = s.kind.to_u64()
+        if seat(mut m, heads[kind], f, s, i.to_f32() * 1.7) { for e in bends[kind] { edge.push(e) } }
+        else { std.sys.Stdio.eprintln("sakura: a screw at ${s.a}, ${s.b} misses ${p.name}") }
+    }
+    if m.positions.len() == 0 { return .None }
+    let points = m.positions.clone()
+    settle(mut m, p.pivot)
+    .Some(Carved { mesh: move m, points: move points, edge: move edge })
+}
+priv fn mirrored(m: bloodshot.Mesh3D) -> bloodshot.Mesh3D {
+    let out = m.clone()
+    for i in 0..out.positions.len() {
+        let q = out.positions[i]; let k = out.normals[i]
+        out.positions[i] = bloodshot.v3(-q.x, q.y, q.z)
+        out.normals[i] = bloodshot.v3(-k.x, k.y, k.z)
+    }
+    let t = 0
+    while t < out.indices.len() { let a = out.indices[t]; out.indices[t] = out.indices[t + 1]; out.indices[t + 1] = a; t += 3 }
+    out
+}
+
+priv fn film(settings: Settings) -> bloodshot.Scene<Studio> needs { std.tasks.Tasks, std.sys.Stdio, bloodshot.TextHost } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let suit = wardrobe(mut g)?
+    let looks: Vec<bloodshot.Material3D> = []
+    for f in FINISHES { looks.push(material(f, suit)) }
+    let placed: Vec<Placed> = []
+    let tris: u64 = 0
+    let heads: Vec<bloodshot.Mesh3D> = []
+    let bends: Vec<Vec<f32>> = []
+    for k in 0..4 {
+        let h = carve(Piece { name: "screw", part: Part.Bolt { kind: k.to_u8() }, finish: .Steel, side: .Centre
+            span: [-5.0, 5.0, -5.0, 5.0, -3.0, 2.6], cell: if settings.light { 0.9 } else { 0.36 }, pivot: [0.0, 0.0, 0.0] }, Settings { light: false, ..settings })?
+        // Screw heads stay in sheet space until they are seated.
+        for i in 0..h.mesh.positions.len() { h.mesh.positions[i] = h.points[i]; let n = h.mesh.normals[i]; h.mesh.normals[i] = bloodshot.v3(n.x, -n.y, -n.z) }
+        bends.push(h.edge.clone()); heads.push(h.mesh.clone())
+    }
+    let fixings = screws()
+    for p in pieces() {
+        let c = carve(p, settings)?
+        tris += c.mesh.indices.len() / 3
+        hang(mut g, mut placed, p.name, c, p.finish, p.side, p.pivot)?
+        if fasten(p, fixings.view_of(), heads.view_of(), bends.view_of()) is .Some(s) {
+            tris += s.mesh.indices.len() / 3
+            hang(mut g, mut placed, "${p.name}_screws", s, .Steel, p.side, p.pivot)?
+        }
+    }
+    for h in hoses() {
+        let edge: Vec<f32> = []
+        let m = hose_mesh(h, mut edge)
+        let points = m.positions.clone()
+        settle(mut m, h.pivot)
+        hang(mut g, mut placed, h.name, Carved { mesh: move m, points: move points, edge: move edge }, if h.ribbed { .Rubber } else { .Salmon }, h.side, h.pivot)?
+    }
+    let prints: Vec<bloodshot.Material3D> = []
+    for d in decals() {
+        let m = decal_mesh(d)
+        if m.indices.len() == 0 { std.sys.Stdio.eprintln("sakura: marking ${d.name} misses"); continue }
+        let pivot = d.pivot
+        if d.flip { pivot[0] = 2.0 * MID_X - pivot[0] }
+        settle(mut m, pivot)
+        placed.push(Placed { name: "mark_${d.name}", mesh: g.add(move m), at: to_world(pivot[0], pivot[1], pivot[2]), finish: .Paper, print: .Some(prints.len()) })
+        prints.push(print_art(mut g, d, 50u32 + prints.len().to_u32())?)
+    }
+    let zero = bloodshot.v3(0.0, 0.0, 0.0)
+    placed.push(Placed { name: "coat_body", mesh: g.add(coat_body()), at: zero, finish: .Film, print: .None })
+    placed.push(Placed { name: "coat_hood", mesh: g.add(hood()), at: zero, finish: .Film, print: .None })
+    let rim = hood_rim()
+    let rim_points: Vec<bloodshot.V3> = []
+    for q in rim.positions { rim_points.push(bloodshot.v3(q.x / UNIT + MID_X, GROUND_Y - q.y / UNIT, MID_Z - q.z / UNIT)) }
+    let rim_edge = Vec.filled<f32>(rim_points.len(), 0.1)
+    let rim_id = g.painted_mesh(move rim, dress(rim_points.view_of(), rim_edge.view_of(), .Piping, false).view_of())?
+    placed.push(Placed { name: "coat_hood_rim", mesh: rim_id, at: zero, finish: .Piping, print: .None })
+    let sleeve = coat_sleeve()
+    placed.push(Placed { name: "coat_sleeve_R", mesh: g.add(mirrored(sleeve)), at: zero, finish: .Film, print: .None })
+    placed.push(Placed { name: "coat_sleeve_L", mesh: g.add(move sleeve), at: zero, finish: .Film, print: .None })
+    std.sys.Stdio.eprintln("sakura: ${placed.len()} pieces, $tris triangles before mirroring")
+    let studio = Studio {
+        settings, placed: move placed, looks: move looks, prints: move prints
+        card: g.add(bloodshot.Mesh3D.panel())
+        wall: g.add(bloodshot.Mesh3D.cyclorama(40.0, 12.0, -9.0, 4.0, 14.0))
+    }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Hold")
+    seq.seek(bloodshot.ms(1000))
+    bloodshot.Scene<Studio> {
+        title: "Sakura", duration_ns: bloodshot.ms(1000), rig: move studio, geometry: move g
+        spec: bloodshot.CanvasSpec.hd1080p60(), tl: seq.compile_timeline()?, audio: []
+    }
+}
+
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock, std.tasks.Tasks,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        let settings = controls(mut params)?
+        let .Some(options) = params.finish()? else { return 0u8 }
+        bloodshot.run_scene_cli(film(settings)?, options)
+    } catch {
+        e => {
+            std.sys.Stdio.eprintln("bloodshot error [${e.kind}]: ${e.detail}")
+            1u8
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost, std.tasks.PoolTasks } {
+        run(std.os.args())
+    }
+}

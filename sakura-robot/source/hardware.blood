@@ -1,0 +1,294 @@
+/// Procedural clutter: screws and rivets seated on the surface by ray, hoses, the hip charm,
+/// and the decal patches that wrap onto the armour.
+namespace bloodshot.sakura
+
+/// Which way a feature is thrown at the model: from the front, the back, her left side or her right side.
+@derive(Copy, Eq)
+pub enum View { Front, Back, Left, Right }
+
+// ---------------------------------------------------------------- screws
+/// Screw heads in their own space, outward along -z: 0 hex socket, 1 slotted, 2 rivet, 3 jack socket.
+priv fn bolt(x: f32, y: f32, z: f32, kind: u8) -> f32 {
+    let r = std.f32.hypot(x, y)
+    if kind == 2u8 { return both(ball(x, y, z - 1.6, 2.9), r - 2.3, 0.3) }
+    if kind == 3u8 {
+        let body = both(r - 4.2, hi(-1.9 - z, z - 2.0), 0.6)
+        body = groove(body, fabs(r - 3.1), 0.35, 0.5)
+        return lo(hi(body, -hi(r - 2.0, -2.5 - z)), r - 0.6 + hi(0.0, fabs(z) - 1.4))
+    }
+    // Countersunk washer with the head standing inside it.
+    let washer = both(hi(r - 3.9, 2.9 - r), hi(-0.9 - z, z - 2.0), 0.4)
+    let head = both(r - 2.6, hi(-1.1 - z, z - 2.0), 0.5)
+    let drive = if kind == 1u8 { fabs(x * 0.8 + y * 0.6) - 0.45 } else {
+        let a = fabs(x); let b = fabs(y)
+        hi(a * 0.866 + b * 0.5, b) - 1.25
+    }
+    lo(washer, hi(head, -hi(drive, -2.0 - z)))
+}
+
+@derive(Copy)
+pub struct Screw { pub part: Part, pub view: View, pub a: f32, pub b: f32, pub kind: u8, pub size: f32 }
+
+priv fn put(mut out: Vec<Screw>, part: Part, view: View, kind: u8, size: f32, at: [f32]) {
+    for i in 0..at.len() / 2 { out.push(Screw { part, view, a: at[i * 2], b: at[i * 2 + 1], kind, size }) }
+}
+/// On centre parts: the same spots on both sides of her middle.
+priv fn pair(mut out: Vec<Screw>, part: Part, view: View, kind: u8, size: f32, at: [f32]) {
+    put(mut out, part, view, kind, size, at)
+    for i in 0..at.len() / 2 { out.push(Screw { part, view, a: 2.0 * MID_X - at[i * 2], b: at[i * 2 + 1], kind, size }) }
+}
+
+/// Front and back spots are x, y. Side spots are z, y.
+pub fn screws() -> Vec<Screw> {
+    let o: Vec<Screw> = []
+    pair(mut o, .Helmet, .Front, 0u8, 0.8, [326.0, 178.0, 300.0, 156.0])
+    pair(mut o, .Helmet, .Back, 0u8, 0.8, [318.0, 176.0, 344.0, 262.0, 322.0, 292.0])
+    put(mut o, .Helmet, .Left, 1u8, 0.8, [166.0, 262.0, 172.0, 232.0, 208.0, 312.0])
+    put(mut o, .Helmet, .Right, 1u8, 0.8, [166.0, 262.0, 172.0, 232.0, 208.0, 312.0])
+    pair(mut o, .Brow, .Front, 0u8, 0.75, [310.0, 180.0])
+    pair(mut o, .Chin, .Front, 1u8, 0.65, [298.0, 338.0])
+    put(mut o, .EarRing, .Left, 0u8, 0.7, [218.0, 212.5, 255.5, 250.0, 218.0, 287.5, 180.5, 250.0])
+    put(mut o, .FinShoe, .Front, 0u8, 0.8, [338.0, 168.0])
+    put(mut o, .Fin, .Left, 0u8, 0.7, [220.0, 140.0, 234.0, 142.0, 262.0, 58.0])
+    pair(mut o, .Chest, .Front, 0u8, 1.0, [338.0, 412.0, 338.0, 560.0, 366.0, 470.0])
+    pair(mut o, .Chest, .Back, 0u8, 1.0, [324.0, 434.0, 346.0, 416.0, 364.0, 474.0, 328.0, 492.0, 350.0, 562.0, 306.0, 424.0])
+    pair(mut o, .Collar, .Front, 1u8, 0.8, [330.0, 396.0, 296.0, 420.0])
+    pair(mut o, .Sternum, .Front, 0u8, 0.8, [308.0, 540.0])
+    pair(mut o, .Spine, .Back, 1u8, 0.7, [291.0, 526.0])
+    pair(mut o, .Pelvis, .Front, 0u8, 0.95, [300.0, 706.0, 366.0, 684.0, 300.0, 766.0])
+    pair(mut o, .Pelvis, .Back, 0u8, 0.95, [318.0, 678.0, 372.0, 664.0, 344.0, 712.0, 296.0, 708.0])
+    put(mut o, .HipChip, .Front, 1u8, 0.6, [329.0, 684.0])
+    put(mut o, .Thigh, .Front, 0u8, 0.95, [404.0, 768.0, 316.0, 866.0, 322.0, 958.0, 396.0, 946.0])
+    put(mut o, .Thigh, .Back, 0u8, 0.95, [404.0, 770.0, 318.0, 864.0, 332.0, 972.0, 384.0, 972.0])
+    put(mut o, .Thigh, .Left, 0u8, 0.95, [172.0, 786.0, 240.0, 786.0, 222.0, 968.0, 166.0, 968.0, 238.0, 858.0])
+    put(mut o, .KneeChip, .Front, 1u8, 0.65, [344.0, 948.0, 372.0, 948.0])
+    put(mut o, .Kneecap, .Front, 0u8, 0.8, [359.0, 1048.0])
+    put(mut o, .KneeDisc, .Left, 2u8, 0.9, [219.0, 989.0, 238.0, 1008.0, 219.0, 1027.0, 200.0, 1008.0])
+    put(mut o, .Shin, .Front, 0u8, 0.9, [340.0, 1106.0, 394.0, 1106.0, 352.0, 1196.0, 384.0, 1196.0])
+    put(mut o, .Shin, .Left, 0u8, 0.9, [206.0, 1150.0, 222.0, 1216.0, 246.0, 1216.0])
+    put(mut o, .Calf, .Left, 1u8, 0.8, [238.0, 1142.0, 266.0, 1066.0])
+    put(mut o, .Calf, .Back, 0u8, 0.9, [338.0, 1078.0, 390.0, 1078.0, 346.0, 1122.0, 382.0, 1122.0])
+    put(mut o, .Toecap, .Left, 2u8, 0.9, [110.0, 1356.0, 126.0, 1355.0, 142.0, 1355.0])
+    put(mut o, .Heel, .Left, 2u8, 0.9, [256.0, 1336.0, 272.0, 1334.0, 212.0, 1338.0])
+    put(mut o, .BootGuard, .Front, 1u8, 0.8, [352.0, 1258.0, 398.0, 1258.0])
+    put(mut o, .BootCuff, .Left, 2u8, 1.0, [240.0, 1252.0, 262.0, 1252.0])
+    put(mut o, .AnkleDisc, .Left, 2u8, 0.8, [231.0, 1286.0, 248.0, 1303.0, 231.0, 1320.0, 214.0, 1303.0])
+    put(mut o, .HatchDoor, .Left, 0u8, 0.65, [156.0, 796.0, 156.0, 900.0, 208.0, 796.0, 208.0, 900.0])
+    put(mut o, .Rail, .Left, 0u8, 0.7, [198.0, 820.0, 198.0, 875.0])
+    put(mut o, .Pauldron, .Left, 0u8, 1.0, [212.0, 420.0, 274.0, 420.0, 244.0, 404.0, 234.0, 488.0, 256.0, 488.0])
+    put(mut o, .UpperArm, .Left, 0u8, 0.9, [222.0, 546.0, 266.0, 544.0])
+    put(mut o, .UpperArm, .Front, 1u8, 0.8, [424.0, 536.0])
+    put(mut o, .ArmBand, .Left, 1u8, 0.8, [244.0, 496.0])
+    put(mut o, .ElbowDisc, .Left, 2u8, 0.8, [249.0, 564.5, 265.5, 581.0, 249.0, 597.5, 232.5, 581.0])
+    put(mut o, .ForePlate, .Left, 0u8, 0.75, [237.0, 627.0, 236.0, 666.0])
+    put(mut o, .Forearm, .Left, 0u8, 0.85, [204.0, 656.0, 246.0, 700.0, 198.0, 728.0])
+    put(mut o, .Forearm, .Front, 0u8, 0.85, [472.0, 640.0, 494.0, 672.0])
+    put(mut o, .HandBack, .Left, 0u8, 0.7, [180.0, 778.0, 218.0, 778.0])
+    o
+}
+
+// ---------------------------------------------------------------- throwing things at the surface
+@inline priv fn probe(f: Sculpt, p: bloodshot.V3, flip: bool) -> f32 {
+    if flip { f.dist(bloodshot.v3(2.0 * MID_X - p.x, p.y, p.z)) } else { f.dist(p) }
+}
+/// Ray start, ray direction, and the sheet directions that read as right and down from there.
+priv fn aim(view: View, a: f32, b: f32) -> (bloodshot.V3, bloodshot.V3, bloodshot.V3) {
+    match view {
+        .Front => (bloodshot.v3(a, b, 40.0), bloodshot.v3(0.0, 0.0, 1.0), bloodshot.v3(1.0, 0.0, 0.0))
+        .Back => (bloodshot.v3(a, b, 340.0), bloodshot.v3(0.0, 0.0, -1.0), bloodshot.v3(-1.0, 0.0, 0.0))
+        .Left => (bloodshot.v3(590.0, b, a), bloodshot.v3(-1.0, 0.0, 0.0), bloodshot.v3(0.0, 0.0, 1.0))
+        .Right => (bloodshot.v3(-26.0, b, a), bloodshot.v3(1.0, 0.0, 0.0), bloodshot.v3(0.0, 0.0, -1.0))
+    }
+}
+priv fn cast(f: Sculpt, o: bloodshot.V3, d: bloodshot.V3, flip: bool) -> Option<bloodshot.V3> {
+    let t: f32 = 0.0
+    for _ in 0..400 {
+        let p = o.add(d.mul(t))
+        let s = probe(f, p, flip)
+        if s < 0.04 { return .Some(p) }
+        t += hi(s * 0.4, 0.05)
+        if t > 420.0 { return .None }
+    }
+    .None
+}
+priv fn slope(f: Sculpt, p: bloodshot.V3, flip: bool, h: f32) -> bloodshot.V3 {
+    let g = bloodshot.v3(
+        probe(f, bloodshot.v3(p.x + h, p.y, p.z), flip) - probe(f, bloodshot.v3(p.x - h, p.y, p.z), flip)
+        probe(f, bloodshot.v3(p.x, p.y + h, p.z), flip) - probe(f, bloodshot.v3(p.x, p.y - h, p.z), flip)
+        probe(f, bloodshot.v3(p.x, p.y, p.z + h), flip) - probe(f, bloodshot.v3(p.x, p.y, p.z - h), flip))
+    let n = g.length()
+    if n < 1.0e-6 { bloodshot.v3(0.0, -1.0, 0.0) } else { g.mul(1.0 / n) }
+}
+
+/// Seat a screw: append its head to m in sheet space, turned to the surface normal.
+priv fn seat(mut m: bloodshot.Mesh3D, head: bloodshot.Mesh3D, f: Sculpt, s: Screw, turn: f32) -> bool {
+    let (o, d, r) = aim(s.view, s.a, s.b)
+    let .Some(p) = cast(f, o, d, false) else { return false }
+    let n = slope(f, p, false, 2.5)
+    let side = r.sub(n.mul(r.dot(n))).unit()
+    let up = n.cross(side)
+    let (sn, cs) = std.f32.sin_cos(turn)
+    let u = side.mul(cs).add(up.mul(sn)); let v = up.mul(cs).sub(side.mul(sn))
+    let base = m.positions.len().to_u32()
+    for i in 0..head.positions.len() {
+        let q = head.positions[i].mul(s.size); let k = head.normals[i]
+        m.positions.push(p.add(u.mul(q.x)).add(v.mul(q.y)).sub(n.mul(q.z)))
+        m.normals.push(u.mul(k.x).add(v.mul(k.y)).sub(n.mul(k.z)))
+        m.uvs.push(bloodshot.UV3D { u: 0.0, v: 0.0 })
+    }
+    for i in head.indices { m.indices.push(base + i) }
+    true
+}
+
+// ---------------------------------------------------------------- hoses
+pub struct Hose { pub name: str, pub path: Vec<f32>, pub r: f32, pub ribbed: bool, pub side: Side, pub pivot: [f32; 3] }
+
+priv fn hose(mut out: Vec<Hose>, name: str, r: f32, ribbed: bool, side: Side, pivot: [f32; 3], path: [f32]) {
+    let p: Vec<f32> = []
+    for v in path { p.push(v) }
+    out.push(Hose { name: name.clone(), path: move p, r, ribbed, side, pivot })
+}
+pub fn hoses() -> Vec<Hose> {
+    let o: Vec<Hose> = []
+    hose(mut o, "neck_hose_outer", 4.2, true, .Both, P_NECK, [318.0, 300.0, 244.0, 326.0, 330.0, 258.0, 322.0, 366.0, 264.0, 316.0, 404.0, 258.0])
+    hose(mut o, "neck_wire", 2.0, false, .Both, P_NECK, [306.0, 302.0, 262.0, 310.0, 338.0, 274.0, 304.0, 372.0, 274.0, 306.0, 404.0, 266.0])
+    hose(mut o, "waist_hose", 4.6, true, .Both, P_WAIST, [352.0, 566.0, 226.0, 368.0, 596.0, 232.0, 368.0, 626.0, 230.0, 366.0, 662.0, 226.0])
+    hose(mut o, "waist_wire", 2.2, false, .Both, P_WAIST, [350.0, 566.0, 208.0, 369.0, 600.0, 206.0, 373.0, 630.0, 210.0, 368.0, 660.0, 208.0])
+    hose(mut o, "knee_hose", 4.0, true, .Both, P_KNEE, [346.0, 964.0, 240.0, 343.0, 990.0, 260.0, 343.0, 1020.0, 262.0, 347.0, 1054.0, 246.0])
+    hose(mut o, "knee_hose_inner", 4.0, true, .Both, P_KNEE, [374.0, 964.0, 240.0, 377.0, 990.0, 260.0, 377.0, 1020.0, 262.0, 373.0, 1054.0, 246.0])
+    hose(mut o, "elbow_wire", 2.4, true, .Both, P_ELBOW, [446.0, 548.0, 226.0, 447.0, 570.0, 213.0, 452.0, 594.0, 211.0, 460.0, 622.0, 218.0])
+    hose(mut o, "elbow_wire_outer", 1.7, false, .Both, P_ELBOW, [454.0, 548.0, 226.0, 458.0, 572.0, 210.0, 462.0, 596.0, 209.0, 468.0, 622.0, 218.0])
+    hose(mut o, "shoulder_hose", 3.2, true, .Both, P_SHOULDER, [374.0, 470.0, 226.0, 388.0, 486.0, 218.0, 402.0, 490.0, 220.0, 414.0, 486.0, 228.0])
+    o
+}
+priv fn bend(p: [f32], t_in: f32) -> bloodshot.V3 {
+    let n = p.len() / 3
+    let t = t_in * (n - 1).to_f32()
+    let i = std.f32.floor(lo(t, (n - 1).to_f32() - 0.001)).to_u64()
+    let f = t - i.to_f32()
+    let a = if i == 0 { 0u64 } else { i - 1 }
+    let b = if i + 2 < n { i + 2 } else { n - 1 }
+    let c: [f32; 3] = [0.0, 0.0, 0.0]
+    for k in 0u64..3u64 { c[k] = hermite(p[a * 3 + k], p[i * 3 + k], p[(i + 1) * 3 + k], p[b * 3 + k], f) }
+    bloodshot.v3(c[0], c[1], c[2])
+}
+/// Sheet-space tube with ribs and a crimped ferrule at each end. wear receives the edge value of every vertex.
+priv fn hose_mesh(h: Hose, mut edge: Vec<f32>) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let path = h.path.view_of()
+    let len: f32 = 0.0
+    for i in 0..40 { len += bend(path, (i + 1).to_f32() / 40.0).sub(bend(path, i.to_f32() / 40.0)).length() }
+    let rows = std.f32.ceil(len / 0.45).to_u64(); let cols: u64 = 25
+    for j in 0..rows + 1 {
+        let t = j.to_f32() / rows.to_f32()
+        let p = bend(path, t)
+        let ahead = bend(path, lo(t + 0.01, 1.0)).sub(bend(path, hi(t - 0.01, 0.0))).unit()
+        let u = ahead.cross(bloodshot.v3(0.31, 0.0, 0.95)).unit(); let v = ahead.cross(u)
+        let s = lo(t, 1.0 - t) * len
+        let phase = t * len / 3.0
+        let rib = 0.5 + 0.5 * std.f32.cos((phase - std.f32.floor(phase)) * std.f32.TAU)
+        let ferrule = s < 8.0
+        let r = if ferrule { h.r * 1.28 - 0.5 * ramp(1.0 - fabs(s - 5.0) / 1.2) } else if h.ribbed { h.r * (0.82 + 0.2 * rib) } else { h.r }
+        for i in 0..cols {
+            let (sn, cs) = std.f32.sin_cos(i.to_f32() / (cols - 1).to_f32() * std.f32.TAU)
+            let k = u.mul(cs).add(v.mul(sn))
+            m.positions.push(p.add(k.mul(r))); m.normals.push(k)
+            m.uvs.push(bloodshot.UV3D { u: 0.0, v: t })
+            edge.push(if ferrule { 2.0 } else if h.ribbed { rib * 0.9 - 0.45 } else { 0.0 })
+        }
+    }
+    for j in 0..rows { for i in 0..cols - 1 {
+        let a = (j * cols + i).to_u32(); let b = a + 1u32; let c = a + cols.to_u32(); let d = c + 1u32
+        for k in [a, b, d, a, d, c] { m.indices.push(k) }
+    } }
+    bloodshot.mesh_recompute_normals(mut m)
+    m
+}
+
+// ---------------------------------------------------------------- charm
+/// A five-petal blossom hanging from a short cord at her left hip.
+priv fn blossom(x: f32, y: f32, r: f32) -> f32 {
+    let a = std.f32.atan2(x, -y)
+    let w = std.f32.TAU / 5.0
+    let k = a - w * std.f32.floor(a / w + 0.5)
+    let d = std.f32.hypot(x, y)
+    let (s, c) = std.f32.sin_cos(k)
+    let px = fabs(d * s); let py = d * c
+    // Petal with a notched tip.
+    hi(std.f32.hypot(px, py - r * 0.58) - r * 0.43, (py - r * 0.9) - px * 0.9)
+}
+priv fn charm(x: f32, y: f32, z: f32) -> f32 {
+    let u = x - CHARM_X; let v = y - CHARM_Y
+    let w = z - CHARM_Z
+    let b = blossom(u, v, 13.0)
+    let d = both(b, fabs(w) - 1.8 - 0.5 * ramp(-b / 3.0), 1.0)
+    d = groove(d, fabs(std.f32.hypot(u, v) - 3.4), 0.5, 0.8)
+    let cord = line([CHARM_X + 1.0, CHARM_Y - 44.0, CHARM_X - 0.5, CHARM_Y - 26.0, CHARM_X, CHARM_Y - 11.0], x, y)
+    d = lo(d, std.f32.hypot(cord, w) - 0.9)
+    lo(d, ball(u, v + 17.0, w, 3.0))
+}
+pub const CHARM_X: f32 = 372.0
+pub const CHARM_Y: f32 = 724.0
+pub const CHARM_Z: f32 = 128.0
+
+// ---------------------------------------------------------------- decals
+pub struct Decal { pub name: str, pub art: Art, pub part: Part, pub view: View, pub flip: bool, pub a: f32, pub b: f32, pub w: f32, pub h: f32, pub turn: f32, pub pivot: [f32; 3] }
+
+@derive(Copy, Eq)
+pub enum Art { Label, Chest, Number, Hazard, Serial, Caution, Back, Door, Rotate, Step, Flower, Ticks }
+
+pub fn decals() -> Vec<Decal> {
+    [
+        Decal { name: "label", art: .Label, part: .Sticker, view: .Right, flip: true, a: 228.0, b: 436.0, w: 31.0, h: 37.0, turn: 0.0, pivot: P_SHOULDER }
+        Decal { name: "chest_mark", art: .Chest, part: .Chest, view: .Front, flip: false, a: 306.0, b: 449.0, w: 44.0, h: 17.0, turn: 0.0, pivot: P_CHEST }
+        Decal { name: "thigh_number", art: .Number, part: .Thigh, view: .Front, flip: false, a: 370.0, b: 832.0, w: 56.0, h: 56.0, turn: 0.0, pivot: P_HIP }
+        Decal { name: "thigh_hazard", art: .Hazard, part: .Thigh, view: .Left, flip: false, a: 190.0, b: 914.0, w: 54.0, h: 9.0, turn: 0.0, pivot: P_HIP }
+        Decal { name: "helmet_serial", art: .Serial, part: .Helmet, view: .Left, flip: false, a: 214.0, b: 158.0, w: 46.0, h: 11.5, turn: -0.1, pivot: P_HEAD }
+        Decal { name: "helmet_flower", art: .Flower, part: .Helmet, view: .Right, flip: true, a: 196.0, b: 158.0, w: 26.0, h: 26.0, turn: 0.2, pivot: P_HEAD }
+        Decal { name: "fin_caution_L", art: .Caution, part: .Fin, view: .Left, flip: false, a: 222.0, b: 104.0, w: 30.0, h: 12.0, turn: -0.84, pivot: P_FIN }
+        Decal { name: "back_mark", art: .Back, part: .Chest, view: .Back, flip: false, a: 340.0, b: 456.0, w: 30.0, h: 30.0, turn: 0.0, pivot: P_CHEST }
+        Decal { name: "back_serial", art: .Serial, part: .Chest, view: .Back, flip: false, a: 226.0, b: 458.0, w: 32.0, h: 8.0, turn: 0.0, pivot: P_CHEST }
+        Decal { name: "door_text", art: .Door, part: .HatchDoor, view: .Right, flip: true, a: 192.0, b: 866.0, w: 30.0, h: 30.0, turn: 0.0, pivot: P_HATCH }
+        Decal { name: "door_hazard", art: .Hazard, part: .HatchDoor, view: .Right, flip: true, a: 186.0, b: 831.0, w: 40.0, h: 6.7, turn: 0.0, pivot: P_HATCH }
+        Decal { name: "forearm_rotate_L", art: .Rotate, part: .Forearm, view: .Front, flip: false, a: 504.0, b: 694.0, w: 26.0, h: 13.0, turn: 0.34, pivot: P_ELBOW }
+        Decal { name: "forearm_rotate_R", art: .Rotate, part: .Forearm, view: .Front, flip: true, a: 60.0, b: 694.0, w: 26.0, h: 13.0, turn: -0.34, pivot: P_ELBOW }
+        Decal { name: "upper_arm_serial", art: .Serial, part: .UpperArm, view: .Left, flip: false, a: 244.0, b: 522.0, w: 34.0, h: 8.5, turn: 0.0, pivot: P_SHOULDER }
+        Decal { name: "pauldron_flower", art: .Flower, part: .Pauldron, view: .Left, flip: false, a: 244.0, b: 444.0, w: 32.0, h: 32.0, turn: 0.0, pivot: P_SHOULDER }
+        Decal { name: "shin_ticks_L", art: .Ticks, part: .Shin, view: .Front, flip: false, a: 367.0, b: 1146.0, w: 12.0, h: 36.0, turn: 0.0, pivot: P_KNEE }
+        Decal { name: "shin_ticks_R", art: .Ticks, part: .Shin, view: .Front, flip: true, a: 197.0, b: 1146.0, w: 12.0, h: 36.0, turn: 0.0, pivot: P_KNEE }
+        Decal { name: "calf_caution_L", art: .Caution, part: .Calf, view: .Back, flip: false, a: 364.0, b: 1096.0, w: 30.0, h: 12.0, turn: 0.0, pivot: P_KNEE }
+        Decal { name: "calf_caution_R", art: .Caution, part: .Calf, view: .Back, flip: true, a: 200.0, b: 1096.0, w: 30.0, h: 12.0, turn: 0.0, pivot: P_KNEE }
+        Decal { name: "heel_step_L", art: .Step, part: .Heel, view: .Left, flip: false, a: 270.0, b: 1352.0, w: 30.0, h: 7.5, turn: 0.0, pivot: P_ANKLE }
+        Decal { name: "heel_step_R", art: .Step, part: .Heel, view: .Right, flip: true, a: 270.0, b: 1352.0, w: 30.0, h: 7.5, turn: 0.0, pivot: P_ANKLE }
+    ]
+}
+
+/// A patch of fine quads laid on the armour, a hair above it. UVs run 0 to 1 across the art.
+priv fn decal_mesh(d: Decal) -> bloodshot.Mesh3D {
+    let f = Sculpt { part: d.part }
+    let m = bloodshot.Mesh3D {}
+    let cols = std.f32.ceil(d.w / 1.1).to_u64() + 1; let rows = std.f32.ceil(d.h / 1.1).to_u64() + 1
+    let (sn, cs) = std.f32.sin_cos(d.turn)
+    let hit: Vec<bool> = []
+    for j in 0..rows { for i in 0..cols {
+        let u = i.to_f32() / (cols - 1).to_f32(); let v = j.to_f32() / (rows - 1).to_f32()
+        let (o, dir, right) = aim(d.view, d.a, d.b)
+        let s = (u - 0.5) * d.w; let t = (v - 0.5) * d.h
+        let start = o.add(right.mul(s * cs - t * sn)).add(bloodshot.v3(0.0, s * sn + t * cs, 0.0))
+        // Seams under a decal are bridged: step on the surface seen through a wide normal.
+        let p = bloodshot.v3(0.0, 0.0, 0.0); let n = bloodshot.v3(0.0, -1.0, 0.0); let ok = false
+        if cast(f, start, dir, d.flip) is .Some(q) { p = q; n = slope(f, q, d.flip, 1.2); ok = true }
+        hit.push(ok)
+        m.positions.push(p.add(n.mul(0.16)))
+        m.normals.push(n)
+        m.uvs.push(bloodshot.UV3D { u, v: 1.0 - v })
+    } }
+    for j in 0..rows - 1 { for i in 0..cols - 1 {
+        let a = j * cols + i; let b = a + 1; let c = a + cols; let e = c + 1
+        if !(hit[a] && hit[b] && hit[c] && hit[e]) { continue }
+        let reach = m.positions[a].sub(m.positions[e]).length() + m.positions[b].sub(m.positions[c]).length()
+        if reach > 9.0 { continue }
+        for k in [a, b, e, a, e, c] { m.indices.push(k.to_u32()) }
+    } }
+    m
+}

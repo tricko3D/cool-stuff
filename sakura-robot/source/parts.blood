@@ -1,0 +1,235 @@
+/// The parts list: every moving piece is its own mesh with its own pivot.
+namespace bloodshot.sakura
+
+@derive(Copy, Eq)
+pub enum Finish { Pink, Salmon, Coral, Pale, Dark, Steel, Glass, Glow, Rubber, Paper, Film, Piping }
+
+@derive(Copy, Eq)
+pub enum Part {
+    Helmet, Visor, Brow, Chin, Eyes, HeadBand, Nape, EarRing, EarDisc, EarCore, Fin, FinTip, FinHinge, FinShoe
+    Neck, Chest, Collar, Sternum, CoreLight, Waist, Pelvis, HipChip
+    HipBall, Thigh, HipCap, KneeChip, KneeJoint, KneeDisc, Kneecap, Shin, ShinChip, Calf, CalfSlats, CalfBed
+    Sole, BootInner, Toecap, Heel, Strap, Buckle, AnkleDisc, BootCuff, BootGuard, GuardChip
+    HatchFrame, HatchDoor, HatchDark, HatchHinges
+    Shoulder, Pauldron, Sticker, UpperArm, ArmBand, Elbow, ElbowDisc, ElbowCap, Forearm, Wrist, HandBack, HandPalm, PalmPads
+    Phalanx { f: u8, s: u8 }
+    FingerJoint { f: u8, s: u8 }
+    FingerPad { f: u8 }
+    Spine, Rail, PullTab, Whip, ForePlate, Charm
+    Bolt { kind: u8 }
+    CoatHem, CoatZip, CoatPocket, CoatCords, SleeveCuff
+}
+
+@derive(Copy)
+pub struct Sculpt { pub part: Part }
+
+impl bloodshot.SdfField for Sculpt {
+    fn dist(f: Sculpt, p: bloodshot.V3) -> f32 {
+        let x = p.x; let y = p.y; let z = p.z
+        match f.part {
+            .Helmet => helmet(x, y, z)
+            .Visor => visor(x, y, z)
+            .Brow => brow_plate(x, y, z)
+            .Chin => chin_plate(x, y, z)
+            .Eyes => eyes(x, y, z)
+            .HeadBand => head_band(x, y, z)
+            .Nape => nape(x, y, z)
+            .EarRing => ear_ring(x, y, z)
+            .EarDisc => ear_disc(x, y, z)
+            .EarCore => ear_core(x, y, z)
+            .Fin => fin(x, y, z)
+            .FinTip => fin_tip(x, y, z)
+            .FinHinge => fin_hinge(x, y, z)
+            .FinShoe => fin_shoe(x, y, z)
+            .Neck => neck(x, y, z)
+            .Chest => chest(x, y, z)
+            .Collar => collar(x, y, z)
+            .Sternum => sternum(x, y, z)
+            .CoreLight => core_light(x, y, z)
+            .Waist => waist(x, y, z)
+            .Pelvis => pelvis(x, y, z)
+            .HipChip => hip_chip(x, y, z)
+            .HipBall => hip_ball(x, y, z)
+            .Thigh => thigh(x, y, z)
+            .HipCap => hip_cap(x, y, z)
+            .KneeChip => knee_chip(x, y, z)
+            .KneeJoint => knee_joint(x, y, z)
+            .KneeDisc => knee_disc(x, y, z)
+            .Kneecap => kneecap(x, y, z)
+            .Shin => shin(x, y, z)
+            .ShinChip => shin_chip(x, y, z)
+            .Calf => calf(x, y, z)
+            .CalfSlats => calf_slats(x, y, z)
+            .CalfBed => calf_bed(x, y, z)
+            .Sole => sole(x, y, z)
+            .BootInner => boot_inner(x, y, z)
+            .Toecap => toecap(x, y, z)
+            .Heel => heel(x, y, z)
+            .Strap => strap(x, y, z)
+            .Buckle => buckle(x, y, z)
+            .AnkleDisc => ankle_disc(x, y, z)
+            .BootCuff => boot_cuff(x, y, z)
+            .BootGuard => boot_guard(x, y, z)
+            .GuardChip => guard_chip(x, y, z)
+            .HatchFrame => hatch_frame(x, y, z)
+            .HatchDoor => hatch_door(x, y, z)
+            .HatchDark => hatch_dark(x, y, z)
+            .HatchHinges => hatch_hinges(x, y, z)
+            .Shoulder => shoulder(x, y, z)
+            .Pauldron => pauldron(x, y, z)
+            .Sticker => sticker(x, y, z)
+            .UpperArm => upper_arm(x, y, z)
+            .ArmBand => arm_band(x, y, z)
+            .Elbow => elbow(x, y, z)
+            .ElbowDisc => elbow_disc(x, y, z)
+            .ElbowCap => elbow_cap(x, y, z)
+            .Forearm => forearm(x, y, z)
+            .Wrist => wrist(x, y, z)
+            .HandBack => hand_back(x, y, z)
+            .HandPalm => hand_palm(x, y, z)
+            .PalmPads => palm_pads(x, y, z)
+            .Phalanx { f, s } => phalanx(p, f, s)
+            .FingerJoint { f, s } => finger_joint(p, f, s)
+            .FingerPad { f } => finger_pad(p, f)
+            .Spine => spine(x, y, z)
+            .Rail => rail(x, y, z)
+            .PullTab => pull_tab(x, y, z)
+            .Whip => whip(x, y, z)
+            .ForePlate => fore_plate(x, y, z)
+            .Charm => charm(x, y, z)
+            .Bolt { kind } => bolt(x, y, z, kind)
+            .CoatHem => coat_hem(x, y, z)
+            .CoatZip => coat_zip(x, y, z)
+            .CoatPocket => coat_pocket(x, y, z)
+            .CoatCords => coat_cords(x, y, z)
+            .SleeveCuff => sleeve_cuff(x, y, z)
+        }
+    }
+}
+
+/// Centre: one mesh. Both: her left plus a mirrored right. RightOnly: drawn on her left, mirrored to her right. LeftOnly: as drawn.
+@derive(Copy, Eq)
+pub enum Side { Centre, Both, RightOnly, LeftOnly }
+
+/// Box is x0, x1, y0, y1, z0, z1 in sheet units. Pivot is the joint it turns on.
+pub struct Piece {
+    pub name: str
+    pub part: Part
+    pub finish: Finish
+    pub side: Side
+    pub span: [f32; 6]
+    pub cell: f32
+    pub pivot: [f32; 3]
+}
+
+priv const P_HEAD: [f32; 3] = [282.0, 330.0, 226.0]
+priv const P_FIN: [f32; 3] = [350.0, 149.0, 207.0]
+priv const P_NECK: [f32; 3] = [282.0, 400.0, 225.0]
+priv const P_CHEST: [f32; 3] = [282.0, 590.0, 200.0]
+priv const P_WAIST: [f32; 3] = [282.0, 690.0, 205.0]
+priv const P_HIP: [f32; 3] = [347.0, 738.0, 208.0]
+priv const P_KNEE: [f32; 3] = [360.0, 1008.0, 219.0]
+priv const P_ANKLE: [f32; 3] = [374.0, 1303.0, 231.0]
+priv const P_SHOULDER: [f32; 3] = [404.0, 437.0, 234.0]
+priv const P_ELBOW: [f32; 3] = [456.0, 581.0, 249.0]
+priv const P_WRIST: [f32; 3] = [514.0, 752.0, 205.0]
+priv const P_HATCH: [f32; 3] = [415.0, 848.0, 147.0]
+
+priv fn add(mut out: Vec<Piece>, name: str, part: Part, finish: Finish, side: Side, span: [f32; 6], cell: f32, pivot: [f32; 3]) {
+    out.push(Piece { name: name.clone(), part, finish, side, span, cell, pivot })
+}
+
+pub fn pieces() -> Vec<Piece> {
+    let out: Vec<Piece> = []
+    add(mut out, "helmet", .Helmet, .Pink, .Centre, [196.0, 368.0, 130.0, 352.0, 98.0, 304.0], 1.0, P_HEAD)
+    add(mut out, "visor", .Visor, .Glass, .Centre, [205.0, 359.0, 180.0, 336.0, 98.0, 190.0], 1.2, P_HEAD)
+    add(mut out, "brow_plate", .Brow, .Salmon, .Centre, [236.0, 328.0, 164.0, 208.0, 98.0, 194.0], 0.9, P_HEAD)
+    add(mut out, "chin_plate", .Chin, .Pink, .Centre, [248.0, 316.0, 320.0, 358.0, 120.0, 190.0], 0.9, P_HEAD)
+    add(mut out, "eyes", .Eyes, .Glow, .Centre, [228.0, 336.0, 226.0, 286.0, 98.0, 184.0], 0.7, P_HEAD)
+    add(mut out, "head_band", .HeadBand, .Dark, .Centre, [194.0, 370.0, 180.0, 238.0, 202.0, 306.0], 1.0, P_HEAD)
+    add(mut out, "nape", .Nape, .Dark, .Centre, [230.0, 334.0, 250.0, 322.0, 202.0, 300.0], 1.0, P_HEAD)
+    add(mut out, "ear_ring", .EarRing, .Pink, .Both, [332.0, 380.0, 204.0, 296.0, 172.0, 264.0], 0.9, P_HEAD)
+    add(mut out, "ear_disc", .EarDisc, .Salmon, .Both, [355.0, 375.0, 222.0, 278.0, 190.0, 246.0], 0.8, P_HEAD)
+    add(mut out, "ear_core", .EarCore, .Steel, .Both, [355.0, 372.0, 220.0, 280.0, 188.0, 248.0], 1.0, P_HEAD)
+    add(mut out, "fin", .Fin, .Pink, .Both, [330.0, 398.0, 20.0, 162.0, 190.0, 302.0], 1.0, P_FIN)
+    add(mut out, "fin_tip", .FinTip, .Salmon, .Both, [350.0, 398.0, 20.0, 90.0, 255.0, 302.0], 1.0, P_FIN)
+    add(mut out, "fin_hinge", .FinHinge, .Dark, .Both, [328.0, 372.0, 114.0, 182.0, 190.0, 226.0], 0.8, P_FIN)
+    add(mut out, "fin_shoe", .FinShoe, .Pale, .Both, [314.0, 366.0, 150.0, 190.0, 160.0, 210.0], 0.9, P_HEAD)
+    add(mut out, "neck", .Neck, .Dark, .Centre, [224.0, 340.0, 288.0, 416.0, 160.0, 280.0], 1.0, P_NECK)
+    add(mut out, "chest", .Chest, .Pink, .Centre, [172.0, 392.0, 360.0, 588.0, 86.0, 300.0], 1.2, P_CHEST)
+    add(mut out, "collar", .Collar, .Pale, .Centre, [216.0, 348.0, 380.0, 438.0, 90.0, 204.0], 1.0, P_CHEST)
+    add(mut out, "sternum", .Sternum, .Pale, .Centre, [228.0, 336.0, 518.0, 564.0, 88.0, 184.0], 1.0, P_CHEST)
+    add(mut out, "core", .CoreLight, .Salmon, .Centre, [250.0, 314.0, 550.0, 583.0, 110.0, 174.0], 0.9, P_CHEST)
+    add(mut out, "waist", .Waist, .Dark, .Centre, [186.0, 378.0, 516.0, 708.0, 124.0, 272.0], 1.1, P_WAIST)
+    add(mut out, "pelvis", .Pelvis, .Pink, .Centre, [162.0, 402.0, 624.0, 796.0, 110.0, 302.0], 1.1, P_WAIST)
+    add(mut out, "hip_chip", .HipChip, .Salmon, .Both, [312.0, 346.0, 662.0, 704.0, 108.0, 194.0], 0.9, P_WAIST)
+
+    add(mut out, "hip_ball", .HipBall, .Dark, .Both, [284.0, 410.0, 676.0, 800.0, 142.0, 274.0], 1.2, P_HIP)
+    add(mut out, "thigh", .Thigh, .Pink, .Both, [290.0, 432.0, 680.0, 992.0, 124.0, 274.0], 1.15, P_HIP)
+    add(mut out, "hip_cap", .HipCap, .Steel, .Both, [402.0, 430.0, 698.0, 746.0, 182.0, 230.0], 0.8, P_HIP)
+    add(mut out, "knee_chip", .KneeChip, .Salmon, .Both, [324.0, 390.0, 932.0, 965.0, 134.0, 196.0], 0.9, P_HIP)
+    add(mut out, "knee_joint", .KneeJoint, .Dark, .Both, [322.0, 398.0, 932.0, 1080.0, 170.0, 256.0], 1.0, P_KNEE)
+    add(mut out, "knee_disc", .KneeDisc, .Steel, .Both, [314.0, 406.0, 982.0, 1034.0, 193.0, 245.0], 0.9, P_KNEE)
+    add(mut out, "kneecap", .Kneecap, .Pale, .Both, [322.0, 396.0, 976.0, 1066.0, 148.0, 198.0], 0.9, P_KNEE)
+    add(mut out, "shin", .Shin, .Coral, .Both, [310.0, 428.0, 1030.0, 1266.0, 174.0, 288.0], 1.05, P_KNEE)
+    add(mut out, "shin_chip", .ShinChip, .Salmon, .Both, [324.0, 404.0, 1058.0, 1092.0, 172.0, 208.0], 0.8, P_KNEE)
+    add(mut out, "calf_guard", .Calf, .Pale, .Both, [308.0, 430.0, 1028.0, 1172.0, 210.0, 290.0], 1.0, P_KNEE)
+    add(mut out, "calf_slats", .CalfSlats, .Salmon, .Both, [378.0, 428.0, 1066.0, 1134.0, 222.0, 260.0], 0.7, P_KNEE)
+    add(mut out, "calf_bed", .CalfBed, .Dark, .Both, [376.0, 424.0, 1066.0, 1136.0, 220.0, 260.0], 0.9, P_KNEE)
+    add(mut out, "boot_sole", .Sole, .Rubber, .Both, [304.0, 452.0, 1348.0, 1396.0, 76.0, 300.0], 1.1, P_ANKLE)
+    add(mut out, "boot_inner", .BootInner, .Dark, .Both, [310.0, 446.0, 1258.0, 1370.0, 84.0, 296.0], 1.2, P_ANKLE)
+    add(mut out, "boot_toe", .Toecap, .Coral, .Both, [320.0, 452.0, 1300.0, 1370.0, 82.0, 170.0], 1.0, P_ANKLE)
+    add(mut out, "boot_heel", .Heel, .Coral, .Both, [304.0, 442.0, 1280.0, 1370.0, 168.0, 296.0], 1.1, P_ANKLE)
+    add(mut out, "boot_strap", .Strap, .Pale, .Both, [312.0, 446.0, 1280.0, 1350.0, 144.0, 218.0], 1.0, P_ANKLE)
+    add(mut out, "boot_buckle", .Buckle, .Coral, .Both, [382.0, 448.0, 1308.0, 1340.0, 174.0, 206.0], 0.7, P_ANKLE)
+    add(mut out, "ankle_disc", .AnkleDisc, .Steel, .Both, [322.0, 424.0, 1278.0, 1328.0, 206.0, 256.0], 0.9, P_ANKLE)
+    add(mut out, "boot_cuff", .BootCuff, .Coral, .Both, [326.0, 424.0, 1236.0, 1288.0, 176.0, 286.0], 1.0, P_KNEE)
+    add(mut out, "boot_guard", .BootGuard, .Pale, .Both, [326.0, 424.0, 1226.0, 1292.0, 170.0, 216.0], 0.9, P_KNEE)
+    add(mut out, "boot_chip", .GuardChip, .Salmon, .Both, [346.0, 404.0, 1228.0, 1252.0, 172.0, 210.0], 0.8, P_KNEE)
+
+    add(mut out, "hatch_frame", .HatchFrame, .Salmon, .RightOnly, [366.0, 464.0, 780.0, 916.0, 130.0, 250.0], 1.0, P_HIP)
+    add(mut out, "hatch_door", .HatchDoor, .Pale, .RightOnly, [400.0, 464.0, 786.0, 910.0, 138.0, 236.0], 0.85, P_HATCH)
+    add(mut out, "hatch_dark", .HatchDark, .Steel, .RightOnly, [400.0, 464.0, 800.0, 876.0, 150.0, 226.0], 0.75, P_HATCH)
+    add(mut out, "hatch_hinges", .HatchHinges, .Steel, .RightOnly, [388.0, 430.0, 804.0, 894.0, 124.0, 166.0], 0.75, P_HATCH)
+
+    add(mut out, "shoulder", .Shoulder, .Dark, .Both, [362.0, 450.0, 396.0, 506.0, 192.0, 276.0], 1.0, P_SHOULDER)
+    add(mut out, "pauldron", .Pauldron, .Pink, .Both, [378.0, 472.0, 382.0, 500.0, 190.0, 298.0], 1.0, P_SHOULDER)
+    add(mut out, "shoulder_label", .Sticker, .Paper, .RightOnly, [428.0, 462.0, 412.0, 460.0, 206.0, 250.0], 0.7, P_SHOULDER)
+    add(mut out, "upper_arm", .UpperArm, .Pink, .Both, [392.0, 482.0, 466.0, 580.0, 196.0, 294.0], 1.0, P_SHOULDER)
+    add(mut out, "arm_band", .ArmBand, .Salmon, .Both, [390.0, 476.0, 478.0, 530.0, 192.0, 298.0], 0.9, P_SHOULDER)
+    add(mut out, "elbow", .Elbow, .Dark, .Both, [420.0, 492.0, 536.0, 632.0, 212.0, 278.0], 1.0, P_ELBOW)
+    add(mut out, "elbow_disc", .ElbowDisc, .Steel, .Both, [423.0, 490.0, 558.0, 604.0, 226.0, 272.0], 0.8, P_ELBOW)
+    add(mut out, "elbow_cap", .ElbowCap, .Pink, .Both, [434.0, 478.0, 548.0, 618.0, 262.0, 298.0], 0.8, P_ELBOW)
+    add(mut out, "forearm", .Forearm, .Pink, .Both, [426.0, 544.0, 594.0, 756.0, 176.0, 282.0], 1.0, P_ELBOW)
+    add(mut out, "wrist", .Wrist, .Dark, .Both, [476.0, 550.0, 722.0, 782.0, 178.0, 234.0], 0.9, P_WRIST)
+    add(mut out, "hand_back", .HandBack, .Pink, .Both, [506.0, 556.0, 756.0, 826.0, 156.0, 238.0], 0.8, P_WRIST)
+    add(mut out, "hand_palm", .HandPalm, .Pale, .Both, [492.0, 527.0, 758.0, 824.0, 156.0, 238.0], 0.8, P_WRIST)
+    add(mut out, "palm_pads", .PalmPads, .Salmon, .Both, [491.0, 517.0, 764.0, 798.0, 170.0, 228.0], 0.7, P_WRIST)
+    add(mut out, "spine", .Spine, .Steel, .Centre, [262.0, 302.0, 426.0, 540.0, 256.0, 306.0], 0.7, P_CHEST)
+    add(mut out, "thigh_rail", .Rail, .Steel, .LeftOnly, [398.0, 440.0, 796.0, 904.0, 182.0, 214.0], 0.7, P_HIP)
+    add(mut out, "boot_pull", .PullTab, .Rubber, .Both, [352.0, 374.0, 1268.0, 1316.0, 274.0, 300.0], 0.7, P_ANKLE)
+    add(mut out, "whip", .Whip, .Steel, .LeftOnly, [356.0, 392.0, 150.0, 234.0, 234.0, 326.0], 0.6, P_HEAD)
+    add(mut out, "forearm_plate", .ForePlate, .Coral, .Both, [470.0, 516.0, 610.0, 682.0, 212.0, 262.0], 0.7, P_ELBOW)
+    add(mut out, "hip_charm", .Charm, .Salmon, .LeftOnly, [354.0, 390.0, 674.0, 742.0, 122.0, 134.0], 0.5, P_WAIST)
+    let fingers = ["index", "middle", "ring", "little", "thumb"]
+    for i in 0..5 {
+        let f = i.to_u8()
+        for j in 0..3 {
+            let s = j.to_u8()
+            let (a, b, r) = bone(f, s)
+            let g = r + 3.5
+            let span = [lo(a.x, b.x) - g, hi(a.x, b.x) + g, lo(a.y, b.y) - g, hi(a.y, b.y) + g, lo(a.z, b.z) - g, hi(a.z, b.z) + g]
+            let pivot = [a.x, a.y, a.z]
+            add(mut out, "${fingers[i]}_${j + 1}", Part.Phalanx { f, s }, .Pink, .Both, span, 0.65, pivot)
+            add(mut out, "${fingers[i]}_joint_${j + 1}", Part.FingerJoint { f, s }, .Dark, .Both
+                [a.x - g - 2.0, a.x + g + 6.0, a.y - g - 6.0, a.y + g + 4.0, a.z - g, a.z + g], 0.7, pivot)
+            if s == 2u8 { add(mut out, "${fingers[i]}_pad", Part.FingerPad { f }, .Salmon, .Both, span, 0.6, pivot) }
+        }
+    }
+    add(mut out, "coat_hem", .CoatHem, .Piping, .Centre, [160.0, 404.0, 596.0, 627.0, 96.0, 312.0], 1.0, P_CHEST)
+    add(mut out, "coat_zip", .CoatZip, .Piping, .Centre, [224.0, 340.0, 400.0, 626.0, 76.0, 204.0], 0.9, P_CHEST)
+    add(mut out, "coat_pocket", .CoatPocket, .Piping, .Both, [342.0, 396.0, 538.0, 594.0, 84.0, 194.0], 0.9, P_CHEST)
+    add(mut out, "coat_cords", .CoatCords, .Piping, .Both, [334.0, 362.0, 386.0, 474.0, 78.0, 194.0], 0.7, P_CHEST)
+    add(mut out, "coat_cuff", .SleeveCuff, .Piping, .Both, [468.0, 558.0, 706.0, 762.0, 162.0, 246.0], 0.9, P_ELBOW)
+    out
+}

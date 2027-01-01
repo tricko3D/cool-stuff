@@ -1,0 +1,24 @@
+# Sakura model source
+
+Blood source for the pink sakura robot, built with Bloodshot 0.1.0 (Blood 0.0.30).
+
+- `sculpt.blood`: sculpting kit. Units are pixels of the 2x crops of reference sheet 02, one unit is 1.32 mm.
+- `body.blood`: head, torso, legs, boots, hatch. `limbs.blood`: arm, hand, jacket. Measurements are the number tables.
+- `parts.blood`: the parts list with finish and pivot per part. `main.blood`: meshing, cameras, lights.
+
+## Build
+Copy this folder to `src/examples/flagship/sakura/` in a Bloodshot checkout.
+Linux needs Clang 19 or newer (`#embed`), FFmpeg dev headers, and wgpu-native v29.0.1.1 in `~/.local/opt/wgpu-29`.
+
+    ./scripts/bloodshot setup && ./scripts/bloodshot build sakura
+    ./target/sakura --still target/sheet.png --at f0 --set samples=110 --set denoise=0
+    ./target/sakura --still target/turn.png --at f0 --set view=turn --set yaw=35 --set jacket=off
+    ./target/sakura --export-glb target/sakura_light.glb --at f0 --set view=model --set detail=light
+
+`tools/ink.py` draws contour lines from Bloodshot's normal, depth and id passes. `tools/iou.py` measures outline overlap with sheet 02.
+Ink passes: `BLOODSHOT_AOV_DIR=<dir> BLOODSHOT_AOV=normal,depth,id`, once with `jacket=lines`, once with `jacket=solid`.
+
+## Surface and detail pass
+- `surface.blood`: layered paint per vertex (colour, primer, bare metal, grime) driven by how sharply the surface bends, tiled 16-bit normal and roughness maps, printed markings.
+- `hardware.blood`: screws seated by ray, hoses, hip charm, decal placement.
+- `--set detail=draft` is the quick look, `full` the final. No `Material3D.weather`, so the Vulkan ray tracing path works.

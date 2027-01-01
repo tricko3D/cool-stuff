@@ -1,0 +1,316 @@
+/// What keeps her from looking like plastic: layered paint worn to primer and metal along every
+/// edge, grime in every seam, tiled 16-bit normal and roughness maps, and the printed markings.
+namespace bloodshot.sakura
+
+/// One finish as layers. Paint sits on primer, primer sits on the bare part.
+@derive(Copy)
+priv struct Coat {
+    base: bloodshot.V3, rough: f32, metal: f32
+    primer: bloodshot.V3
+    bare: bloodshot.V3, bare_rough: f32, bare_metal: f32
+    /// How readily edges chip, how much the seams hold dirt, and how far the colour drifts.
+    wear: f32, dirt: f32, drift: f32
+}
+priv fn alloy() -> bloodshot.V3 { bloodshot.v3(0.60, 0.575, 0.56) }
+priv fn armour(r: u8, g: u8, b: u8) -> Coat {
+    Coat { base: bloodshot.V3.srgb(r, g, b), rough: 0.44, metal: 0.22, primer: bloodshot.V3.srgb(214u8, 196u8, 190u8)
+        bare: alloy(), bare_rough: 0.36, bare_metal: 1.0, wear: 0.5, dirt: 0.95, drift: 0.24 }
+}
+priv fn coat_of(f: Finish) -> Coat {
+    match f {
+        .Pink => armour(244u8, 146u8, 166u8)
+        .Salmon => Coat { wear: 0.62, ..armour(232u8, 78u8, 96u8) }
+        .Coral => Coat { wear: 0.6, ..armour(240u8, 120u8, 132u8) }
+        .Pale => Coat { primer: bloodshot.V3.srgb(168u8, 152u8, 146u8), metal: 0.0, rough: 0.48, wear: 0.58, dirt: 1.0, ..armour(236u8, 222u8, 214u8) }
+        .Dark => Coat { base: bloodshot.V3.srgb(74u8, 60u8, 56u8), rough: 0.50, metal: 0.55, primer: bloodshot.V3.srgb(104u8, 88u8, 82u8)
+            bare: bloodshot.v3(0.36, 0.31, 0.285), bare_rough: 0.32, bare_metal: 1.0, wear: 0.62, dirt: 0.9, drift: 0.22 }
+        .Steel => Coat { base: bloodshot.v3(0.15, 0.14, 0.142), rough: 0.42, metal: 0.95, primer: bloodshot.v3(0.25, 0.24, 0.24)
+            bare: bloodshot.v3(0.56, 0.545, 0.54), bare_rough: 0.26, bare_metal: 1.0, wear: 0.8, dirt: 1.0, drift: 0.2 }
+        .Rubber => Coat { base: bloodshot.V3.srgb(66u8, 52u8, 50u8), rough: 0.82, metal: 0.0, primer: bloodshot.V3.srgb(96u8, 80u8, 76u8)
+            bare: bloodshot.V3.srgb(126u8, 108u8, 102u8), bare_rough: 0.92, bare_metal: 0.0, wear: 0.55, dirt: 0.6, drift: 0.25 }
+        .Paper => Coat { base: bloodshot.V3.srgb(240u8, 196u8, 92u8), rough: 0.58, metal: 0.0, primer: bloodshot.V3.srgb(238u8, 226u8, 200u8)
+            bare: bloodshot.V3.srgb(226u8, 214u8, 196u8), bare_rough: 0.8, bare_metal: 0.0, wear: 0.7, dirt: 0.5, drift: 0.15 }
+        .Piping => Coat { base: bloodshot.V3.srgb(232u8, 88u8, 104u8), rough: 0.5, metal: 0.0, primer: bloodshot.V3.srgb(238u8, 140u8, 148u8)
+            bare: bloodshot.V3.srgb(240u8, 170u8, 174u8), bare_rough: 0.66, bare_metal: 0.0, wear: 0.3, dirt: 0.7, drift: 0.12 }
+        _ => Coat { base: bloodshot.v3(1.0, 1.0, 1.0), rough: 0.2, metal: 0.0, primer: bloodshot.v3(1.0, 1.0, 1.0), bare: bloodshot.v3(1.0, 1.0, 1.0)
+            bare_rough: 0.2, bare_metal: 0.0, wear: 0.0, dirt: 0.0, drift: 0.0 }
+    }
+}
+/// Finishes whose colour lives in the vertices.
+pub fn layered(f: Finish) -> bool { f != .Glass && f != .Glow && f != .Film }
+
+/// How sharply the surface turns at p: positive on ridges, negative in creases, near zero on flats.
+@inline priv fn bendiness(f: Sculpt, p: bloodshot.V3, h: f32) -> f32 {
+    let s = f.dist(bloodshot.v3(p.x + h, p.y, p.z)) + f.dist(bloodshot.v3(p.x - h, p.y, p.z))
+        + f.dist(bloodshot.v3(p.x, p.y + h, p.z)) + f.dist(bloodshot.v3(p.x, p.y - h, p.z))
+        + f.dist(bloodshot.v3(p.x, p.y, p.z + h)) + f.dist(bloodshot.v3(p.x, p.y, p.z - h))
+    (s - 6.0 * f.dist(p)) / h
+}
+@derive(Copy)
+priv struct Span { from: u64, to: u64 }
+priv fn spans(n: u64) -> Vec<Span> needs { std.tasks.Tasks } {
+    let k = std.tasks.Tasks.width() * 2
+    if k < 1 || n < 4000 { k = 1 }
+    let out: Vec<Span> = []
+    for i in 0..k { out.push(Span { from: n * i / k, to: n * (i + 1) / k }) }
+    out
+}
+pub fn edges_of(f: Sculpt, points: [bloodshot.V3]) -> Vec<f32> needs { std.tasks.Tasks } {
+    let parts = std.tasks.par_map(spans(points.len).view_of()) { r =>
+        let v = Vec.with_capacity<f32>(r.to - r.from)
+        for i in r.from..r.to { v.push(bendiness(f, points[i], 1.2)) }
+        v
+    }
+    let out = Vec.with_capacity<f32>(points.len)
+    for p in parts { for e in p { out.push(e) } }
+    out
+}
+
+@inline priv fn blend(a: bloodshot.V3, b: bloodshot.V3, t: f32) -> bloodshot.V3 { bloodshot.v3(mix(a.x, b.x, t), mix(a.y, b.y, t), mix(a.z, b.z, t)) }
+@inline priv fn unit3(c: bloodshot.V3) -> bloodshot.V3 { bloodshot.v3(lo(hi(c.x, 0.0), 1.0), lo(hi(c.y, 0.0), 1.0), lo(hi(c.z, 0.0), 1.0)) }
+
+/// Lay the coat on one point. p is in sheet units, one unit is 1.32 mm.
+priv fn lay(c: Coat, n: bloodshot.Noise, p: bloodshot.V3, e: f32) -> bloodshot.Paint3D {
+    let broad = n.fbm3(p.x / 70.0, p.y / 70.0, p.z / 70.0, 2u32)
+    let mid = n.fbm3(p.x / 11.0 + 7.0, p.y / 11.0, p.z / 11.0, 3u32)
+    let fine = n.fbm3(p.x / 2.6, p.y / 2.6 + 3.0, p.z / 2.6, 2u32)
+    let ridge = lo(hi(e, 0.0), 1.6)
+    let crease = lo(hi(-e, 0.0), 1.6)
+    // Boots and shins take the most knocks.
+    let low = ramp((p.y - 1180.0) / 200.0)
+    let knocks = ridge * 0.95 + mid * 0.85 + fine * 0.42 + broad * 0.8 + low * 0.14
+    let limit = 1.04 - c.wear * 0.55
+    let bare = ramp((knocks - limit) / 0.10)
+    let primer = ramp((knocks - limit + 0.13) / 0.08)
+    // Long shallow scuffs across open panels, gathered in patches.
+    let scuff = n.fbm3((p.x * 0.5 + p.y * 0.86) / 30.0, (p.y * 0.5 - p.x * 0.86) / 1.5, p.z / 9.0, 1u32)
+    let scuffed = ramp((scuff - 0.30) / 0.14) * ramp((broad + 0.16) / 0.3) * ramp((mid + 0.22) / 0.3)
+    let rub = lo(ridge * 0.55 + scuffed * 0.55, 1.0) * lo(c.wear * 1.5, 1.0)
+
+    let tone = 1.0 + c.drift * (broad * 1.1 + mid * 0.5)
+    let paint = bloodshot.v3(c.base.x * tone, c.base.y * (tone + c.drift * 0.5 * broad), c.base.z * (tone - c.drift * 0.4 * mid))
+    let col = blend(paint, blend(paint, c.primer, 0.55), rub)
+    let rough = c.rough + mid * 0.07 + broad * 0.08 - ridge * 0.05 + scuffed * 0.12
+    let metal = c.metal
+    col = blend(col, c.primer, primer); rough = mix(rough, 0.62, primer); metal = mix(metal, c.metal * 0.2, primer)
+    col = blend(col, c.bare.mul(1.0 + 0.25 * fine), bare); rough = mix(rough, c.bare_rough + fine * 0.12, bare); metal = mix(metal, c.bare_metal, bare)
+
+    // Grime settles in creases, creeps out of them, and climbs from the ground.
+    let soot = bloodshot.v3(0.060, 0.032, 0.030)
+    let held = ramp((crease * 1.15 + mid * 0.5 + fine * 0.2 - 0.16) / 0.5) * c.dirt
+    let film = ramp((broad * 0.9 + mid * 0.9 + fine * 0.15 - 0.06) / 0.5) * 0.30 * c.dirt
+    let mud = ramp((p.y - 1290.0 + 46.0 * mid + 22.0 * fine) / 90.0) * 0.55 * lo(c.dirt, 0.8)
+    let dust = bloodshot.v3(0.30, 0.215, 0.18)
+    col = blend(col, blend(col, soot, 0.55), film); rough = mix(rough, 0.72, film)
+    col = blend(col, dust, mud); rough = mix(rough, 0.86, mud); metal = mix(metal, 0.0, mud)
+    col = blend(col, soot, held * 0.86); rough = mix(rough, 0.85, held); metal = mix(metal, 0.0, held)
+    bloodshot.Paint3D { tint: unit3(col), source: p.mul(UNIT), roughness_delta: lo(hi(rough - c.rough, -1.0), 1.0), metallic_delta: lo(hi(metal - c.metal, -1.0), 1.0) }
+}
+/// Paint every vertex. flip reads the noise on her other side, so left and right wear differently.
+pub fn dress(points: [bloodshot.V3], edge: [f32], finish: Finish, flip: bool) -> Vec<bloodshot.Paint3D> needs { std.tasks.Tasks } {
+    let c = coat_of(finish)
+    let n = bloodshot.Noise { seed: 1207u32 }
+    let shift: f32 = if flip { 913.0 } else { 0.0 }
+    let parts = std.tasks.par_map(spans(points.len).view_of()) { r =>
+        let v = Vec.with_capacity<bloodshot.Paint3D>(r.to - r.from)
+        for i in r.from..r.to {
+            let p = points[i]
+            v.push(lay(c, n, bloodshot.v3(p.x + shift, p.y, p.z), edge[i]))
+        }
+        v
+    }
+    let out = Vec.with_capacity<bloodshot.Paint3D>(points.len)
+    for p in parts { for e in p { out.push(e) } }
+    out
+}
+
+// ---------------------------------------------------------------- tiled maps
+@derive(Copy)
+pub struct Skin { pub normal: bloodshot.Map3D, pub rough: bloodshot.Map3D }
+pub struct Wardrobe { pub painted: Skin, pub metal: Skin, pub rubber: Skin, pub glass: Skin, pub film: Skin }
+
+priv const TILE: u32 = 1024u32
+/// Hairline scratches that wrap across the tile edge. Brightness is depth.
+priv fn hairlines(seed: u32, count: u32, longest: f32, aligned: bool) -> bloodshot.Field2D {
+    let n = bloodshot.Noise { seed }
+    let img = bloodshot.Color2D.fill(TILE, TILE, bloodshot.Rgba2D { r: 0.0, g: 0.0, b: 0.0, a: 1.0 })
+    let s = TILE.to_f32()
+    for i in 0u32..count {
+        let x = n.hash1(i * 5u32) * s; let y = n.hash1(i * 5u32 + 1u32) * s
+        let a = if aligned { (n.hash1(i * 5u32 + 2u32) - 0.5) * 0.10 } else { n.hash1(i * 5u32 + 2u32) * std.f32.PI }
+        let q = n.hash1(i * 5u32 + 3u32)
+        let len = longest * (0.08 + 0.92 * q * q)
+        let deep = 0.25 + 0.75 * n.hash1(i * 5u32 + 4u32)
+        let (sn, cs) = std.f32.sin_cos(a)
+        for ox in 0..3 { for oy in 0..3 {
+            let bx = x + (ox.to_f32() - 1.0) * s; let by = y + (oy.to_f32() - 1.0) * s
+            let ex = bx + cs * len; let ey = by + sn * len
+            if hi(bx, ex) < 0.0 || lo(bx, ex) > s || hi(by, ey) < 0.0 || lo(by, ey) > s { continue }
+            img.draw_line(bloodshot.Point2 { x: bx, y: by }, bloodshot.Point2 { x: ex, y: ey }, 1.1 + deep * 0.8, bloodshot.Rgba2D { r: 1.0, g: 1.0, b: 1.0, a: deep })
+        } }
+    }
+    img.channel(0u32)
+}
+/// Build one skin: height gives the normal map, sheen multiplies roughness.
+priv fn skin(mut g: bloodshot.Geometry3D, height: bloodshot.Field2D, strength: f32, sheen: bloodshot.Field2D) -> Skin fails { bloodshot.Error } {
+    Skin { normal: height.to_normal(strength, .Repeat).upload_normal16(mut g)?, rough: sheen.clamp(0.0, 1.0).upload_linear(mut g)? }
+}
+pub fn wardrobe(mut g: bloodshot.Geometry3D) -> Wardrobe needs { std.tasks.Tasks } fails { bloodshot.Error } {
+    let smear = bloodshot.fbm_tile_par(TILE, TILE, 5u32, 5u32, 3u32)
+    let grit = bloodshot.fbm_tile_par(TILE, TILE, 170u32, 2u32, 5u32)
+    // Sprayed paint: orange peel, a little dust under the clear, hairlines through it.
+    let peel = bloodshot.fbm_tile_par(TILE, TILE, 44u32, 2u32, 7u32)
+    let hair = hairlines(11u32, 150u32, 300.0, false)
+    let painted = skin(mut g, peel.scale(1.5).add(grit.scale(0.16)).sub(hair.scale(0.16)), 1.0
+        smear.bias(-0.5).scale(1.7).bias(0.70).add(hair.scale(0.20)).add(grit.scale(0.12)))?
+    // Machined metal: brushed one way, scratched every way.
+    let brush = hairlines(23u32, 2600u32, 900.0, true)
+    let nick = hairlines(29u32, 130u32, 260.0, false)
+    let metal = skin(mut g, grit.scale(0.25).sub(brush.scale(0.10)).sub(nick.scale(0.22)), 1.0
+        smear.bias(-0.5).scale(1.3).bias(0.64).add(brush.scale(0.12)).add(nick.scale(0.12)))?
+    // Moulded rubber: pebbled grain.
+    let pebble = bloodshot.fbm_tile_par(TILE, TILE, 90u32, 3u32, 13u32)
+    let rubber = skin(mut g, pebble.scale(1.7), 1.0, smear.scale(0.35).bias(0.70))?
+    // Visor glass: nearly flat, with wiped smears and a few hairlines.
+    let wipe = hairlines(31u32, 46u32, 420.0, false)
+    let glass = skin(mut g, smear.scale(0.35).sub(wipe.scale(0.05)), 0.35, smear.smoothstep(0.42, 0.72).scale(0.62).bias(0.24).add(wipe.scale(0.4)))?
+    // Clear vinyl: soft creases and cloudy handling marks.
+    let fold = bloodshot.fbm_tile_par(TILE, TILE, 7u32, 4u32, 17u32)
+    let film = skin(mut g, fold.scale(5.0).add(peel.scale(0.35)), 1.0, smear.smoothstep(0.38, 0.75).scale(0.7).bias(0.3).add(hair.scale(0.3)))?
+    Wardrobe { painted, metal, rubber, glass, film }
+}
+
+priv fn wear_skin(c: Coat, s: Skin, scale: f32, bumps: f32, clear: f32) -> bloodshot.Material3D {
+    bloodshot.Material3D { albedo: bloodshot.v3(1.0, 1.0, 1.0), roughness: lo(c.rough / 0.74, 1.0), metallic: c.metal
+        normal_map: s.normal, normal_strength: bumps, roughness_map: s.rough, triplanar_scale: scale, specular_aa: 1.0
+        clearcoat: clear, coat_roughness: 0.24 }
+}
+pub fn material(f: Finish, w: Wardrobe) -> bloodshot.Material3D {
+    let c = coat_of(f)
+    match f {
+        .Pink | .Salmon | .Coral => wear_skin(c, w.painted, 6.5, 1.5, 0.22)
+        .Pale => wear_skin(c, w.painted, 6.5, 1.5, 0.10)
+        .Dark => wear_skin(c, w.metal, 8.0, 0.9, 0.0)
+        .Steel => wear_skin(c, w.metal, 8.0, 1.0, 0.0)
+        .Rubber => wear_skin(c, w.rubber, 9.0, 1.0, 0.0)
+        .Paper => wear_skin(c, w.painted, 9.0, 0.5, 0.0)
+        .Piping => wear_skin(c, w.rubber, 12.0, 0.45, 0.0)
+        .Glass => bloodshot.Material3D { albedo: bloodshot.v3(0.006, 0.005, 0.007), roughness: 0.34, clearcoat: 1.0, coat_roughness: 0.11, coat_roughness_map: w.glass.rough
+            normal_map: w.glass.normal, normal_strength: 0.5, roughness_map: w.glass.rough, triplanar_scale: 5.0 }
+        .Glow => bloodshot.Material3D { albedo: bloodshot.v3(0.0, 0.0, 0.0), base_ior: 1.0, emission: bloodshot.v3(2.0, 0.16, 0.42) }
+        .Film => bloodshot.Material3D { albedo: bloodshot.v3(0.84, 0.88, 0.94), ior: 1.5, thin_thickness: 0.0006, transmission: 0.90, transparent_shadows: true
+            roughness: 0.09, roughness_map: w.film.rough, normal_map: w.film.normal, normal_strength: 0.35, triplanar_scale: 3.0 }
+    }
+}
+
+// ---------------------------------------------------------------- printed markings
+@inline priv fn ink(r: u8, g: u8, b: u8) -> bloodshot.Rgba2D { let c = bloodshot.V3.srgb(r, g, b); bloodshot.Rgba2D { r: c.x, g: c.y, b: c.z, a: 1.0 } }
+priv fn dark_ink() -> bloodshot.Rgba2D { ink(58u8, 34u8, 36u8) }
+priv fn white_ink() -> bloodshot.Rgba2D { ink(250u8, 238u8, 234u8) }
+priv fn red_ink() -> bloodshot.Rgba2D { ink(206u8, 40u8, 70u8) }
+
+priv fn words(mut c: bloodshot.Color2D, text: str, face: u8, px: f32, x: f32, y: f32, mid: bool, color: bloodshot.Rgba2D) needs { bloodshot.TextHost } fails { bloodshot.Error } {
+    c.draw_text(text, bloodshot.TextRasterOptions { size_px: px, face, align: if mid { .Center } else { .Left }, x_px: x, y_px: y, tracking_em: 0.04, line_height_em: 1.12, color })?
+}
+priv fn bar(mut c: bloodshot.Color2D, x0: f32, y0: f32, x1: f32, y1: f32, w: f32, color: bloodshot.Rgba2D) {
+    c.draw_line(bloodshot.Point2 { x: x0, y: y0 }, bloodshot.Point2 { x: x1, y: y1 }, w, color)
+}
+priv fn flower(mut c: bloodshot.Color2D, cx: f32, cy: f32, r: f32, color: bloodshot.Rgba2D) {
+    for y in 0u32..c.h { for x in 0u32..c.w {
+        let u = x.to_f32() - cx; let v = y.to_f32() - cy
+        let d = blossom(u, v, r)
+        let hole = hi(d, r * 0.17 - std.f32.hypot(u, v))
+        let a = lo(hi(0.5 - hole, 0.0), 1.0)
+        if a > 0.0 { c.set(x, y, bloodshot.Rgba2D { a: a * color.a, ..color }) }
+    } }
+}
+priv fn triangle(mut c: bloodshot.Color2D, x: f32, y: f32, s: f32, color: bloodshot.Rgba2D) {
+    let w = s * 0.13
+    bar(mut c, x, y + s, x + s * 0.58, y, w, color); bar(mut c, x + s * 0.58, y, x + s * 1.16, y + s, w, color); bar(mut c, x + s * 1.16, y + s, x, y + s, w, color)
+    bar(mut c, x + s * 0.58, y + s * 0.34, x + s * 0.58, y + s * 0.62, w, color); bar(mut c, x + s * 0.58, y + s * 0.79, x + s * 0.58, y + s * 0.81, w, color)
+}
+priv fn draw(art: Art, w: u32, h: u32) -> bloodshot.Color2D needs { bloodshot.TextHost } fails { bloodshot.Error } {
+    let c = bloodshot.Color2D.fill(w, h, bloodshot.Rgba2D { r: 0.0, g: 0.0, b: 0.0, a: 0.0 })
+    let fw = w.to_f32(); let fh = h.to_f32()
+    match art {
+        .Label => {
+            let k = dark_ink()
+            bar(mut c, 0.0, fh * 0.13, fw, fh * 0.13, fh * 0.2, k)
+            words(mut c, "CAUTION", ui.FACE_BOLD, fh * 0.15, fw * 0.5, fh * 0.035, true, ink(240u8, 196u8, 92u8))?
+            triangle(mut c, fw * 0.08, fh * 0.30, fh * 0.20, k)
+            words(mut c, "HIGH\nVOLTAGE", ui.FACE_BOLD, fh * 0.105, fw * 0.40, fh * 0.285, false, k)?
+            words(mut c, "SKR-02 / 48 V DC\nDO NOT HUG WHEN WET", ui.FACE_MONO, fh * 0.052, fw * 0.07, fh * 0.565, false, k)?
+            let x = fw * 0.07; let i: u64 = 0
+            let n = bloodshot.Noise { seed: 77u32 }
+            while x < fw * 0.92 {
+                let t = fw * (0.008 + 0.022 * n.hash1(i.to_u32()))
+                bar(mut c, x, fh * 0.73, x, fh * 0.93, t, k)
+                x += t + fw * (0.012 + 0.018 * n.hash1(i.to_u32() + 400u32)); i += 1
+            }
+        }
+        .Chest => {
+            flower(mut c, fh * 0.5, fh * 0.5, fh * 0.46, white_ink())
+            words(mut c, "SAKURA", ui.FACE_BOLD, fh * 0.35, fh * 1.06, fh * 0.08, false, white_ink())?
+            words(mut c, "UNIT 02", ui.FACE_MONO, fh * 0.25, fh * 1.07, fh * 0.55, false, white_ink())?
+        }
+        .Number => {
+            words(mut c, "02", ui.FACE_BOLD, fh * 0.72, fw * 0.5, fh * 0.02, true, white_ink())?
+            bar(mut c, fw * 0.08, fh * 0.83, fw * 0.92, fh * 0.83, fh * 0.03, red_ink())
+            words(mut c, "SKR / MOBILE UNIT", ui.FACE_MONO, fh * 0.072, fw * 0.5, fh * 0.87, true, white_ink())?
+        }
+        .Hazard => {
+            let s = fh * 1.5; let x = -fh * 2.0
+            while x < fw + fh { bar(mut c, x, fh * 1.3, x + fh * 1.6, -fh * 0.3, s * 0.42, dark_ink()); x += s }
+        }
+        .Serial => {
+            words(mut c, "S/N 0200-0417", ui.FACE_MONO, fh * 0.46, fw * 0.02, fh * 0.0, false, dark_ink())?
+            words(mut c, "MFG 2027  TYPE-S", ui.FACE_MONO, fh * 0.30, fw * 0.02, fh * 0.56, false, dark_ink())?
+        }
+        .Caution => {
+            triangle(mut c, fh * 0.1, fh * 0.16, fh * 0.64, red_ink())
+            words(mut c, "MOVING\nPART", ui.FACE_BOLD, fh * 0.38, fh * 1.06, fh * 0.06, false, dark_ink())?
+        }
+        .Back => {
+            flower(mut c, fw * 0.5, fh * 0.37, fh * 0.34, red_ink())
+            words(mut c, "HANAMI\nROBOTICS", ui.FACE_BOLD, fh * 0.135, fw * 0.5, fh * 0.70, true, dark_ink())?
+        }
+        .Door => {
+            words(mut c, "TOOLS\n+ SNACKS", ui.FACE_BOLD, fh * 0.17, fw * 0.02, fh * 0.02, false, dark_ink())?
+            words(mut c, "PUSH LATCH\nPULL TO OPEN", ui.FACE_MONO, fh * 0.088, fw * 0.02, fh * 0.47, false, dark_ink())?
+            bar(mut c, fw * 0.04, fh * 0.84, fw * 0.60, fh * 0.84, fh * 0.07, red_ink())
+            bar(mut c, fw * 0.48, fh * 0.72, fw * 0.62, fh * 0.84, fh * 0.07, red_ink()); bar(mut c, fw * 0.48, fh * 0.96, fw * 0.62, fh * 0.84, fh * 0.07, red_ink())
+        }
+        .Rotate => {
+            words(mut c, "ROT 180\nMAX", ui.FACE_MONO, fh * 0.34, fw * 0.5, fh * 0.02, true, dark_ink())?
+            bar(mut c, fw * 0.08, fh * 0.88, fw * 0.92, fh * 0.88, fh * 0.07, dark_ink())
+        }
+        .Step => { words(mut c, "NO STEP", ui.FACE_BOLD, fh * 0.74, fw * 0.5, fh * 0.04, true, white_ink())? }
+        .Flower => { flower(mut c, fw * 0.5, fh * 0.52, fh * 0.47, white_ink()) }
+        .Ticks => {
+            for i in 0..9 {
+                let y = fh * (0.05 + 0.112 * i.to_f32())
+                bar(mut c, fw * 0.1, y, fw * (if i % 4 == 0 { 0.9 } else { 0.5 }), y, fh * 0.018, white_ink())
+            }
+        }
+    }
+    c
+}
+/// Print a marking, then rub it away in patches.
+pub fn print_art(mut g: bloodshot.Geometry3D, d: Decal, seed: u32) -> bloodshot.Material3D needs { bloodshot.TextHost } fails { bloodshot.Error } {
+    let k = if d.w > 50.0 { 12.0f32 } else { 18.0f32 }
+    let w = std.f32.ceil(d.w * k).to_u32(); let h = std.f32.ceil(d.h * k).to_u32()
+    let c = draw(d.art, w, h)?
+    let n = bloodshot.Noise { seed }
+    let cover = bloodshot.Field2D.fill(w, h, 0.0)
+    for y in 0u32..h { for x in 0u32..w {
+        let u = x.to_f32() / k; let v = y.to_f32() / k
+        let worn = n.fbm2(u / 7.0, v / 7.0, 4u32) + 0.5 * n.fbm2((u + v) / 12.0, (u - v) / 0.7, 1u32)
+        let keep = 1.0 - ramp((worn - 0.30) / 0.14)
+        let q = c.get(x, y)
+        cover.set(x, y, q.a * keep)
+        // Carry the ink colour past the letter edge so filtering never pulls in black.
+        if q.a < 0.02 { c.set(x, y, bloodshot.Rgba2D { a: 1.0, ..(match d.art { .Chest | .Number | .Step | .Flower | .Ticks => white_ink(), _ => dark_ink() }) }) }
+        else { c.set(x, y, bloodshot.Rgba2D { a: 1.0, ..q }) }
+    } }
+    bloodshot.Material3D { albedo_map: c.upload_srgb(mut g)?, alpha_map: cover.upload_linear(mut g)?, albedo: bloodshot.v3(0.92, 0.92, 0.92), roughness: 0.52 }
+}
