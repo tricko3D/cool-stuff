@@ -1,0 +1,2 @@
+// Visitors on a public link get no .bin or .glb files, so the models ship as JSON: an array of base64 pieces. node pack.mjs, after any change in data.
+import fs from 'node:fs'; for (const [f, o] of [['street.bin', 'street'], ['street_low.bin', 'street_low'], ['light.bin', 'light_grid'], ['sakura_game.glb', 'sakura']]) { const b = fs.readFileSync('data/' + f), s = []; for (let i = 0; i < b.length; i += 786432) s.push(b.subarray(i, i + 786432).toString('base64')); fs.writeFileSync(`public/${o}.json`, '[\n' + s.map(x => JSON.stringify(x)).join(',\n') + '\n]\n'); }

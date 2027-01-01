@@ -1,0 +1,14 @@
+import { Sound } from './sound.js'; import { random } from './random.js';
+// Street sounds and game cues, all synthesised, on top of the MPX demo's gun sounds.
+export class GameSound extends Sound {
+  connect(c) { super.connect(c); const wind = new AudioBufferSourceNode(c, { buffer: this.noise, loop: true }), f = new BiquadFilterNode(c, { type: 'lowpass', frequency: 420 }), g = new GainNode(c, { gain: .035 }); wind.connect(f).connect(g).connect(this.output); wind.start(); const l = new OscillatorNode(c, { frequency: .09 }), lg = new GainNode(c, { gain: .018 }); l.connect(lg).connect(g.gain); l.start(); this.nextNote = 0; this.nextBird = 3; this.bar = 0; }
+  note(f, s, g, type = 'triangle', at = 0) { if (!this.context || this.isMuted) return; const c = this.context, t = c.currentTime + at, o = new OscillatorNode(c, { type, frequency: f }), e = new GainNode(c, { gain: 0 }); e.gain.linearRampToValueAtTime(g, t + .006); e.gain.setValueAtTime(g, t + .006); e.gain.exponentialRampToValueAtTime(.0004, t + s); o.connect(e); e.connect(this.output); e.connect(this.roomSend); o.start(t); o.stop(t + s); }
+  tick(dt) { if (!this.context || this.isMuted || this.context.state !== 'running') return; const P = [293.66, 329.63, 392, 440, 493.88, 587.33, 659.25, 784]; if ((this.nextNote -= dt) < 0) { const k = this.bar++ % 16; if (k % 8 === 0) this.note([146.8, 123.5, 98, 110][(this.bar >> 3) % 4], 3.2, .05, 'sine'); if (random() < .62) this.note(P[Math.floor(random() * P.length)], 1.5, .028); this.nextNote = .42; } if ((this.nextBird -= dt) < 0) { const b = 2600 + random() * 1400; for (let i = 0; i < 2 + random() * 3; i++) this.note(b * (1 + random() * .2), .07, .008, 'sine', i * .11); this.nextBird = 3 + random() * 7; } }
+  foot(run, kind) { if (!this.context || this.isMuted) return; const w = kind === 'wood'; this.burst({ frequency: w ? 320 : 900, seconds: .06, gain: run ? .3 : .16, quality: w ? 2 : .8, wet: .2 }); this.burst({ frequency: 3200, seconds: .025, gain: .06, quality: 3, wet: .1 }); }
+  hit(kind, d) { if (!this.context || this.isMuted) return; const g = .5 / (1 + d * .12); this.burst({ frequency: kind === 'wood' ? 700 : kind === 'metal' ? 2400 : 1500, seconds: .07, gain: g, quality: kind === 'metal' ? 9 : 1.4 }); }
+  pop(d) { this.note(520, .12, .05 / (1 + d * .05), 'square'); this.note(780, .16, .05 / (1 + d * .05), 'square', .07); }
+  score(big) { (big ? [880, 1174.7, 1760] : [880, 1174.7]).forEach((f, i) => this.note(f, .35, .09, 'triangle', i * .06)); }
+  orb(d) { if (!this.context || this.isMuted) return; this.tone(620, .28, .16 / (1 + d * .06), .5, 'sine'); }
+  hurt() { if (!this.context || this.isMuted) return; this.tone(300, .3, .4, .45, 'triangle'); }
+  thud(d) { if (!this.context || this.isMuted) return; this.burst({ frequency: 260, seconds: .2, gain: 1.4 / (1 + d * .08), type: 'lowpass', quality: 1 }); this.score(true); }
+}

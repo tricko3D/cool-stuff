@@ -1,0 +1,1 @@
+module.exports=async({p,shot})=>{await p.evaluate(()=>{game.start('rush');for(let i=0;i<80;i++)game.tick(1/60)});await shot(5);console.log(await p.evaluate(()=>game.finish.tris+' '+game.finish.calls))}

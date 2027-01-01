@@ -1,0 +1,41 @@
+# Sakura Market, playable demo
+
+A third-person WebGL demo: the [Sakura robot](../../sakura-robot) walks, runs and shoots the [SIG MPX](../../sig-mpx) in the [market street](..), drawn with anime ink lines and cel shading. Three.js, Vite, no game engine.
+
+## Run it
+
+```
+npm install
+npm run dev      # http://127.0.0.1:5180
+npm run build    # the finished site, in dist/
+```
+
+Serve `dist/` from any web server. It doesn't open from a file path.
+
+Controls: WASD run, mouse look, left click fire, right click aim, Space jump, C duck, E dodge, Shift walk, T graceful or brisk walk, R reload, V sights, Q swap shoulder, 1 to 5 cute moves, L look, O raised detail, M sound, P frame rate. Phones get touch controls and a lighter street.
+
+## What is where
+
+| | |
+|---|---|
+| `src/post.js`, `src/steady.js` | ink lines, film curve, and the smoothing across frames that stops shimmer |
+| `src/materials.js`, `src/sky.js` | cel shading, shadows, painted sky |
+| `src/relief.js` | raised detail on paving, plaster, bark and wood (silhouette parallax occlusion mapping) |
+| `src/sakura.js`, `src/player.js` | her clips, foot and hand locking, movement and camera |
+| `src/combat.js`, `src/targets.js` | gun, hits, signs and drones |
+| `data` | the packed models; `pack.mjs` turns them into JSON for the site, because some hosts don't serve `.bin` or `.glb` files |
+| `tools` | how the data was made from a GLB export of the street. They read working files from `/tmp`, so treat them as notes, not a one-step build |
+| `checks` | scripted play tests |
+
+## Checks
+
+These need [Playwright](https://playwright.dev) with Chromium. Start `npm run dev` first, then, for example:
+
+```
+node checks/play.cjs checks/s3.cjs                   # combat
+node checks/play.cjs checks/s4.cjs 844x390 '&phone'  # touch controls
+node checks/play.cjs checks/jit2.cjs                 # foot sliding and hand drift
+node checks/shim.cjs new trellis street              # how much the picture flickers in slow camera moves
+```
+
+`node checks/live.cjs` tests the built site; run `npm run build` and `npm run preview` for it.

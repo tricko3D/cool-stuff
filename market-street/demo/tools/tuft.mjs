@@ -1,0 +1,1 @@
+import fs from 'node:fs';import {load} from './reduce.mjs';const ms=load('/tmp/street_draft.glb');const o=[];for(const id of [192,194,196,198]){const a=ms[id].get(),b=ms[id+1].get();o.push([a,b].map(g=>({pos:[...g.pos].map(v=>+v.toFixed(4)),col:[...(g.col||[])].map(v=>+v.toFixed(3)),idx:[...g.idx]})))}fs.writeFileSync('/tmp/tufts.json',JSON.stringify(o));
