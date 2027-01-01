@@ -144,7 +144,8 @@ M_EYES = material(name='eyes', pbrMetallicRoughness=dict(baseColorFactor=[0, 0, 
 M_FILM = material(name='jacket', alphaMode='BLEND', doubleSided=True, pbrMetallicRoughness=dict(baseColorFactor=[.93, .88, .93, .16], metallicFactor=0, roughnessFactor=.12), extensions=dict(KHR_materials_clearcoat=dict(clearcoatFactor=1, clearcoatRoughnessFactor=.06)))
 M_MARK = material(name='markings', alphaMode='BLEND', pbrMetallicRoughness=dict(baseColorTexture=texture(atlas['marks'], 'sakura_markings'), metallicFactor=0, roughnessFactor=.52))
 
-def flip_joint(j): return j + 29 if 5 <= j < 34 else j - 29 if 34 <= j < 63 else j
+NAMES = [j['name'] for j in J['joints']]
+def flip_joint(j): n = NAMES[j]; m = 'right' + n[4:] if n.startswith('left') else 'left' + n[5:] if n.startswith('right') else n; return NAMES.index(m) if m in NAMES else j
 def skin_of(p, v):
     if p.soft3 is None: return np.tile([p.joint, 0, 0, 0], (len(v), 1)).astype(np.uint8), np.tile([1, 0, 0, 0], (len(v), 1)).astype(np.float32)
     s = p.soft3[v]; z = np.zeros(len(v)); j = np.stack([s[:, 0], s[:, 1], z, z], 1); w = np.stack([1 - s[:, 2], s[:, 2], z, z], 1).astype(np.float32)
