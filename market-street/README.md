@@ -9,4 +9,6 @@ Every prop is its own hand-written builder, using the same recipe as the robot: 
 
 - [`demo`](demo): a playable third-person WebGL demo with the Sakura robot. How to run it is in its README.
 - [`source`](source): the Blood program that builds and renders the street. Build steps are in its README.
-- [`renders`](renders): preview stills.
+- [`renders`](renders): preview stills, and [18 views with painted shadows](renders/painted).
+
+![All views with painted shadows](renders/painted/all.jpg)
