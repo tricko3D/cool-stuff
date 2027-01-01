@@ -237,10 +237,10 @@ priv fn draw(art: Art, w: u32, h: u32) -> bloodshot.Color2D needs { bloodshot.Te
             let k = dark_ink()
             bar(mut c, 0.0, fh * 0.13, fw, fh * 0.13, fh * 0.2, k)
             words(mut c, "CAUTION", ui.FACE_BOLD, fh * 0.125, fw * 0.5, fh * 0.055, true, ink(240u8, 196u8, 92u8))?
-            triangle(mut c, fw * 0.08, fh * 0.32, fh * 0.17, k)
-            words(mut c, "HIGH\nVOLTAGE", ui.FACE_BOLD, fh * 0.082, fw * 0.42, fh * 0.31, false, k)?
-            words(mut c, "SKR-02 / 48 V DC\nDO NOT HUG WHEN WET", ui.FACE_MONO, fh * 0.040, fw * 0.07, fh * 0.585, false, k)?
-            let x = fw * 0.07; let i: u64 = 0
+            triangle(mut c, fw * 0.16, fh * 0.32, fh * 0.17, k)
+            words(mut c, "HIGH\nVOLTAGE", ui.FACE_BOLD, fh * 0.076, fw * 0.47, fh * 0.315, false, k)?
+            words(mut c, "SKR-02 / 48 V DC\nDO NOT HUG WHEN WET", ui.FACE_MONO, fh * 0.040, fw * 0.16, fh * 0.585, false, k)?
+            let x = fw * 0.16; let i: u64 = 0
             let n = bloodshot.Noise { seed: 77u32 }
             while x < fw * 0.92 {
                 let t = fw * (0.008 + 0.022 * n.hash1(i.to_u32()))
