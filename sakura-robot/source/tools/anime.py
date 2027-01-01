@@ -103,8 +103,8 @@ def draw(paint, coat, tick, lines=None):
     sx = n[..., :1] * .8 + n[..., 1:2]
     glass = np.array([.12, .07, .10]) + np.array([.30, .17, .25]) * (((sx > .30) & (sx < .50)) | ((sx > .55) & (sx < .60)))
     flat = flat * (1 - visor) + glass * visor; flat = flat * (1 - eyes) + np.array([1, .42, .62]) * eyes
-    # Her shadow on the floor. The backdrop falls dark and noisy far from the light, so only a shadow that reaches her counts.
-    dark = (gaussian_filter((sun < .12).astype(np.float32), 4) > .5) & (n[..., 1] > .7) & wall & (z < 1.12 * np.median(z[her])); spots, _ = label(dark); near = np.unique(spots[maximum_filter(her, 31) & dark])
+    # Her shadow on the floor. The backdrop falls dark and noisy far from the light, so only what is as close as she is counts, and no small spots.
+    dark = (gaussian_filter((sun < .12).astype(np.float32), 4) > .5) & (n[..., 1] > .7) & wall & (z < 1.12 * np.median(z[her])); spots, _ = label(dark); near = np.union1d(np.unique(spots[maximum_filter(her, 31) & dark]), np.flatnonzero(np.bincount(spots.ravel()) > 2500 * S * S))  # in the air it is large but touches nothing
     under = gaussian_filter(np.isin(spots, near[near > 0]).astype(np.float32), 1.5)[..., None]
     ground = BACK * (1 - under) + FLOOR * under; flat = np.where(wall[..., None], ground, flat)
     # Ink: contour where depth or her outline breaks, thin lines between parts and on hard folds.
