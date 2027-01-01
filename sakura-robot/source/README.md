@@ -35,20 +35,20 @@ Ink passes: `BLOODSHOT_AOV_DIR=<dir> BLOODSHOT_AOV=normal,depth,id`, once with `
 idle, walk, walk_video, run, walk_back, strafe_left, strafe_right, crouch_idle, crouch_walk, jump, fall, land, aim, fire, reload,
 dodge, cute_hug, cute_nap, cute_twirl, cute_ears, cute_pat. `stance.blood` turns a row of numbers (body, feet, gun, hands)
 into a pose, and keyed clips are curves between such rows, with both arms solved onto the gun afterwards. The stride tables in
-`gait_data.blood` were measured from motion made with the Ajian Motion engine (MIT licence) by `tools/bake_gait.py`; `walk_video` is a slower, more graceful one read from generated videos (`gait_video.blood`).
+`gait_data.blood` were measured from motion made with the Ajian Motion engine (MIT licence) by `tools/bake_gait.py`; `walk_video` is read from a generated video (`gait_video.blood`).
 
 Six helper joints per side keep bending parts full: shoulder cap, elbow, wrist, hip, knee and forearm. They take a share of their
 neighbour's turn in `solve` (rig.blood), so clips never set them. The forearm shell takes 35% of the hand's twist, and the jacket
-shoulders, the belly plates and every hose bend over three joints instead of two.
+shoulders and every hose bend over three joints instead of two.
 
 ## Anime look
 
 `--set anime=paint` and `--set anime=coat` render the passes, `tools/anime.py` draws the picture (numpy, scipy, Pillow):
 
     BLOODSHOT_AOV_DIR=target/paint BLOODSHOT_AOV=albedo,normal,depth,id,diffuse,matte ./target/sakura --stills target/p \
-        --at f0,f1,f2 --size 3840x2160 --set view=turn --set clip=walk --set anime=paint
+        --at f0,f1,f2 --size 2560x1440 --set view=turn --set clip=walk --set anime=paint
     (the same with coat)
-    python tools/anime.py target/paint target/coat target/out 1080 4
+    python tools/anime.py target/paint target/coat target/out 720
 
 Render the passes at twice the final size; passes are named by frame. `anime=off`, the default, is her normal look.
 
@@ -58,4 +58,4 @@ humanoid names, meshopt and WebP. The `MPX` node sits under `rightHand` with `ma
 speed in metres per second, `extras.heading` its direction in degrees toward her left, `plant_left` and `plant_right` when each
 boot is down. Three display faces are separate meshes, `eyes`, `eyes_hearts` and `eyes_asleep`: show one at a time,
 `extras.faces` lists when to switch. `reload` also moves the `magazine` node, with `mag_out`, `mag_in`, `bolt_release` times. To rebuild it: run the film once with `--set game=yes`, then `tools/game_glb.py` and
-`tools/game_pack.mjs`. `tools/check_gait.py` measures foot sliding.
+`tools/game_pack.mjs`. `tools/check_gait.py` measures foot sliding, `tools/check_hands.py` whether hands and forearms go through the gun.
