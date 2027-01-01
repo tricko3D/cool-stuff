@@ -22,3 +22,9 @@ Ink passes: `BLOODSHOT_AOV_DIR=<dir> BLOODSHOT_AOV=normal,depth,id`, once with `
 - `surface.blood`: layered paint per vertex (colour, primer, bare metal, grime) driven by how sharply the surface bends, tiled 16-bit normal and roughness maps, printed markings.
 - `hardware.blood`: screws seated by ray, hoses, hip charm, decal placement.
 - `--set detail=draft` is the quick look, `full` the final. No `Material3D.weather`, so the Vulkan ray tracing path works.
+
+## Rig and poses
+- `rig.blood`: 64 joints with humanoid names (each ear has its own, `leftFin` and `rightFin`), rest pose = turnaround pose with identity rotations. Two-bone reach for arms and legs, fingers that fold until they rest on the gun, soft parts (jacket, hoses, wrist bellows) weighted between two joints.
+- `poses.blood`: test poses after reference sheet 10. `--set view=turn --set pose=rest|ready|aim|hug|shoulder|ears`. The sheet view always shows the rest pose.
+- `assets/mpx_render.glb`: the SIG MPX from `sig-mpx/`, textures repacked by `tools/mpx_for_bloodshot.py` because Bloodshot does not read KTX2. Run from the Bloodshot checkout, the path is relative to it.
+- Tiled maps are laid on each part's own UVs, so they travel with her when she moves.

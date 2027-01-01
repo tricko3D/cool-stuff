@@ -180,26 +180,30 @@ pub fn wardrobe(mut g: bloodshot.Geometry3D) -> Wardrobe needs { std.tasks.Tasks
     Wardrobe { painted, metal, rubber, glass, film }
 }
 
-priv fn wear_skin(c: Coat, s: Skin, scale: f32, bumps: f32, clear: f32) -> bloodshot.Material3D {
+priv fn wear_skin(c: Coat, s: Skin, bumps: f32, clear: f32) -> bloodshot.Material3D {
     bloodshot.Material3D { albedo: bloodshot.v3(1.0, 1.0, 1.0), roughness: lo(c.rough / 0.74, 1.0), metallic: c.metal
-        normal_map: s.normal, normal_strength: bumps, roughness_map: s.rough, triplanar_scale: scale, specular_aa: 1.0
+        normal_map: s.normal, normal_strength: bumps, roughness_map: s.rough, specular_aa: 1.0
         clearcoat: clear, coat_roughness: 0.24 }
+}
+/// Map tiles per metre for each finish.
+pub fn tiles_of(f: Finish) -> f32 {
+    match f { .Dark | .Steel => 8.0, .Rubber | .Paper => 9.0, .Piping => 12.0, .Glass => 5.0, .Film => 3.0, _ => 6.5 }
 }
 pub fn material(f: Finish, w: Wardrobe) -> bloodshot.Material3D {
     let c = coat_of(f)
     match f {
-        .Pink | .Salmon | .Coral => wear_skin(c, w.painted, 6.5, 1.5, 0.22)
-        .Pale => wear_skin(c, w.painted, 6.5, 1.5, 0.10)
-        .Dark => wear_skin(c, w.metal, 8.0, 0.9, 0.0)
-        .Steel => wear_skin(c, w.metal, 8.0, 1.0, 0.0)
-        .Rubber => wear_skin(c, w.rubber, 9.0, 1.0, 0.0)
-        .Paper => wear_skin(c, w.painted, 9.0, 0.5, 0.0)
-        .Piping => wear_skin(c, w.rubber, 12.0, 0.45, 0.0)
+        .Pink | .Salmon | .Coral => wear_skin(c, w.painted, 1.5, 0.22)
+        .Pale => wear_skin(c, w.painted, 1.5, 0.10)
+        .Dark => wear_skin(c, w.metal, 0.9, 0.0)
+        .Steel => wear_skin(c, w.metal, 1.0, 0.0)
+        .Rubber => wear_skin(c, w.rubber, 1.0, 0.0)
+        .Paper => wear_skin(c, w.painted, 0.5, 0.0)
+        .Piping => wear_skin(c, w.rubber, 0.45, 0.0)
         .Glass => bloodshot.Material3D { albedo: bloodshot.v3(0.006, 0.005, 0.007), roughness: 0.34, clearcoat: 1.0, coat_roughness: 0.11, coat_roughness_map: w.glass.rough
-            normal_map: w.glass.normal, normal_strength: 0.5, roughness_map: w.glass.rough, triplanar_scale: 5.0 }
+            normal_map: w.glass.normal, normal_strength: 0.5, roughness_map: w.glass.rough }
         .Glow => bloodshot.Material3D { albedo: bloodshot.v3(0.0, 0.0, 0.0), base_ior: 1.0, emission: bloodshot.v3(2.0, 0.16, 0.42) }
         .Film => bloodshot.Material3D { albedo: bloodshot.v3(0.84, 0.88, 0.94), ior: 1.5, thin_thickness: 0.0006, transmission: 0.90, transparent_shadows: true
-            roughness: 0.09, roughness_map: w.film.rough, normal_map: w.film.normal, normal_strength: 0.35, triplanar_scale: 3.0 }
+            roughness: 0.09, roughness_map: w.film.rough, normal_map: w.film.normal, normal_strength: 0.35 }
     }
 }
 

@@ -51,7 +51,8 @@ priv fn upper_arm(x: f32, y: f32, z: f32) -> f32 {
 priv fn arm_band(x: f32, y: f32, z: f32) -> f32 {
     slab(hi(loft(UPARM, x, y, z) - 4.0, -(loft(UPARM, x, y, z) + 2.0)), arm_y(x, y), 492.0, 517.0, 2.5)
 }
-priv fn elbow(x: f32, y: f32, z: f32) -> f32 {
+/// half 0 is the hinge, 1 the stub that stays with the upper arm, 2 the stub that stays with the forearm.
+priv fn elbow(x: f32, y: f32, z: f32, half: u8) -> f32 {
     let dy = y - 581.0; let dz = z - 249.0
     let r = std.f32.hypot(dy, dz)
     let core = both(r - 25.0, hi(434.0 - x, x - 478.0), 3.0)
@@ -59,8 +60,9 @@ priv fn elbow(x: f32, y: f32, z: f32) -> f32 {
     let up = tube(p, bloodshot.v3(449.0, 548.0, 247.0), bloodshot.v3(456.0, 581.0, 249.0), 16.0, 21.0, 3.0)
     let down = tube(p, bloodshot.v3(456.0, 581.0, 249.0), bloodshot.v3(464.0, 626.0, 240.0), 22.0, 23.0, 3.0)
     let block = brick(x - 456.0, y - 581.0, z - 226.0, 15.0, 22.0, 9.0, 4.0)
-    let d = lo(lo(core, block), lo(up, down))
-    groove(d, lo(fabs(y - 573.0), fabs(y - 590.0)) + hi(0.0, z - 226.0), 1.1, 2.0)
+    if half == 1u8 { return up }
+    if half == 2u8 { return down }
+    groove(lo(core, block), lo(fabs(y - 573.0), fabs(y - 590.0)) + hi(0.0, z - 226.0), 1.1, 2.0)
 }
 priv fn elbow_disc(x: f32, y: f32, z: f32) -> f32 {
     let r = std.f32.hypot(y - 581.0, z - 249.0)

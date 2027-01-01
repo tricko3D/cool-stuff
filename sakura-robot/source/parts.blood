@@ -6,7 +6,7 @@ pub enum Finish { Pink, Salmon, Coral, Pale, Dark, Steel, Glass, Glow, Rubber, P
 
 @derive(Copy, Eq)
 pub enum Part {
-    Helmet, Visor, Brow, Chin, Eyes, HeadBand, Nape, EarRing, EarDisc, EarCore, Fin, FinTip, FinHinge, FinShoe
+    Helmet, Visor, Brow, Chin, Eyes, HeadBand, Nape, EarRing, EarDisc, EarCore, Fin, FinTip, FinHinge, FinArm, FinShoe
     Neck, Chest, Collar, Sternum, CoreLight, Waist, Pelvis, HipChip
     HipBall, Thigh, HipCap, KneeChip, KneeJoint, KneeDisc, Kneecap, Shin, ShinChip, Calf, CalfSlats, CalfBed
     Sole, BootInner, Toecap, Heel, Strap, Buckle, AnkleDisc, BootCuff, BootGuard, GuardChip
@@ -17,6 +17,8 @@ pub enum Part {
     FingerPad { f: u8 }
     VisorSeal, Spine, Rail, PullTab, Whip, ForePlate, Charm
     Bolt { kind: u8 }
+    ElbowHalf { half: u8 }
+    KneeHalf { half: u8 }
     CoatHem, CoatZip, CoatPocket, CoatCords, SleeveCuff
 }
 
@@ -40,6 +42,7 @@ impl bloodshot.SdfField for Sculpt {
             .Fin => fin(x, y, z)
             .FinTip => fin_tip(x, y, z)
             .FinHinge => fin_hinge(x, y, z)
+            .FinArm => fin_arm(x, y, z)
             .FinShoe => fin_shoe(x, y, z)
             .Neck => neck(x, y, z)
             .Chest => chest(x, y, z)
@@ -53,7 +56,7 @@ impl bloodshot.SdfField for Sculpt {
             .Thigh => thigh(x, y, z)
             .HipCap => hip_cap(x, y, z)
             .KneeChip => knee_chip(x, y, z)
-            .KneeJoint => knee_joint(x, y, z)
+            .KneeJoint => knee_joint(x, y, z, 0u8)
             .KneeDisc => knee_disc(x, y, z)
             .Kneecap => kneecap(x, y, z)
             .Shin => shin(x, y, z)
@@ -80,7 +83,9 @@ impl bloodshot.SdfField for Sculpt {
             .Sticker => sticker(x, y, z)
             .UpperArm => upper_arm(x, y, z)
             .ArmBand => arm_band(x, y, z)
-            .Elbow => elbow(x, y, z)
+            .Elbow => elbow(x, y, z, 0u8)
+            .ElbowHalf { half } => elbow(x, y, z, half)
+            .KneeHalf { half } => knee_joint(x, y, z, half)
             .ElbowDisc => elbow_disc(x, y, z)
             .ElbowCap => elbow_cap(x, y, z)
             .Forearm => forearm(x, y, z)
@@ -156,6 +161,7 @@ pub fn pieces() -> Vec<Piece> {
     add(mut out, "fin", .Fin, .Pink, .Both, [330.0, 398.0, 20.0, 162.0, 190.0, 302.0], 1.0, P_FIN)
     add(mut out, "fin_tip", .FinTip, .Salmon, .Both, [350.0, 398.0, 20.0, 90.0, 255.0, 302.0], 1.0, P_FIN)
     add(mut out, "fin_hinge", .FinHinge, .Dark, .Both, [328.0, 372.0, 114.0, 182.0, 190.0, 226.0], 0.8, P_FIN)
+    add(mut out, "fin_arm", .FinArm, .Dark, .Both, [328.0, 372.0, 110.0, 166.0, 190.0, 228.0], 0.8, P_FIN)
     add(mut out, "fin_shoe", .FinShoe, .Pale, .Both, [314.0, 366.0, 150.0, 190.0, 160.0, 210.0], 0.9, P_HEAD)
     add(mut out, "neck", .Neck, .Dark, .Centre, [224.0, 340.0, 288.0, 416.0, 160.0, 280.0], 1.0, P_NECK)
     add(mut out, "chest", .Chest, .Pink, .Centre, [172.0, 392.0, 360.0, 588.0, 86.0, 300.0], 1.2, P_CHEST)
@@ -171,6 +177,8 @@ pub fn pieces() -> Vec<Piece> {
     add(mut out, "hip_cap", .HipCap, .Steel, .Both, [402.0, 430.0, 698.0, 746.0, 182.0, 230.0], 0.8, P_HIP)
     add(mut out, "knee_chip", .KneeChip, .Salmon, .Both, [324.0, 390.0, 932.0, 965.0, 134.0, 196.0], 0.9, P_HIP)
     add(mut out, "knee_joint", .KneeJoint, .Dark, .Both, [322.0, 398.0, 932.0, 1080.0, 170.0, 256.0], 1.0, P_KNEE)
+    add(mut out, "knee_yoke", Part.KneeHalf { half: 1u8 }, .Dark, .Both, [322.0, 398.0, 932.0, 1000.0, 174.0, 242.0], 1.0, P_KNEE)
+    add(mut out, "knee_foot", Part.KneeHalf { half: 2u8 }, .Dark, .Both, [324.0, 396.0, 1032.0, 1080.0, 184.0, 256.0], 1.0, P_KNEE)
     add(mut out, "knee_disc", .KneeDisc, .Steel, .Both, [314.0, 406.0, 982.0, 1034.0, 193.0, 245.0], 0.9, P_KNEE)
     add(mut out, "kneecap", .Kneecap, .Pale, .Both, [322.0, 396.0, 976.0, 1066.0, 148.0, 198.0], 0.9, P_KNEE)
     add(mut out, "shin", .Shin, .Coral, .Both, [310.0, 428.0, 1030.0, 1266.0, 174.0, 288.0], 1.05, P_KNEE)
@@ -200,6 +208,8 @@ pub fn pieces() -> Vec<Piece> {
     add(mut out, "upper_arm", .UpperArm, .Pink, .Both, [392.0, 482.0, 466.0, 580.0, 196.0, 294.0], 1.0, P_SHOULDER)
     add(mut out, "arm_band", .ArmBand, .Salmon, .Both, [390.0, 476.0, 478.0, 530.0, 192.0, 298.0], 0.9, P_SHOULDER)
     add(mut out, "elbow", .Elbow, .Dark, .Both, [420.0, 492.0, 536.0, 632.0, 212.0, 278.0], 1.0, P_ELBOW)
+    add(mut out, "elbow_upper", Part.ElbowHalf { half: 1u8 }, .Dark, .Both, [424.0, 482.0, 540.0, 590.0, 222.0, 274.0], 1.0, P_ELBOW)
+    add(mut out, "elbow_lower", Part.ElbowHalf { half: 2u8 }, .Dark, .Both, [430.0, 492.0, 570.0, 632.0, 212.0, 278.0], 1.0, P_ELBOW)
     add(mut out, "elbow_disc", .ElbowDisc, .Steel, .Both, [423.0, 490.0, 558.0, 604.0, 226.0, 272.0], 0.8, P_ELBOW)
     add(mut out, "elbow_cap", .ElbowCap, .Pink, .Both, [434.0, 478.0, 548.0, 618.0, 262.0, 298.0], 0.8, P_ELBOW)
     add(mut out, "forearm", .Forearm, .Pink, .Both, [426.0, 544.0, 594.0, 756.0, 176.0, 282.0], 1.0, P_ELBOW)
