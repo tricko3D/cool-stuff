@@ -76,7 +76,7 @@ def fine(paint, tick):
     """Thin lines between parts and on hard folds, and which of them are long."""
     n, z, i, mt = (load(paint, tick, k) for k in ('normal', 'depth', 'id', 'matte')); z = z[..., 0]; S = z.shape[0] / 1440; her = np.abs(i - i[4, 4]).max(-1) >= .002
     dz, dn = jump(z), jump(n); inside = her & ~maximum_filter(mt[..., 0] > .1, 5); part = (jump(i) > .02) & (dz > .0015) & (dn > .12)
-    return stroke(chain(((dn > .5) | part & (dn > .25)) & inside, ((dn > .34) | part) & inside, 46 * S), 3.0 * S, 0.8 * S, round(2 * S), 0 * S, 50 * S)
+    return stroke(chain(((dn > .5) | part & (dn > .25)) & inside, ((dn > .34) | part) & inside, 46 * S), 2.2 * S, .7 * S, round(2 * S), 0 * S, 50 * S)
 def steady(own, others):
     """A short line stays only as far as the frames around this one have it too, so small details don't blink."""
     ink, far = own
@@ -110,14 +110,14 @@ def draw(paint, coat, tick, lines=None):
     # Ink: contour where depth or her outline breaks, thin lines between parts and on hard folds.
     near = maximum_filter(her, 3); dz = jump(z); lines = fine(paint, tick)[0] if lines is None else lines
     rim_of = jump(big(gaussian_filter(her.astype(np.float32), S) > .5, 400 * S * S).astype(np.float32)) > 0  # her silhouette, also where a boot meets the floor
-    outline = stroke(chain(((dz > .05) | rim_of) & near, ((dz > .025) | rim_of) & near, 40 * S), 4.6 * S, 1.0 * S, round(9 * S))
+    outline = stroke(chain(((dz > .05) | rim_of) & near, ((dz > .025) | rim_of) & near, 40 * S), 3.8 * S, .9 * S, round(9 * S))
     ink = np.maximum(outline, lines * .75)[..., None] * (1 - maximum_filter(eyes, (3, 3, 1)))
     dark = INK * (1 - maximum_filter(gun, (3, 3, 1))) + GUN_INK * maximum_filter(gun, (3, 3, 1))
     flat = flat * (1 - ink) + dark * ink
     # The clear jacket: a pale edge and a faint veil where it is in front of her.
     m = load(coat, tick, 'matte')[..., :1] - eyes; m = np.clip(m, 0, 1); cn = load(coat, tick, 'normal'); cn = np.stack([gaussian_filter(cn[..., k], 1.5) for k in range(3)], -1)
     ce = 1 - np.clip(cn[..., 2:3], 0, 1); glint = step(.965, .975, np.clip(cn @ HALF, 0, 1))[..., None]
-    body = gaussian_filter((m[..., 0] > .5).astype(np.float32), 1.5 * S) > .5; rimmed = stroke(big(jump(body.astype(np.float32)) > 0, 60 * S), 2.2 * S, 1.0 * S)[..., None]
+    body = gaussian_filter((m[..., 0] > .5).astype(np.float32), 1.5 * S) > .5; rimmed = stroke(big(jump(body.astype(np.float32)) > 0, 60 * S), 1.8 * S, .9 * S)[..., None]
     a = np.clip(m * (.10 + .26 * step(.52, .58, ce) + .6 * glint), 0, .8); flat = flat * (1 - a) + np.array([1, .95, .975]) * a
     a = np.clip(rimmed * .7, 0, 1) * her[..., None] ; flat = flat * (1 - a * .5) + np.array([.62, .36, .50]) * a * .5
     a = np.clip(rimmed * .7, 0, 1) * wall[..., None]; return flat * (1 - a) + np.array([.62, .36, .50]) * a
