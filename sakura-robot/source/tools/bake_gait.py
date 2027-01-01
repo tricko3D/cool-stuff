@@ -1,10 +1,10 @@
 """Turns one averaged, symmetric stride of an Ajian Motion clip (MIT engine) into gait tables for her legs: gait_data.blood."""
-import os,sys  # needs the Ajian clips and rig.json beside ext.py and cyc.py
+import os,sys
 os.chdir('/tmp/work/ajian');sys.path.insert(0,'.')
 from ext import *
 K=32
 # her foot, metres, relative to the ankle: (up, forward)
-ANK=.1175;BALL=(.0317-ANK,.1333);HEEL=(-ANK+.004,-.088)
+ANK=.1175;BALL=(.0317-ANK,.1333);HEEL=(-ANK,-.091);TIP=(-.0317,.071)
 A_ANK=.077;A_BALL=(-.05,.104);A_HEEL=(-.072,-.05)
 LEG=.3567+.3899;HIPJ=(.0858,.8633-.8870) # hip joint from pelvis joint x,y
 def turn(p,a): # pitch a>0 tips toes down: z'= z cos + ... Rx(a): y'=y c - z s ; z'=y s + z c
@@ -34,7 +34,10 @@ def build(f,T,v,lean,twist,roll,drop,stance):
     k=v*T/(vz*m)
     zb=z+turn(A_BALL,th)[1]-A_BALL[1]
     # her contact line
-    ya=low(th,BALL,HEEL,.0317)+clear*scale*np.where(down,0,1)
+    def floor_(th,to): # lowest of heel, ball and toe tip, toes turning about the ball
+        b=-turn(BALL,th)[0];return np.maximum.reduce([-turn(HEEL,th)[0],b+.0317*np.cos(to)+.004*np.abs(np.sin(to)),b-turn(TIP,to)[0]])
+    u=(np.arange(K)-stance)/(K-stance);keep=np.where(down,0,.024*np.sin(np.pi*np.clip(u,0,1))**.6)
+    ya=floor_(th,to)+np.where(down,0,np.maximum(clear*scale,keep))
     za=zb*k-turn(BALL,th)[1]+BALL[1]
     # lock: contact point slides at exactly v
     t=np.arange(K)/K*T
@@ -68,7 +71,7 @@ def build(f,T,v,lean,twist,roll,drop,stance):
     print('pelvis ceiling',min(need).__round__(3),'rest .887 ->', 'legs at',(x.min().round(3),x.max().round(3)),'z',za.min().round(3),za.max().round(3))
     base=min(min(need),.887)-drop
     return dict(ankle=np.stack([x,ya,za],1),foot=np.stack([np.degrees(th),np.degrees(np.minimum(to,th) if False else to)],1),hip=np.stack([hx,hy+base-.887,0*hx],1),pelvis=pel,chest=ch)
-D={'WALK':build('walk.json',.9,1.6,2,.9,.55,0.,18),'RUN':build('run.json',34/60,5.,10,.6,.45,0.,6)}
+D={'WALK':build('walk.json',.9,1.6,2,.9,.55,.006,18),'RUN':build('run.json',34/60,5.,10,.6,.45,.022,6)}
 o=['/// One stride of walking and running, 32 steps from the left heel strike. Made by tools/bake_gait.py from motion generated with','/// Ajian Motion (MIT licence), refitted to her legs so that a planted foot moves back at exactly the ground speed.','namespace bloodshot.sakura','']
 for n_,d in D.items():
     v_=np.hstack([d[k_] for k_ in('ankle','foot','hip','pelvis','chest')])

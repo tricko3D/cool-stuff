@@ -28,3 +28,14 @@ Ink passes: `BLOODSHOT_AOV_DIR=<dir> BLOODSHOT_AOV=normal,depth,id`, once with `
 - `poses.blood`: test poses after reference sheet 10. `--set view=turn --set pose=rest|ready|aim|hug|shoulder|ears`. The sheet view always shows the rest pose.
 - `assets/mpx_render.glb`: the SIG MPX from `sig-mpx/`, textures repacked by `tools/mpx_for_bloodshot.py` because Bloodshot does not read KTX2. Run from the Bloodshot checkout, the path is relative to it.
 - Tiled maps are laid on each part's own UVs, so they travel with her when she moves.
+
+## Clips and the browser version
+
+`motion.blood` holds her clips: `--set view=turn --set clip=idle|walk|run --set loops=3` plays one. The stride tables in
+`gait_data.blood` were measured from motion made with the Ajian Motion engine (MIT licence) by `tools/bake_gait.py`.
+
+`../model/sakura_game.glb` is the light version: metres, Y up, facing +Z, origin between her feet, 64 joints with
+humanoid names, meshopt and WebP. The `MPX` node sits under `rightHand` with `magazine`, `charging_handle`, `trigger`,
+`bolt_catch` and the empties `muzzle`, `eject`, `grip_left`, `sight`. Clips play in place; `extras.speed` is the ground
+speed in metres per second. To rebuild it: run the film once with `--set game=yes`, then `tools/game_glb.py` and
+`tools/game_pack.mjs`. `tools/check_gait.py` measures foot sliding.

@@ -102,7 +102,7 @@ priv fn running(u: f32) -> Act {
     let p = stride(RUN_GAIT, u, 15.0)
     let bob = wave(u * 2.0 + 0.10); let side = wave(u + 0.25)
     flop(mut p, 20.0 + 8.0 * wave(u * 2.0 - 0.05), 3.0 * side, -3.0 * side)
-    shoulder_arms(move p, hold, p3(0.010 * side, 0.030 + 0.012 * bob, -0.012), tilt(4.0 * side - 4.0, 3.0 * bob, 8.0 + 3.0 * side))
+    shoulder_arms(move p, hold, p3(0.010 * side, 0.060 + 0.012 * bob, 0.030), tilt(4.0 * side - 4.0, 3.0 * bob - 14.0, 6.0 + 3.0 * side))
 }
 /// Her pose at a share of the clip, 0 to 1.
 pub fn moment(name: str, u: f32) -> Act {
