@@ -3,7 +3,7 @@
 /// view=turn photographs one figure: try --set view=turn --set yaw=35 --set zoom=3 --set aim_y=1.5.
 namespace bloodshot.sakura
 
-priv struct Settings { turn: bool, bare: bool, light: bool, fine: bool, yaw: f32, zoom: f32, aim_x: f32, aim_y: f32, coat: bool, solid: bool, lines: bool, clean: u32, samples: u32, act: str }
+priv struct Settings { turn: bool, bare: bool, light: bool, fine: bool, yaw: f32, zoom: f32, aim_x: f32, aim_y: f32, coat: bool, solid: bool, lines: bool, clean: u32, samples: u32, act: str, clip: str, loops: u64, keep: bool }
 
 priv fn controls(mut params: bloodshot.FilmParams) -> Settings fails { bloodshot.Error } {
     let view = params.choice(bloodshot.ChoiceParam { name: "view", initial: "sheet", choices: ["sheet", "turn", "model"], domain: .Camera
@@ -26,11 +26,17 @@ priv fn controls(mut params: bloodshot.FilmParams) -> Settings fails { bloodshot
         help: "draft meshes coarser for quick looks, light decimates every part for export and real-time previews" })?
     let pose = params.choice(bloodshot.ChoiceParam { name: "pose", initial: "rest", choices: ["rest", "ready", "aim", "hug", "shoulder", "ears"], domain: .Look
         help: "rest is the turnaround pose, the others hold the SIG MPX as on reference sheet 10" })?
-    Settings { act: pose.clone(), turn: view != "sheet", bare: view == "model", light: detail == "light", fine: detail == "full", yaw: yaw.to_f32(), zoom: zoom.to_f32(), aim_x: aim_x.to_f32(), aim_y: aim_y.to_f32()
+    let clip = params.choice(bloodshot.ChoiceParam { name: "clip", initial: "none", choices: ["none", "idle", "walk", "run"], domain: .Look
+        help: "Plays a clip instead of holding a pose. Seconds of film run through the clip in real time" })?
+    let loops = params.float(bloodshot.FloatParam { name: "loops", domain: .Look, initial: 1.0, min: 1.0, max: 60.0
+        help: "How many times the clip plays" })?
+    let game = params.choice(bloodshot.ChoiceParam { name: "game", initial: "no", choices: ["no", "yes"], domain: .Look
+        help: "yes writes target/sakura_game.bin and .json for tools/game_glb.py" })?
+    Settings { clip: clip.clone(), loops: loops.to_u64(), keep: game == "yes", act: pose.clone(), turn: view != "sheet", bare: view == "model", light: detail == "light", fine: detail == "full", yaw: yaw.to_f32(), zoom: zoom.to_f32(), aim_x: aim_x.to_f32(), aim_y: aim_y.to_f32()
         coat: coat == "on" || coat == "solid", lines: coat == "lines", solid: coat == "solid", clean: clean.to_u32(), samples: samples.to_u32() }
 }
 
-priv struct Placed { name: str, mesh: bloodshot.MeshId, at: bloodshot.V3, finish: Finish, print: Option<u64>, joint: u64, soft: Option<u64> }
+priv struct Placed { name: str, mesh: bloodshot.MeshId, at: bloodshot.V3, finish: Finish, print: Option<u64>, joint: u64, soft: Option<u64>, raw: Option<Raw> }
 
 pub struct Studio {
     priv settings: Settings
@@ -50,9 +56,9 @@ priv fn look(r: Studio, f: Finish) -> bloodshot.Material3D {
     r.looks[0].clone()
 }
 
-priv fn figure(mut s: bloodshot.Scene3D, r: Studio, x: f32, yaw: f32, first: bool) {
+priv fn figure(mut s: bloodshot.Scene3D, r: Studio, act: Act, x: f32, yaw: f32, first: bool) {
     let root = bloodshot.Transform3D.at(bloodshot.v3(x, 0.0, 0.0)).yaw(yaw * std.f32.PI / 180.0)
-    let world = solve(r.act.pose)
+    let world = solve(act.pose)
     for p in r.placed {
         if !r.settings.coat && (p.finish == .Film || p.finish == .Piping) { continue }
         if r.settings.lines && p.finish == .Glow { continue }
@@ -63,7 +69,7 @@ priv fn figure(mut s: bloodshot.Scene3D, r: Studio, x: f32, yaw: f32, first: boo
         } else { s.instance(p.mesh, root.compose(world[p.joint]).compose(bloodshot.Transform3D.at(p.at.sub(joint_rest(p.joint)))), m) }
         s.set_instance_name(p.name)
     }
-    if r.act.gun is .Some(at) {
+    if act.gun is .Some(at) {
         for part in r.gun {
             let steel = part.part.material.clone()
             let m = if part.part.material_name == "magazine" { bloodshot.Material3D { masks: bloodshot.MaterialMasks3D {}, transmission_roughness: 0.16, transparent_shadows: true, ..steel } } else { bloodshot.Material3D { specular_aa: 1.0, ..steel } }
@@ -76,7 +82,7 @@ priv fn figure(mut s: bloodshot.Scene3D, r: Studio, x: f32, yaw: f32, first: boo
 priv fn sheet_x(px: f32) -> f32 { (px - 1344.0) * UNIT }
 
 impl bloodshot.Painter for Studio {
-    fn draw(r: Studio, _sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+    fn draw(r: Studio, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
         view.stack("studio", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v => () }
         let c = r.settings
         // Sheet 02 is 1344 x 756 pixels, two units each. Its middle sits 682 units above the ground line.
@@ -100,11 +106,13 @@ impl bloodshot.Painter for Studio {
         // Tall strips behind her on both sides draw the long edge highlights that read as painted metal.
         stage.scene3d.area_light(r.card, bloodshot.v3(-4.6, 1.8, -2.6), mid, up, 0.5, 3.6, bloodshot.v3(1.0, 0.95, 0.96).mul(260.0))
         stage.scene3d.area_light(r.card, bloodshot.v3(4.6, 1.8, -2.6), mid, up, 0.5, 3.6, bloodshot.v3(0.92, 0.95, 1.0).mul(260.0))
-        if c.turn { figure(mut stage.scene3d, r, 0.0, c.yaw, true) } else {
-            figure(mut stage.scene3d, r, sheet_x(342.0), 0.0, true)
-            figure(mut stage.scene3d, r, sheet_x(1028.0), 35.0, false)
-            figure(mut stage.scene3d, r, sheet_x(1685.0), -90.0, false)
-            figure(mut stage.scene3d, r, sheet_x(2348.0), 180.0, false)
+        let act = r.act.clone()
+        for k in clips() { if c.turn && k.name == c.clip { act = moment(k.name, sample.t_ns.to_f32() / 1.0e9 / k.seconds % 1.0) } }
+        if c.turn { figure(mut stage.scene3d, r, act, 0.0, c.yaw, true) } else {
+            figure(mut stage.scene3d, r, act, sheet_x(342.0), 0.0, true)
+            figure(mut stage.scene3d, r, act, sheet_x(1028.0), 35.0, false)
+            figure(mut stage.scene3d, r, act, sheet_x(1685.0), -90.0, false)
+            figure(mut stage.scene3d, r, act, sheet_x(2348.0), 180.0, false)
         }
         stage.set_cinema_grade(bloodshot.gpu.CinemaGrade.studio_neutral())
     }
@@ -173,29 +181,34 @@ priv fn boxed(c: Carved, tiles: f32) -> Carved {
     Carved { mesh: move m, points: move points, edge: move edge }
 }
 /// Paint a carved piece and hang it on the figure, once per side it lives on.
-priv fn hang(mut g: bloodshot.Geometry3D, mut placed: Vec<Placed>, name: str, raw: Carved, finish: Finish, part: Part, side: Side, pivot: [f32; 3]) needs { std.tasks.Tasks } fails { bloodshot.Error } {
+priv fn hang(mut g: bloodshot.Geometry3D, mut placed: Vec<Placed>, name: str, raw: Carved, finish: Finish, part: Part, side: Side, pivot: [f32; 3], keep: bool) needs { std.tasks.Tasks } fails { bloodshot.Error } {
     let o = to_world(pivot[0], pivot[1], pivot[2])
     let c = boxed(raw, tiles_of(finish))
     if side == .Both || side == .RightOnly {
         let m = mirrored(c.mesh)
-        let id = if layered(finish) { g.painted_mesh(move m, dress(c.points.view_of(), c.edge.view_of(), finish, true).view_of())? } else { g.add(move m) }
-        placed.push(Placed { name: "${name}_R", mesh: id, at: bloodshot.v3(-o.x, o.y, o.z), finish, print: .None, joint: joint_of(part, RIGHT), soft: .None })
+        let skin = if layered(finish) { dress(c.points.view_of(), c.edge.view_of(), finish, true) } else { [] }
+        let raw: Option<Raw> = if keep { .Some(Raw { mesh: m.clone(), paint: skin.clone() }) } else { .None }
+        let id = if layered(finish) { g.painted_mesh(move m, skin.view_of())? } else { g.add(move m) }
+        placed.push(Placed { name: "${name}_R", mesh: id, at: bloodshot.v3(-o.x, o.y, o.z), finish, print: .None, joint: joint_of(part, RIGHT), soft: .None, raw: move raw })
     }
     if side != .RightOnly {
         let m = c.mesh.clone()
-        let id = if layered(finish) { g.painted_mesh(move m, dress(c.points.view_of(), c.edge.view_of(), finish, false).view_of())? } else { g.add(move m) }
-        placed.push(Placed { name: if side == .Centre { name.clone() } else { "${name}_L" }, mesh: id, at: o, finish, print: .None, joint: joint_of(part, LEFT), soft: .None })
+        let skin = if layered(finish) { dress(c.points.view_of(), c.edge.view_of(), finish, false) } else { [] }
+        let raw: Option<Raw> = if keep { .Some(Raw { mesh: m.clone(), paint: skin.clone() }) } else { .None }
+        let id = if layered(finish) { g.painted_mesh(move m, skin.view_of())? } else { g.add(move m) }
+        placed.push(Placed { name: if side == .Centre { name.clone() } else { "${name}_L" }, mesh: id, at: o, finish, print: .None, joint: joint_of(part, LEFT), soft: .None, raw: move raw })
     }
 }
 /// Hang a part that bends. Its mesh is in world metres, rule gives the two joints and the share of every vertex.
-priv fn drape(mut g: bloodshot.Geometry3D, mut placed: Vec<Placed>, mut softs: Vec<Soft>, name: str, m: bloodshot.Mesh3D, paint: Option<Vec<bloodshot.Paint3D>>, finish: Finish, first: Vec<u8>, second: Vec<u8>, part: Vec<f32>) fails { bloodshot.Error } {
+priv fn drape(mut g: bloodshot.Geometry3D, mut placed: Vec<Placed>, mut softs: Vec<Soft>, name: str, m: bloodshot.Mesh3D, paint: Option<Vec<bloodshot.Paint3D>>, finish: Finish, first: Vec<u8>, second: Vec<u8>, part: Vec<f32>, keep: bool) fails { bloodshot.Error } {
     let at = m.positions.clone(); let normal = m.normals.clone()
+    let raw: Option<Raw> = if keep { .Some(Raw { mesh: m.clone(), paint: if paint is .Some(c) { c.clone() } else { [] } }) } else { .None }
     let dyn = if paint is .Some(c) { g.painted_dynamic_mesh(m.clone(), c.view_of(), false)? } else { g.add_dynamic_mesh(m.clone(), false)? }
-    placed.push(Placed { name: name.clone(), mesh: dyn.mesh, at: bloodshot.v3(0.0, 0.0, 0.0), finish, print: .None, joint: CHEST_J, soft: .Some(softs.len()) })
+    placed.push(Placed { name: name.clone(), mesh: dyn.mesh, at: bloodshot.v3(0.0, 0.0, 0.0), finish, print: .None, joint: CHEST_J, soft: .Some(softs.len()), raw: move raw })
     softs.push(Soft { dyn, at: move at, normal: move normal, first: first.clone(), second: second.clone(), share: part.clone() })
 }
-/// The wrist bellows bend with the hand: forearm end, middle and hand end each follow their own joint.
-priv fn bellows(mut g: bloodshot.Geometry3D, mut placed: Vec<Placed>, mut softs: Vec<Soft>, name: str, raw: Carved, finish: Finish, pivot: [f32; 3]) needs { std.tasks.Tasks } fails { bloodshot.Error } {
+/// Parts that bend: the wrist bellows with the hand, the boots across the ball of the foot.
+priv fn bellows(mut g: bloodshot.Geometry3D, mut placed: Vec<Placed>, mut softs: Vec<Soft>, name: str, raw: Carved, finish: Finish, boot: bool, pivot: [f32; 3], keep: bool) needs { std.tasks.Tasks } fails { bloodshot.Error } {
     let o = to_world(pivot[0], pivot[1], pivot[2])
     let c = boxed(raw, tiles_of(finish))
     let m = c.mesh.clone()
@@ -203,17 +216,17 @@ priv fn bellows(mut g: bloodshot.Geometry3D, mut placed: Vec<Placed>, mut softs:
     for side in [LEFT, RIGHT] {
         let a: Vec<u8> = []; let b: Vec<u8> = []; let t: Vec<f32> = []
         for q in c.points {
-            let (i, j, w) = wrist_weight(q, side)
+            let (i, j, w) = if boot { boot_weight(q, side) } else { wrist_weight(q, side) }
             a.push(i.to_u8()); b.push(j.to_u8()); t.push(w)
         }
         let skin = dress(c.points.view_of(), c.edge.view_of(), finish, side == RIGHT)
-        drape(mut g, mut placed, mut softs, "${name}_${if side == LEFT { "L" } else { "R" }}", if side == LEFT { m.clone() } else { mirrored(m) }, .Some(skin), finish, a, b, t)?
+        drape(mut g, mut placed, mut softs, "${name}_${if side == LEFT { "L" } else { "R" }}", if side == LEFT { m.clone() } else { mirrored(m) }, .Some(skin), finish, a, b, t, keep)?
     }
 }
-priv fn drape_coat(mut g: bloodshot.Geometry3D, mut placed: Vec<Placed>, mut softs: Vec<Soft>, name: str, m: bloodshot.Mesh3D, sleeve: bool) fails { bloodshot.Error } {
+priv fn drape_coat(mut g: bloodshot.Geometry3D, mut placed: Vec<Placed>, mut softs: Vec<Soft>, name: str, m: bloodshot.Mesh3D, sleeve: bool, keep: bool) fails { bloodshot.Error } {
     let a: Vec<u8> = []; let b: Vec<u8> = []; let t: Vec<f32> = []
     for q in m.positions { let (i, j, w) = coat_weight(q, sleeve); a.push(i.to_u8()); b.push(j.to_u8()); t.push(w) }
-    drape(mut g, mut placed, mut softs, name, m, .None, .Film, a, b, t)?
+    drape(mut g, mut placed, mut softs, name, m, .None, .Film, a, b, t, keep)?
 }
 /// Every screw that belongs to one piece, as one mesh.
 priv fn fasten(p: Piece, all: [Screw], heads: [bloodshot.Mesh3D], bends: [Vec<f32>]) -> Option<Carved> needs { std.sys.Stdio } {
@@ -262,7 +275,7 @@ priv fn film(settings: Settings) -> bloodshot.Scene<Studio> needs { std.tasks.Ta
     let bends: Vec<Vec<f32>> = []
     for k in 0..4 {
         let h = carve(Piece { name: "screw", part: Part.Bolt { kind: k.to_u8() }, finish: .Steel, side: .Centre
-            span: [-5.0, 5.0, -5.0, 5.0, -3.0, 2.6], cell: if settings.light { 0.9 } else { 0.36 }, pivot: [0.0, 0.0, 0.0] }, Settings { light: false, act: settings.act.clone(), ..settings })?
+            span: [-5.0, 5.0, -5.0, 5.0, -3.0, 2.6], cell: if settings.light { 0.9 } else { 0.36 }, pivot: [0.0, 0.0, 0.0] }, Settings { light: false, act: settings.act.clone(), clip: settings.clip.clone(), ..settings })?
         // Screw heads stay in sheet space until they are seated.
         for i in 0..h.mesh.positions.len() { h.mesh.positions[i] = h.points[i]; let n = h.mesh.normals[i]; h.mesh.normals[i] = bloodshot.v3(n.x, -n.y, -n.z) }
         bends.push(h.edge.clone()); heads.push(h.mesh.clone())
@@ -271,10 +284,11 @@ priv fn film(settings: Settings) -> bloodshot.Scene<Studio> needs { std.tasks.Ta
     for p in pieces() {
         let c = carve(p, settings)?
         tris += c.mesh.indices.len() / 3
-        if p.part is .Wrist { bellows(mut g, mut placed, mut softs, p.name, c, p.finish, p.pivot)? } else { hang(mut g, mut placed, p.name, c, p.finish, p.part, p.side, p.pivot)? }
+        let boot = p.part is .Sole || p.part is .Toecap || p.part is .BootInner
+        if boot || p.part is .Wrist { bellows(mut g, mut placed, mut softs, p.name, c, p.finish, boot, p.pivot, settings.keep)? } else { hang(mut g, mut placed, p.name, c, p.finish, p.part, p.side, p.pivot, settings.keep)? }
         if fasten(p, fixings.view_of(), heads.view_of(), bends.view_of()) is .Some(s) {
             tris += s.mesh.indices.len() / 3
-            hang(mut g, mut placed, "${p.name}_screws", s, .Steel, p.part, p.side, p.pivot)?
+            hang(mut g, mut placed, "${p.name}_screws", s, .Steel, p.part, p.side, p.pivot, settings.keep)?
         }
     }
     for h in hoses() {
@@ -289,7 +303,7 @@ priv fn film(settings: Settings) -> bloodshot.Scene<Studio> needs { std.tasks.Ta
             let (i, j) = hose_ends(h.name, side)
             let a = Vec.filled<u8>(points.len(), i.to_u8()); let b = Vec.filled<u8>(points.len(), j.to_u8())
             let skin = dress(points.view_of(), edge.view_of(), finish, side == RIGHT)
-            drape(mut g, mut placed, mut softs, "${h.name}_${if side == LEFT { "L" } else { "R" }}", if side == LEFT { m.clone() } else { mirrored(m) }, .Some(skin), finish, a, b, part)?
+            drape(mut g, mut placed, mut softs, "${h.name}_${if side == LEFT { "L" } else { "R" }}", if side == LEFT { m.clone() } else { mirrored(m) }, .Some(skin), finish, a, b, part, settings.keep)?
         }
     }
     let prints: Vec<bloodshot.Material3D> = []
@@ -299,36 +313,41 @@ priv fn film(settings: Settings) -> bloodshot.Scene<Studio> needs { std.tasks.Ta
         let pivot = d.pivot
         if d.flip { pivot[0] = 2.0 * MID_X - pivot[0] }
         settle(mut m, pivot)
-        placed.push(Placed { name: "mark_${d.name}", mesh: g.add(move m), at: to_world(pivot[0], pivot[1], pivot[2]), finish: .Paper, print: .Some(prints.len()), joint: joint_of(d.part, if d.flip { RIGHT } else { LEFT }), soft: .None })
+        let raw: Option<Raw> = if settings.keep { .Some(Raw { mesh: m.clone(), paint: [] }) } else { .None }
+        placed.push(Placed { name: "mark_${d.name}", mesh: g.add(move m), at: to_world(pivot[0], pivot[1], pivot[2]), finish: .Paper, print: .Some(prints.len()), joint: joint_of(d.part, if d.flip { RIGHT } else { LEFT }), soft: .None, raw: move raw })
         prints.push(print_art(mut g, d, 50u32 + prints.len().to_u32())?)
     }
     let zero = bloodshot.v3(0.0, 0.0, 0.0)
-    drape_coat(mut g, mut placed, mut softs, "coat_body", stretched(coat_body(), 2.7, 0.85), false)?
+    drape_coat(mut g, mut placed, mut softs, "coat_body", stretched(coat_body(), 2.7, 0.85), false, settings.keep)?
     let bag = stretched(hood(), 2.0, 0.7)
-    placed.push(Placed { name: "coat_hood", mesh: g.add(move bag), at: zero, finish: .Film, print: .None, joint: CHEST_J, soft: .None })
+    placed.push(Placed { name: "coat_hood", mesh: g.add(bag.clone()), at: zero, finish: .Film, print: .None, joint: CHEST_J, soft: .None, raw: if settings.keep { .Some(Raw { mesh: bag.clone(), paint: [] }) } else { .None } })
     let rim = hood_rim()
     let rim_points: Vec<bloodshot.V3> = []
     for q in rim.positions { rim_points.push(bloodshot.v3(q.x / UNIT + MID_X, GROUND_Y - q.y / UNIT, MID_Z - q.z / UNIT)) }
     let rim_edge = Vec.filled<f32>(rim_points.len(), 0.1)
-    let rim_id = g.painted_mesh(move rim, dress(rim_points.view_of(), rim_edge.view_of(), .Piping, false).view_of())?
-    placed.push(Placed { name: "coat_hood_rim", mesh: rim_id, at: zero, finish: .Piping, print: .None, joint: CHEST_J, soft: .None })
+    let rim_skin = dress(rim_points.view_of(), rim_edge.view_of(), .Piping, false)
+    let rim_id = g.painted_mesh(rim.clone(), rim_skin.view_of())?
+    placed.push(Placed { name: "coat_hood_rim", mesh: rim_id, at: zero, finish: .Piping, print: .None, joint: CHEST_J, soft: .None, raw: if settings.keep { .Some(Raw { mesh: rim.clone(), paint: rim_skin.clone() }) } else { .None } })
     let sleeve = stretched(coat_sleeve(), 1.2, 1.35)
-    drape_coat(mut g, mut placed, mut softs, "coat_sleeve_R", mirrored(sleeve), true)?
-    drape_coat(mut g, mut placed, mut softs, "coat_sleeve_L", sleeve, true)?
+    drape_coat(mut g, mut placed, mut softs, "coat_sleeve_R", mirrored(sleeve), true, settings.keep)?
+    drape_coat(mut g, mut placed, mut softs, "coat_sleeve_L", sleeve, true, settings.keep)?
     // The sheet repeats her four times and soft parts bend once per frame, so it always shows the rest pose.
     let act = act(if settings.turn { settings.act } else { "rest" })
-    let gun = if act.gun is .Some(_) { bloodshot.load_gltf_file(mut g, GUN_GLB)? } else { [] }
+    if settings.keep { hand_over(placed.view_of(), softs.view_of(), "target/sakura_game")? }
+    let gun = if act.gun is .Some(_) || settings.clip != "none" { bloodshot.load_gltf_file(mut g, GUN_GLB)? } else { [] }
     std.sys.Stdio.eprintln("sakura: ${placed.len()} pieces, $tris triangles before mirroring")
     let studio = Studio {
         settings: settings.clone(), placed: move placed, looks: move looks, prints: move prints, softs: move softs, gun: move gun, act: move act
         card: g.add(bloodshot.Mesh3D.panel())
         wall: g.add(bloodshot.Mesh3D.cyclorama(40.0, 12.0, -9.0, 4.0, 14.0))
     }
+    let long: f32 = 1000.0
+    for k in clips() { if k.name == settings.clip { long = k.seconds * 1000.0 * settings.loops.to_f32() } }
     let seq = bloodshot.Seq.new()
     let _ = seq.beat("Hold")
-    seq.seek(bloodshot.ms(1000))
+    seq.seek(bloodshot.ms(long.to_u64()))
     bloodshot.Scene<Studio> {
-        title: "Sakura", duration_ns: bloodshot.ms(1000), rig: move studio, geometry: move g
+        title: "Sakura", duration_ns: bloodshot.ms(long.to_u64()), rig: move studio, geometry: move g
         spec: bloodshot.CanvasSpec.hd1080p60(), tl: seq.compile_timeline()?, audio: []
     }
 }

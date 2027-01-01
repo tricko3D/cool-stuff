@@ -1,0 +1,112 @@
+/// Her clips. Each one is a pose for every moment, so the film and the game read the same motion.
+namespace bloodshot.sakura
+
+/// seconds is the length of the clip, speed the ground speed in metres per second that keeps planted feet still.
+pub struct Clip { pub name: str, pub seconds: f32, pub speed: f32, pub turns: bool }
+pub fn clips() -> Vec<Clip> {
+    [
+        Clip { name: "idle", seconds: 4.0, speed: 0.0, turns: true }
+        Clip { name: "walk", seconds: 0.9, speed: 1.6, turns: true }
+        Clip { name: "run", seconds: 0.5666667, speed: 5.0, turns: true }
+    ]
+}
+priv fn p3(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+/// A wave that repeats with the clip. turn counts whole cycles.
+priv fn wave(turn: f32) -> f32 { std.f32.sin(turn * 2.0 * std.f32.PI) }
+/// Smooth step up and back down between four moments.
+priv fn swell(t: f32, a: f32, b: f32, c: f32, d: f32) -> f32 { ramp((t - a) / (b - a)) * (1.0 - ramp((t - c) / (d - c))) }
+
+/// The gun as her chest carries it in a pose.
+pub fn carried(a: Act) -> bloodshot.Transform3D {
+    let .Some(gun) = a.gun else { return bloodshot.Transform3D {} }
+    within(solve(a.pose)[CHEST_J], gun)
+}
+/// b as seen from a.
+pub fn within(a: bloodshot.Transform3D, b: bloodshot.Transform3D) -> bloodshot.Transform3D {
+    let back = inverse(only_turn(a))
+    bloodshot.Transform3D { origin: back.vector(b.origin.sub(a.origin)), ..back.compose(only_turn(b)) }
+}
+
+/// Curve through the 32 rows of a stride.
+priv fn row(t: [[f32; 14]; 32], phase: f32) -> [f32; 14] {
+    let u = (phase - std.f32.floor(phase)) * 32.0
+    let i = std.f32.floor(u).to_u64(); let f = u - i.to_f32()
+    let a = t[(i + 31) % 32]; let b = t[i % 32]; let c = t[(i + 1) % 32]; let d = t[(i + 2) % 32]
+    let out = b
+    for k in 0u64..14u64 {
+        let m = (c[k] - a[k]) * 0.5; let n = (d[k] - b[k]) * 0.5
+        out[k] = b[k] + f * (m + f * (3.0 * (c[k] - b[k]) - 2.0 * m - n + f * (2.0 * (b[k] - c[k]) + m + n)))
+    }
+    out
+}
+/// Set one leg from a row of a stride.
+priv fn step(mut p: Pose, side: u64, r: [f32; 14], out: f32) {
+    let s: f32 = if side == LEFT { 1.0 } else { -1.0 }
+    let knee = p3(s * 0.10, 0.0, 1.0)
+    reach(mut p, side + UPPER_LEG, side + LOWER_LEG, side + FOOT, p3(s * (r[0] + 0.022), r[1], r[2] - 0.012), knee, p3(1.0, 0.0, 0.0), tilt(s * out, r[3], 0.0))
+    p.turn[side + TOES] = tilt(0.0, r[4] - r[3], 0.0)
+}
+/// Legs, hips, spine and head of a walk or a run. lean tips her forward, in degrees.
+priv fn stride(t: [[f32; 14]; 32], phase: f32, lean: f32) -> Pose {
+    let p = rest_pose()
+    let l = row(t, phase); let r = row(t, phase + 0.5)
+    p.shift = p3(l[5], l[6], 0.0)
+    p.turn[HIPS] = tilt(l[8], l[9] + lean * 0.4, l[10])
+    let yaw = (l[11] - l[8]) * 0.5; let roll = (l[13] - l[10]) * 0.5
+    p.turn[SPINE] = tilt(yaw, lean * 0.3 + l[12] * 0.5, roll)
+    p.turn[CHEST_J] = tilt(yaw, lean * 0.3 + l[12] * 0.5, roll)
+    // Her face stays level and on its path while the chest works underneath.
+    p.turn[NECK_J] = tilt(-l[11] * 0.42, -lean * 0.42 - l[12] * 0.4, -l[13] * 0.4)
+    p.turn[HEAD] = tilt(-l[11] * 0.42, -lean * 0.42 - l[12] * 0.4, -l[13] * 0.4)
+    step(mut p, LEFT, l, 5.0); step(mut p, RIGHT, r, 5.0)
+    p
+}
+/// Ears are light: they lag behind every bob of the head.
+priv fn flop(mut p: Pose, back: f32, left: f32, right: f32) {
+    p.turn[LEFT + FIN_J] = tilt(0.0, -back - left, 3.0 + left * 0.4)
+    p.turn[RIGHT + FIN_J] = tilt(0.0, -back - right, -3.0 - right * 0.4)
+}
+/// Hold the gun where the chest carries it, nudged in metres and degrees.
+priv fn shoulder_arms(move p: Pose, hold: bloodshot.Transform3D, nudge: bloodshot.V3, turn: bloodshot.Transform3D) -> Act {
+    let chest = solve(p)[CHEST_J]
+    let gun = chest.compose(bloodshot.Transform3D { origin: hold.origin.add(nudge), ..turn.compose(only_turn(hold)) })
+    hold_grip(mut p, gun, chest.vector(p3(-0.8, -0.5, -0.2))); hold_guard(mut p, gun, 0.285, chest.vector(p3(0.85, -0.5, -0.1)))
+    Act { pose: move p, gun: .Some(gun) }
+}
+
+priv fn idle(u: f32) -> Act {
+    let breath = wave(u * 2.0 - 0.1); let sway = wave(u)
+    let hold = carried(act("ready"))
+    let p = rest_pose()
+    p.shift = p3(0.010 + 0.007 * sway, -0.016 + 0.002 * breath, 0.0)
+    p.turn[HIPS] = tilt(-4.0 + 0.8 * sway, 0.0, 2.0 + 0.9 * sway); p.turn[SPINE] = tilt(2.0, 1.0 - 0.5 * breath, -2.0 - 0.6 * sway)
+    p.turn[CHEST_J] = tilt(2.0, 2.0 - 1.0 * breath, -2.0 - 0.4 * sway)
+    // One curious look to her left, then back.
+    let look = swell(u, 0.42, 0.50, 0.68, 0.78)
+    p.turn[NECK_J] = tilt(3.0 + 7.0 * look, 2.0 + 0.8 * breath, 2.0 + 2.0 * look); p.turn[HEAD] = tilt(6.0 + 13.0 * look, 3.0, 4.0 + 5.0 * look + 0.8 * sway)
+    plant(mut p, LEFT, 0.125, 0.03, 0.0, 12.0, 0.0); plant(mut p, RIGHT, -0.11, 0.0, 0.0, -10.0, 0.0)
+    let perk = swell(u, 0.40, 0.44, 0.62, 0.74); let twitch = swell(u, 0.86, 0.875, 0.88, 0.91) + swell(u, 0.91, 0.925, 0.93, 0.96)
+    p.turn[LEFT + FIN_J] = tilt(0.0, 9.0 * perk + 1.2 * breath, -5.0 * perk); p.turn[RIGHT + FIN_J] = tilt(0.0, 1.2 * breath - 9.0 * twitch, -2.0 - 9.0 * twitch)
+    shoulder_arms(move p, hold, p3(0.0, 0.003 * breath, 0.001 * breath), tilt(0.0, 0.6 * breath, 0.5 * sway))
+}
+priv fn walking(u: f32) -> Act {
+    let hold = carried(act("ready"))
+    let p = stride(WALK_GAIT, u, 3.0)
+    let bob = wave(u * 2.0 - 0.18); let side = wave(u + 0.22)
+    flop(mut p, 1.0 + 3.0 * wave(u * 2.0 - 0.02), 1.0 * side, -1.0 * side)
+    // Lag and weight: the gun dips after each step and swings a little against the chest.
+    shoulder_arms(move p, hold, p3(0.004 * side, 0.006 * bob, 0.002 * bob), tilt(1.6 * side, 1.2 * bob, 1.2 * side))
+}
+priv fn running(u: f32) -> Act {
+    let hold = carried(act("ready"))
+    let p = stride(RUN_GAIT, u, 15.0)
+    let bob = wave(u * 2.0 + 0.10); let side = wave(u + 0.25)
+    flop(mut p, 20.0 + 8.0 * wave(u * 2.0 - 0.05), 3.0 * side, -3.0 * side)
+    shoulder_arms(move p, hold, p3(0.010 * side, 0.030 + 0.012 * bob, -0.012), tilt(4.0 * side - 4.0, 3.0 * bob, 8.0 + 3.0 * side))
+}
+/// Her pose at a share of the clip, 0 to 1.
+pub fn moment(name: str, u: f32) -> Act {
+    if name == "walk" { return walking(u) }
+    if name == "run" { return running(u) }
+    idle(u)
+}

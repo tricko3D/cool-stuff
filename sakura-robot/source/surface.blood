@@ -299,8 +299,8 @@ priv fn draw(art: Art, w: u32, h: u32) -> bloodshot.Color2D needs { bloodshot.Te
     }
     c
 }
-/// Print a marking, then rub it away in patches.
-pub fn print_art(mut g: bloodshot.Geometry3D, d: Decal, seed: u32) -> bloodshot.Material3D needs { bloodshot.TextHost } fails { bloodshot.Error } {
+/// Print a marking, then rub it away in patches: its colours and how much of each pixel is left.
+pub fn print_pixels(d: Decal, seed: u32) -> (bloodshot.Color2D, bloodshot.Field2D) needs { bloodshot.TextHost } fails { bloodshot.Error } {
     let k = if d.w > 50.0 { 12.0f32 } else { 18.0f32 }
     let w = std.f32.ceil(d.w * k).to_u32(); let h = std.f32.ceil(d.h * k).to_u32()
     let c = draw(d.art, w, h)?
@@ -316,5 +316,9 @@ pub fn print_art(mut g: bloodshot.Geometry3D, d: Decal, seed: u32) -> bloodshot.
         if q.a < 0.02 { c.set(x, y, bloodshot.Rgba2D { a: 1.0, ..(match d.art { .Chest | .Number | .Step | .Flower | .Ticks => white_ink(), _ => dark_ink() }) }) }
         else { c.set(x, y, bloodshot.Rgba2D { a: 1.0, ..q }) }
     } }
+    (move c, move cover)
+}
+pub fn print_art(mut g: bloodshot.Geometry3D, d: Decal, seed: u32) -> bloodshot.Material3D needs { bloodshot.TextHost } fails { bloodshot.Error } {
+    let (c, cover) = print_pixels(d, seed)?
     bloodshot.Material3D { albedo_map: c.upload_srgb(mut g)?, alpha_map: cover.upload_linear(mut g)?, albedo: bloodshot.v3(0.92, 0.92, 0.92), roughness: 0.52 }
 }

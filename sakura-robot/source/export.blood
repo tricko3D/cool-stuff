@@ -1,0 +1,60 @@
+/// Hands her over to the browser version: every part in the rest pose with its paint, the skeleton, the markings and
+/// the clips as joint tracks. tools/game_glb.py turns these two files into one small GLB.
+namespace bloodshot.sakura
+
+/// What a part looked like before it went to the renderer.
+pub struct Raw { pub mesh: bloodshot.Mesh3D, pub paint: Vec<bloodshot.Paint3D> }
+
+priv fn push_f(mut b: Vec<u8>, v: f32) { b.push_u32_le(v.to_bits()) }
+priv fn push_v(mut b: Vec<u8>, v: bloodshot.V3) { push_f(mut b, v.x); push_f(mut b, v.y); push_f(mut b, v.z) }
+priv fn put_place(mut b: Vec<u8>, t: bloodshot.Transform3D) { push_v(mut b, t.origin); push_v(mut b, t.x); push_v(mut b, t.y); push_v(mut b, t.z) }
+
+/// Frames per second of the joint tracks.
+pub const TRACK_RATE: f32 = 60.0
+
+pub fn hand_over(placed: [Placed], softs: [Soft], path: str) needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
+    let b: Vec<u8> = []
+    let j = "{\"joints\":["
+    for i in 0u64..JOINTS {
+        let at = joint_rest(i); let up = if joint_parent(i) is .Some(q) { "$q" } else { "-1" }
+        j = "$j${if i > 0 { "," } else { "" }}{\"name\":\"${joint_name(i)}\",\"parent\":$up,\"at\":[${at.x},${at.y},${at.z}]}"
+    }
+    j = "$j],\"parts\":["
+    let first = true
+    for p in placed {
+        let .Some(raw) = p.raw else { continue }
+        let n = raw.mesh.positions.len()
+        j = "$j${if first { "" } else { "," }}{\"name\":\"${p.name}\",\"finish\":\"${p.finish}\",\"joint\":${p.joint},\"soft\":${p.soft is .Some(_)},\"print\":${if p.print is .Some(k) { "$k" } else { "-1" }},\"vertices\":$n,\"indices\":${raw.mesh.indices.len()},\"painted\":${raw.paint.len() > 0},\"start\":${b.len()}}"
+        first = false
+        for q in raw.mesh.positions { push_v(mut b, q.add(p.at)) }
+        for q in raw.mesh.normals { push_v(mut b, q) }
+        for q in raw.mesh.uvs { push_f(mut b, q.u); push_f(mut b, q.v) }
+        for q in raw.paint { push_v(mut b, q.tint); push_f(mut b, q.roughness_delta); push_f(mut b, q.metallic_delta) }
+        if p.soft is .Some(k) { for i in 0..n { push_f(mut b, softs[k].first[i].to_f32()); push_f(mut b, softs[k].second[i].to_f32()); push_f(mut b, softs[k].share[i]) } }
+        for i in raw.mesh.indices { b.push_u32_le(i) }
+    }
+    j = "$j],\"prints\":["
+    let k: u32 = 0
+    for d in decals() {
+        let (c, cover) = print_pixels(d, 50u32 + k)?
+        j = "$j${if k > 0 { "," } else { "" }}{\"w\":${c.w},\"h\":${c.h},\"start\":${b.len()}}"
+        for y in 0u32..c.h { for x in 0u32..c.w { let q = c.get(x, y); push_f(mut b, q.r); push_f(mut b, q.g); push_f(mut b, q.b); push_f(mut b, cover.get(x, y)) } }
+        k += 1
+    }
+    j = "$j],\"clips\":["
+    let list = clips()
+    for i in 0..list.len() {
+        let c = list[i]
+        let frames = std.f32.round(c.seconds * TRACK_RATE).to_u64()
+        j = "$j${if i > 0 { "," } else { "" }}{\"name\":\"${c.name}\",\"seconds\":${c.seconds},\"speed\":${c.speed},\"loop\":${c.turns},\"frames\":${frames + 1},\"start\":${b.len()}}"
+        for f in 0u64..frames + 1 {
+            let u = f.to_f32() / frames.to_f32()
+            let a = moment(c.name, if c.turns && f == frames { 0.0 } else { u })
+            let w = solve(a.pose)
+            for q in w { put_place(mut b, q) }
+            put_place(mut b, if a.gun is .Some(g) { within(w[RIGHT + HAND], g) } else { bloodshot.Transform3D {} })
+        }
+    }
+    j = "$j]}"
+    try { std.sys.Fs.write("$path.bin", b)?; std.sys.Fs.write("$path.json", std.bytes.of_str(j))? } catch { _ => fail bloodshot.err(bloodshot.ErrorKind.Io, "sakura: cannot write $path") }
+}

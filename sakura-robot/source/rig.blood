@@ -125,10 +125,10 @@ pub fn spin(axis: bloodshot.V3, degrees: f32) -> bloodshot.Transform3D { bloodsh
 pub fn tilt(yaw: f32, pitch: f32, roll: f32) -> bloodshot.Transform3D {
     spin(bloodshot.v3(0.0, 1.0, 0.0), yaw).compose(spin(bloodshot.v3(1.0, 0.0, 0.0), pitch)).compose(spin(bloodshot.v3(0.0, 0.0, 1.0), -roll))
 }
-priv fn inverse(r: bloodshot.Transform3D) -> bloodshot.Transform3D {
+fn inverse(r: bloodshot.Transform3D) -> bloodshot.Transform3D {
     bloodshot.Transform3D { x: bloodshot.v3(r.x.x, r.y.x, r.z.x), y: bloodshot.v3(r.x.y, r.y.y, r.z.y), z: bloodshot.v3(r.x.z, r.y.z, r.z.z) }
 }
-priv fn only_turn(m: bloodshot.Transform3D) -> bloodshot.Transform3D { bloodshot.Transform3D { origin: bloodshot.v3(0.0, 0.0, 0.0), ..m } }
+fn only_turn(m: bloodshot.Transform3D) -> bloodshot.Transform3D { bloodshot.Transform3D { origin: bloodshot.v3(0.0, 0.0, 0.0), ..m } }
 /// A share of a rotation, about the same axis.
 priv fn share(r: bloodshot.Transform3D, t: f32) -> bloodshot.Transform3D {
     let c = lo(hi((r.x.x + r.y.y + r.z.z - 1.0) * 0.5, -1.0), 1.0)
@@ -329,6 +329,8 @@ pub fn wrist_weight(p: bloodshot.V3, side: u64) -> (u64, u64, f32) {
     let t = lo(hi(((p.x - 508.0) * 0.28 + (p.y - 735.0) * 0.96) / 35.0, 0.0), 1.0)
     if t < 0.5 { (side + LOWER_ARM, side + WRIST_JOINT, t * 2.0) } else { (side + WRIST_JOINT, side + HAND, t * 2.0 - 1.0) }
 }
+/// Boots bend across the ball of the foot, in front of the strap. p is in sheet units.
+pub fn boot_weight(p: bloodshot.V3, side: u64) -> (u64, u64, f32) { (side + FOOT, side + TOES, ramp((150.0 - p.z) / 34.0)) }
 /// The two joints a hose runs between.
 pub fn hose_ends(name: str, side: u64) -> (u64, u64) {
     if name.starts_with("neck") { return (HEAD, CHEST_J) }

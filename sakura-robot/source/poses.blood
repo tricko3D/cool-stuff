@@ -31,7 +31,7 @@ fn hold_over(mut p: Pose, gun: bloodshot.Transform3D, elbow: bloodshot.V3) {
     curl(mut p, LEFT, 1, 46.0, 0.0, 2.0, 3.0)
     curl(mut p, LEFT, 2, 30.0, 0.0, 9.0, 4.0)
     curl(mut p, LEFT, 3, 14.0, 4.0, 14.0, 4.0)
-    curl(mut p, LEFT, 4, -14.0, 8.0, 44.0, 16.0)
+    curl(mut p, LEFT, 4, 128.0, 20.0, 20.0, 60.0)
 }
 /// Her support hand flat under the handguard, x metres ahead of the bore origin, fingers up the far side.
 pub fn hold_guard(mut p: Pose, gun: bloodshot.Transform3D, x: f32, elbow: bloodshot.V3) {
@@ -39,7 +39,7 @@ pub fn hold_guard(mut p: Pose, gun: bloodshot.Transform3D, x: f32, elbow: bloods
     curl(mut p, LEFT, 0, 21.0, 0.0, 17.0, -1.0)
     curl(mut p, LEFT, 1, 38.0, 0.0, 13.0, 0.0)
     curl(mut p, LEFT, 2, 47.0, 0.0, 9.0, 4.0)
-    curl(mut p, LEFT, 3, 64.0, 58.0, 30.0, 4.0)
+    curl(mut p, LEFT, 3, 58.0, 4.0, 4.0, 4.0)
     curl(mut p, LEFT, 4, -10.0, 44.0, 58.0, 6.0)
 }
 priv fn relaxed(mut p: Pose, side: u64) {

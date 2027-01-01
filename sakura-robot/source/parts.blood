@@ -1,7 +1,7 @@
 /// The parts list: every moving piece is its own mesh with its own pivot.
 namespace bloodshot.sakura
 
-@derive(Copy, Eq)
+@derive(Copy, Eq, std.Show)
 pub enum Finish { Pink, Salmon, Coral, Pale, Dark, Steel, Glass, Glow, Rubber, Paper, Film, Piping }
 
 @derive(Copy, Eq)
