@@ -92,7 +92,8 @@ def draw(paint, coat, tick):
     ground = BACK * (1 - under) + FLOOR * under; flat = np.where(wall[..., None], ground, flat)
     # Ink: contour where depth or her outline breaks, thin lines between parts and on hard folds.
     near = maximum_filter(her, 3); dz, dn = jump(z), jump(n); calm = ~maximum_filter(eyes[..., 0] > .1, 5)
-    outline = stroke(chain((dz > .05) & near, (dz > .025) & near, 40 * S), 4.6 * S, 1.0 * S, round(9 * S))
+    rim_of = jump(big(gaussian_filter(her.astype(np.float32), S) > .5, 400 * S * S).astype(np.float32)) > 0  # her silhouette, also where a boot meets the floor
+    outline = stroke(chain(((dz > .05) | rim_of) & near, ((dz > .025) | rim_of) & near, 40 * S), 4.6 * S, 1.0 * S, round(9 * S))
     part = (jump(i) > .02) & (dz > .0015) & (dn > .12); inner = chain(((dn > .5) | part & (dn > .25)) & her & calm, ((dn > .34) | part) & her & calm, 46 * S)
     ink = np.maximum(outline, stroke(inner, 3.0 * S, .8 * S) * .75)[..., None] * (1 - maximum_filter(eyes, (3, 3, 1)))
     dark = INK * (1 - maximum_filter(gun, (3, 3, 1))) + GUN_INK * maximum_filter(gun, (3, 3, 1))
