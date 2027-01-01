@@ -236,45 +236,59 @@ pub fn mpx_gap(q: bloodshot.V3) -> f32 {
     // The pistol grip leans: u runs up along it, v from the backstrap to the front.
     let u = (x - 16.0) * 0.25 + (y + 98.0) * 0.968; let v = (x - 16.0) * 0.968 - (y + 98.0) * 0.25
     let d = block_gap(v, u, z, 23.0, 56.0, 16.0, 11.0)
-    d = lo(d, block_gap(x - 52.0, y - 1.0, z, 72.0, 41.0, 18.0, 4.0))
+    d = lo(d, block_gap(x - 60.0, y + 21.0, z, 62.0, 21.0, 18.0, 4.0))
     d = lo(d, block_gap(x - 94.0, y + 64.0, z, 34.0, 20.0, 6.0, 3.0))
-    d = lo(d, block_gap(x - 162.0, y + 20.0, z, 38.0, 72.0, 20.0, 4.0))
-    d = lo(d, block_gap(x - 170.0, y + 120.0, z, 42.0, 100.0, 13.0, 4.0))
-    d = lo(d, block_gap(x - 278.0, y - 6.0, z, 98.0, 33.0, 23.0, 9.0))
+    d = lo(d, block_gap(x - 162.0, y + 57.0, z, 38.0, 38.0, 19.5, 4.0))
+    d = lo(d, block_gap(x - 170.0, y + 156.0, z, 44.0, 66.0, 13.0, 4.0))
+    // Upper receiver and handguard share one outline: flat sides, bevelled below, sloping up to the rail.
+    let w = fabs(z)
+    let shell = hi(hi(y - 39.0, -27.0 - y), hi(w - 23.0, hi((w - y - 38.0) * 0.707, 0.909 * w + 0.417 * y - 27.8)))
+    d = lo(d, hi(shell, fabs(x - 188.0) - 188.0))
     lo(d, block_gap(x + 75.0, y, z, 62.0, 20.0, 17.0, 6.0))
 }
-priv fn digit_gap(p: Pose, side: u64, digit: u64, s: u64, gun: bloodshot.Transform3D) -> f32 {
-    let w = solve(p)
-    let j = side + DIGITS + digit * 3 + s
-    let (a, b, r) = bone(digit.to_u8(), s.to_u8())
-    let along = bloodshot.v3(-palm_sign(side) * (b.x - a.x), a.y - b.y, a.z - b.z).mul(UNIT)
-    let back = inverse(only_turn(gun))
-    let best: f32 = 1.0e9
-    for i in 1u64..8u64 {
-        let q = w[j].point(along.mul(i.to_f32() / 7.0))
-        best = lo(best, mpx_gap(back.vector(q.sub(gun.origin))))
-    }
-    best - r * UNIT * 1000.0
-}
-/// Fold a digit until each bone rests on the gun, or reaches its limit in degrees.
-pub fn close(mut p: Pose, side: u64, digit: u64, gun: bloodshot.Transform3D, most: [f32; 3], spread: f32) {
-    let t: [f32; 3] = [0.0, 0.0, 0.0]
+/// How badly a folded digit sits: sinking in costs most, hovering a little, far from relaxed hardly anything.
+priv fn misfit(mut p: Pose, side: u64, digit: u64, t: [f32; 4], hand: bloodshot.Transform3D, loose: f32) -> f32 {
+    curl(mut p, side, digit, t[0], t[1], t[2], t[3])
+    let at = hand; let before = joint_rest(side + HAND)
+    let cost = 0.03 * (fabs(t[0] - 50.0) + fabs(t[1] - 42.0) + fabs(t[2] - 26.0)) + 0.02 * fabs(t[3])
     for s in 0u64..3u64 {
-        // A bone that cannot clear the gun at any angle takes the angle that sinks in least.
-        let best: f32 = -24.0; let touched = false; let found = false
-        let room: f32 = -1.0e9; let spare: f32 = 0.0
-        let k: f32 = -24.0
-        while k <= most[s] && !touched {
-            t[s] = k
-            curl(mut p, side, digit, t[0], t[1], t[2], spread)
-            let gap = digit_gap(p, side, digit, s, gun)
-            if gap > room { room = gap; spare = k }
-            if gap >= -0.4 { best = k; found = true } else if found { touched = true }
-            k += 2.0
-        }
-        t[s] = if found { best } else { spare }
+        let j = side + DIGITS + digit * 3 + s
+        let here = joint_rest(j)
+        at = at.compose(bloodshot.Transform3D { origin: here.sub(before), ..p.turn[j] }); before = here
+        let (a, b, r) = bone(digit.to_u8(), s.to_u8())
+        let along = bloodshot.v3(-palm_sign(side) * (b.x - a.x), a.y - b.y, a.z - b.z).mul(UNIT)
+        let gap: f32 = 1.0e9
+        for i in 1u64..6u64 { gap = lo(gap, mpx_gap(at.point(along.mul(i.to_f32() / 5.0)))) }
+        gap -= r * UNIT * 1000.0
+        cost += if gap < 0.0 { -6.0 * gap } else { gap * loose * (if s == 2 { 1.0 } else { 0.7 }) }
     }
-    curl(mut p, side, digit, t[0], t[1], t[2], spread)
+    cost
+}
+/// Fold a digit so that its bones rest on the gun without sinking in. from and to bound its three folds and its
+/// spread, in degrees. loose is how much hovering matters.
+pub fn close(mut p: Pose, side: u64, digit: u64, gun: bloodshot.Transform3D, from: [f32; 4], to: [f32; 4], loose: f32) {
+    let w = solve(p)[side + HAND]
+    let back = inverse(only_turn(gun))
+    let hand = bloodshot.Transform3D { origin: back.vector(w.origin.sub(gun.origin)), ..back.compose(only_turn(w)) }
+    let best = from; let score: f32 = 1.0e9
+    for n in 0u64..1296u64 {
+        let t = from; let k = n
+        for i in 0u64..4u64 { t[i] = mix(from[i], to[i], (k % 6).to_f32() / 5.0); k = k / 6 }
+        let c = misfit(mut p, side, digit, t, hand, loose)
+        if c < score { score = c; best = t }
+    }
+    let step: f32 = 8.0
+    while step > 0.4 {
+        let moved = false
+        for i in 0u64..4u64 { for sign in [-1.0f32, 1.0] {
+            let t = best
+            t[i] = lo(hi(t[i] + sign * step, from[i]), to[i])
+            let c = misfit(mut p, side, digit, t, hand, loose)
+            if c < score - 1.0e-4 { score = c; best = t; moved = true }
+        } }
+        if !moved { step *= 0.5 }
+    }
+    curl(mut p, side, digit, best[0], best[1], best[2], best[3])
 }
 
 // ---------------------------------------------------------------- soft parts: hoses and the clear jacket
