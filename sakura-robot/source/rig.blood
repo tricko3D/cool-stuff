@@ -105,7 +105,7 @@ pub fn joint_of(part: Part, side: u64) -> u64 {
         .ElbowHalf { half } => side + (if half == 1u8 { UPPER_ARM } else { LOWER_ARM })
         .Forearm | .ForePlate | .SleeveCuff => side + LOWER_ARM
         .Wrist => side + WRIST_JOINT
-        .HandBack | .HandPalm | .PalmPads => side + HAND
+        .HandBack | .HandPalm | .HandWeb | .PalmPads => side + HAND
         .Phalanx { f, s } => side + DIGITS + f.to_u64() * 3 + s.to_u64()
         .FingerJoint { f, s } => side + DIGITS + f.to_u64() * 3 + s.to_u64()
         .FingerPad { f } => side + DIGITS + f.to_u64() * 3 + 2

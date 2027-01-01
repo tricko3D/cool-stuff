@@ -11,7 +11,7 @@ pub enum Part {
     HipBall, Thigh, HipCap, KneeChip, KneeJoint, KneeDisc, Kneecap, Shin, ShinChip, Calf, CalfSlats, CalfBed
     Sole, BootInner, Toecap, Heel, Strap, Buckle, AnkleDisc, BootCuff, BootGuard, GuardChip
     HatchFrame, HatchDoor, HatchDark, HatchHinges
-    Shoulder, Pauldron, Sticker, UpperArm, ArmBand, Elbow, ElbowDisc, ElbowCap, Forearm, Wrist, HandBack, HandPalm, PalmPads
+    Shoulder, Pauldron, Sticker, UpperArm, ArmBand, Elbow, ElbowDisc, ElbowCap, Forearm, Wrist, HandBack, HandPalm, HandWeb, PalmPads
     Phalanx { f: u8, s: u8 }
     FingerJoint { f: u8, s: u8 }
     FingerPad { f: u8 }
@@ -92,6 +92,7 @@ impl bloodshot.SdfField for Sculpt {
             .Wrist => wrist(x, y, z)
             .HandBack => hand_back(x, y, z)
             .HandPalm => hand_palm(x, y, z)
+            .HandWeb => hand_web(bloodshot.v3(x, y, z))
             .PalmPads => palm_pads(x, y, z)
             .Phalanx { f, s } => phalanx(p, f, s)
             .FingerJoint { f, s } => finger_joint(p, f, s)
@@ -216,6 +217,7 @@ pub fn pieces() -> Vec<Piece> {
     add(mut out, "wrist", .Wrist, .Dark, .Both, [476.0, 550.0, 722.0, 782.0, 178.0, 234.0], 0.9, P_WRIST)
     add(mut out, "hand_back", .HandBack, .Pink, .Both, [506.0, 556.0, 756.0, 826.0, 156.0, 238.0], 0.8, P_WRIST)
     add(mut out, "hand_palm", .HandPalm, .Pale, .Both, [492.0, 527.0, 758.0, 824.0, 156.0, 238.0], 0.8, P_WRIST)
+    add(mut out, "hand_web", .HandWeb, .Rubber, .Both, [496.0, 530.0, 756.0, 828.0, 148.0, 190.0], 0.7, P_WRIST)
     add(mut out, "palm_pads", .PalmPads, .Salmon, .Both, [491.0, 517.0, 764.0, 798.0, 170.0, 228.0], 0.7, P_WRIST)
     add(mut out, "spine", .Spine, .Steel, .Centre, [262.0, 302.0, 426.0, 540.0, 256.0, 306.0], 0.7, P_CHEST)
     add(mut out, "thigh_rail", .Rail, .Steel, .LeftOnly, [398.0, 440.0, 796.0, 904.0, 182.0, 214.0], 0.7, P_HIP)

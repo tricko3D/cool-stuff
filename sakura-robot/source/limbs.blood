@@ -135,6 +135,12 @@ priv fn hand_palm(x: f32, y: f32, z: f32) -> f32 {
     let form = loft(PALM, x, y, z)
     both(slab(form, y, 764.0, 818.0 - 0.0016 * (z - 190.0) * (z - 190.0), 5.0), x - 516.6, 2.0)
 }
+/// Rubber web between the thumb and the palm, so the hand closes around a handle without a hole behind it.
+priv fn hand_web(p: bloodshot.V3) -> f32 {
+    let a = tube(p, bloodshot.v3(513.0, 772.0, 173.0), bloodshot.v3(511.0, 812.0, 164.0), 10.0, 8.0, 4.0)
+    let fold = p.y / 7.0 - std.f32.floor(p.y / 7.0)
+    groove(a, lo(fold, 1.0 - fold) * 7.0, 0.8, 1.4)
+}
 priv fn palm_pads(x: f32, y: f32, z: f32) -> f32 {
     // Two coral cushions that follow the curve of the palm.
     let form = loft(PALM, x, y, z)
