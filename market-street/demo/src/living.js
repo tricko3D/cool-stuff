@@ -8,7 +8,7 @@ const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), wrap = a =>
 /** The numbers to tune. Angles in degrees, lengths in metres. */
 export const LIVING = {
   lean: { give: .30, most: 10, speed: 9, damping: .55, slope: 14 },  // share of the true balance angle she leans into a start, stop or turn; lean on a steep slope
-  drop: { speed: 15, damping: .5, land: .48, most: .17 },            // how deep her knees give when she lands
+  drop: { speed: 15, damping: .62, land: .85, most: .25 },            // the spring her hips land on: it takes this share of her falling speed
   step: { side: .010, along: .030, toes: 3, hips: 1.8, chest: 2.2, bob: .006, pace: .03 }, // how far one step may differ from the next
   rest: { pace: .16, shift: .010, turn: 1.6, glance: 7, flick: [3, 9] },   // standing: breathing pace, weight shift, looks around, seconds between ear flicks
   foot: { reach: .38, rise: 16, fall: 9, heel: 34, twist: 36, slope: 28, follow: 13, low: .34, seek: [0, .04, -.04, .08, -.08, .12, -.12, .16, -.16] }, // how far up or down a boot finds the ground, blend speeds while it swings, heel lift before it lets go, turn on the spot, steepest tilt, hips: speed and most, and how much longer or shorter a step may get to fit a stair
