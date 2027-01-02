@@ -1,0 +1,208 @@
+/// PiX-6, the mascot of the Blood programming language, waving on a poster.
+///   pix6 --stills DIR --at f0,f1        model her and trace two sets of passes: f0 her, f1 her jacket
+///   pix6 --poster PASSES_DIR OUT.png   ink, colour and letter the poster from those passes
+namespace bloodshot.pix6
+
+priv struct Placed { name: str, mesh: bloodshot.MeshId, at: bloodshot.V3, finish: Finish, print: Option<u64>, joint: u64, soft: Option<u64> }
+
+pub struct Studio {
+    priv placed: Vec<Placed>
+    priv prints: Vec<bloodshot.Material3D>
+    priv softs: Vec<Soft>
+    priv world: Vec<bloodshot.Transform3D>
+    priv card: bloodshot.MeshId
+    priv wall: bloodshot.MeshId
+    priv samples: u32
+}
+
+/// The part of the 1344 by 756 poster that the passes cover: her and her shadow.
+pub const PART_X: f32 = 530.0
+pub const PART_Y: f32 = 32.0
+pub const PART_W: f32 = 540.0
+pub const PART_H: f32 = 700.0
+/// The camera for the whole poster, fitted to the reference by the overlap of the two outlines. YAW includes 1.2 degrees
+/// that make up for looking at the covered part head on.
+priv const YAW: f32 = 25.7
+priv const SPAN: f32 = 2.0119
+priv const AIM_X: f32 = -0.0362
+priv const AIM_Y: f32 = 0.908
+
+impl bloodshot.Painter for Studio {
+    fn draw(r: Studio, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+        view.stack("studio", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v => () }
+        let frame = std.f32.floor(sample.t_ns.to_f32() / 1.0e9 * 60.0 + 0.01).to_u64()
+        let jacket = frame == 1
+        let step = SPAN / 756.0
+        let aim = bloodshot.v3(AIM_X + (PART_X + PART_W * 0.5 - 672.0) * step, AIM_Y - (PART_Y + PART_H * 0.5 - 378.0) * step, 0.0)
+        let far = SPAN * 0.5 / std.f32.tan(3.5 * std.f32.PI / 180.0)
+        let fov = 360.0 / std.f32.PI * std.f32.atan(PART_H * step * 0.5 / far)
+        stage.scene3d.begin(bloodshot.Camera3D { eye: aim.add(bloodshot.v3(0.0, 0.0, far)), target: aim, fov_y_deg: fov, focus_distance: far }, bloodshot.Trace3D {
+            sample_key: .Some(frame), spp: r.samples, bounces: 2u32, denoise_passes: 1u32
+            environment: bloodshot.v3(0.24, 0.235, 0.25), zenith: bloodshot.v3(0.34, 0.34, 0.36), exposure: 1.3
+        })
+        stage.scene3d.instance(r.wall, bloodshot.Transform3D.at(bloodshot.v3(0.0, 0.0, 0.0)), bloodshot.Material3D { albedo: bloodshot.v3(0.8, 0.8, 0.8), roughness: 0.95 })
+        // One small hard sun.
+        stage.scene3d.area_light(r.card, bloodshot.v3(-4.6, 7.4, 7.4), bloodshot.v3(0.0, 0.95, 0.0), bloodshot.v3(0.0, 1.0, 0.0), 0.12, 0.12, bloodshot.v3(1.0, 1.0, 1.0).mul(60000.0))
+        let root = bloodshot.Transform3D {}.yaw(YAW * std.f32.PI / 180.0)
+        for p in r.placed {
+            if p.finish == .Film && !jacket { continue }
+            let m = if p.print is .Some(k) { r.prints[k].clone() } else { material(p.finish) }
+            if p.soft is .Some(k) { stage.scene3d.dynamic_instance(r.softs[k].dyn, bend_soft(r.softs[k], r.world.view_of()), 0u64, root, m) }
+            else {
+                // The eyes stand a hair proud of the visor, so the glass never hides them.
+                let grow: f32 = if p.finish == .Glow { 1.035 } else { 1.0 }
+                stage.scene3d.instance(p.mesh, root.compose(r.world[p.joint]).compose(bloodshot.Transform3D.at(p.at.sub(joint_rest(p.joint))).scaled(grow, grow, grow)), m)
+            }
+            stage.scene3d.set_instance_name(p.name)
+        }
+        stage.set_cinema_grade(bloodshot.gpu.CinemaGrade.studio_neutral())
+    }
+}
+
+// ---------------------------------------------------------------- meshing
+priv fn cells(a: f32, z: f32, cell: f32) -> u32 { std.f32.ceil((z - a) / cell).to_u32() }
+
+/// A piece in metres about its pivot, with its points as they were on the sheet.
+priv struct Carved { mesh: bloodshot.Mesh3D, points: Vec<bloodshot.V3> }
+
+priv fn settle(mut m: bloodshot.Mesh3D, pivot: [f32; 3]) {
+    let o = to_world(pivot[0], pivot[1], pivot[2])
+    for i in 0..m.positions.len() {
+        let q = m.positions[i]; let k = m.normals[i]
+        m.positions[i] = to_world(q.x, q.y, q.z).sub(o)
+        m.normals[i] = bloodshot.v3(k.x, -k.y, -k.z)
+    }
+}
+priv fn carve(p: Piece, coarse: f32) -> Carved needs { std.tasks.Tasks } fails { bloodshot.Error } {
+    let b = p.span; let cell = p.cell * coarse
+    let grid = bloodshot.SdfGrid {
+        min: bloodshot.v3(b[0], b[2], b[4]), max: bloodshot.v3(b[1], b[3], b[5])
+        nx: cells(b[0], b[1], cell), ny: cells(b[2], b[3], cell), nz: cells(b[4], b[5], cell), lipschitz: 2.2
+    }
+    let field = Sculpt { part: p.part }
+    let m = bloodshot.sdf_mesh_field_par(field, grid, 0u32)?.mesh.clone()
+    if m.indices.len() == 0 { fail bloodshot.err(bloodshot.ErrorKind.Verify, "pix6: ${p.name} is empty") }
+    bloodshot.sdf_recompute_normals(mut m, field, 0.35)
+    let points = m.positions.clone()
+    settle(mut m, p.pivot)
+    Carved { mesh: move m, points: move points }
+}
+priv fn mirrored(m: bloodshot.Mesh3D) -> bloodshot.Mesh3D {
+    let out = m.clone()
+    for i in 0..out.positions.len() {
+        let q = out.positions[i]; let k = out.normals[i]
+        out.positions[i] = bloodshot.v3(-q.x, q.y, q.z); out.normals[i] = bloodshot.v3(-k.x, k.y, k.z)
+    }
+    let t = 0
+    while t < out.indices.len() { let a = out.indices[t]; out.indices[t] = out.indices[t + 1]; out.indices[t + 1] = a; t += 3 }
+    out
+}
+/// Hang a stiff piece on its joint, once per side it lives on.
+priv fn hang(mut g: bloodshot.Geometry3D, mut placed: Vec<Placed>, p: Piece, c: Carved) {
+    let o = to_world(p.pivot[0], p.pivot[1], p.pivot[2])
+    if p.side == .Both || p.side == .RightOnly {
+        placed.push(Placed { name: "${p.name}_R", mesh: g.add(mirrored(c.mesh)), at: bloodshot.v3(-o.x, o.y, o.z), finish: p.finish, print: .None, joint: joint_of(p.part, RIGHT), soft: .None })
+    }
+    if p.side != .RightOnly { placed.push(Placed { name: p.name.clone(), mesh: g.add(c.mesh.clone()), at: o, finish: p.finish, print: .None, joint: joint_of(p.part, LEFT), soft: .None }) }
+}
+/// Hang a part that bends. Its mesh is in world metres, and every vertex follows two joints.
+priv fn drape(mut g: bloodshot.Geometry3D, mut placed: Vec<Placed>, mut softs: Vec<Soft>, name: str, m: bloodshot.Mesh3D, finish: Finish, first: Vec<u8>, second: Vec<u8>, part: Vec<f32>) fails { bloodshot.Error } {
+    let at = m.positions.clone(); let normal = m.normals.clone()
+    let dyn = g.add_dynamic_mesh(m.clone(), false)?
+    placed.push(Placed { name: name.clone(), mesh: dyn.mesh, at: bloodshot.v3(0.0, 0.0, 0.0), finish, print: .None, joint: CHEST_J, soft: .Some(softs.len()) })
+    softs.push(Soft { dyn, at: move at, normal: move normal, first: first.clone(), second: second.clone(), share: part.clone() })
+}
+/// The wrist bellows bend with the hand, the boots across the ball of the foot, the belly plates with the spine.
+priv fn bellows(mut g: bloodshot.Geometry3D, mut placed: Vec<Placed>, mut softs: Vec<Soft>, p: Piece, c: Carved, waist: bool) fails { bloodshot.Error } {
+    let o = to_world(p.pivot[0], p.pivot[1], p.pivot[2])
+    let m = c.mesh.clone()
+    for i in 0..m.positions.len() { m.positions[i] = m.positions[i].add(o) }
+    for side in [LEFT, RIGHT] {
+        if waist && side == RIGHT { continue }
+        let a: Vec<u8> = []; let b: Vec<u8> = []; let t: Vec<f32> = []
+        for q in c.points {
+            let (i, j, w) = if waist { waist_weight(q) } else if p.part is .Wrist { wrist_weight(q, side) } else { boot_weight(q, side) }
+            a.push(i.to_u8()); b.push(j.to_u8()); t.push(w)
+        }
+        drape(mut g, mut placed, mut softs, "${p.name}_${if side == LEFT { "L" } else { "R" }}", if side == LEFT { m.clone() } else { mirrored(m) }, p.finish, a, b, t)?
+    }
+}
+priv fn drape_coat(mut g: bloodshot.Geometry3D, mut placed: Vec<Placed>, mut softs: Vec<Soft>, name: str, m: bloodshot.Mesh3D, sleeve: bool) fails { bloodshot.Error } {
+    let a: Vec<u8> = []; let b: Vec<u8> = []; let t: Vec<f32> = []
+    for q in m.positions { let (i, j, w) = coat_weight(q, sleeve); a.push(i.to_u8()); b.push(j.to_u8()); t.push(w) }
+    drape(mut g, mut placed, mut softs, name, m, .Film, a, b, t)?
+}
+
+priv fn film(samples: u32, coarse: f32) -> bloodshot.Scene<Studio> needs { std.tasks.Tasks, std.sys.Stdio } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let placed: Vec<Placed> = []; let softs: Vec<Soft> = []; let tris: u64 = 0
+    for p in pieces() {
+        let c = carve(p, coarse)?
+        tris += c.mesh.indices.len() / 3
+        let waist = p.part is .Waist
+        if waist || p.part is .Wrist || p.part is .Sole || p.part is .Toecap || p.part is .BootInner { bellows(mut g, mut placed, mut softs, p, c, waist)? }
+        else { hang(mut g, mut placed, p, c) }
+    }
+    for h in hoses() {
+        let m = hose_mesh(h)
+        settle(mut m, [MID_X, GROUND_Y, MID_Z])
+        let part: Vec<f32> = []; let late: Vec<bool> = []
+        for i in 0..m.uvs.len() {
+            let t = lo(hi((m.uvs[i].v - 0.12) / 0.38, 0.0), 2.0)
+            late.push(t > 1.0); part.push(ramp(if t > 1.0 { t - 1.0 } else { t }))
+        }
+        for side in [LEFT, RIGHT] {
+            let (i, k, j) = hose_ends(h.name, side)
+            let a: Vec<u8> = []; let b: Vec<u8> = []
+            for l in late { a.push((if l { k } else { i }).to_u8()); b.push((if l { j } else { k }).to_u8()) }
+            drape(mut g, mut placed, mut softs, h.name, if side == LEFT { m.clone() } else { mirrored(m) }, .Dark, a, b, part.clone())?
+        }
+    }
+    let prints: Vec<bloodshot.Material3D> = []
+    for d in decals() {
+        let m = decal_mesh(d)
+        if m.indices.len() == 0 { fail bloodshot.err(bloodshot.ErrorKind.Verify, "pix6: the mark ${d.name} misses her") }
+        settle(mut m, d.pivot)
+        placed.push(Placed { name: d.name.clone(), mesh: g.add(move m), at: to_world(d.pivot[0], d.pivot[1], d.pivot[2]), finish: .Shell, print: .Some(prints.len()), joint: joint_of(d.part, LEFT), soft: .None })
+        prints.push(mark(mut g, d)?)
+    }
+    let zero = bloodshot.v3(0.0, 0.0, 0.0)
+    drape_coat(mut g, mut placed, mut softs, "coat_body", coat_body(), false)?
+    drape_coat(mut g, mut placed, mut softs, "coat_sleeve_R", mirrored(coat_sleeve()), true)?
+    drape_coat(mut g, mut placed, mut softs, "coat_sleeve_L", coat_sleeve(), true)?
+    placed.push(Placed { name: "coat_hood", mesh: g.add(hood()), at: zero, finish: .Film, print: .None, joint: CHEST_J, soft: .None })
+    placed.push(Placed { name: "coat_hood_rim", mesh: g.add(hood_rim()), at: zero, finish: .Red, print: .None, joint: CHEST_J, soft: .None })
+    std.sys.Stdio.eprintln("pix6: ${placed.len()} pieces, $tris triangles before mirroring")
+    let studio = Studio {
+        placed: move placed, prints: move prints, softs: move softs, world: solve(waving()), samples
+        card: g.add(bloodshot.Mesh3D.panel()), wall: g.add(bloodshot.Mesh3D.cyclorama(40.0, 12.0, -9.0, 4.0, 14.0))
+    }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Hold")
+    seq.seek(bloodshot.ms(100))
+    bloodshot.Scene<Studio> { title: "PiX-6", duration_ns: bloodshot.ms(100), rig: move studio, geometry: move g, spec: bloodshot.CanvasSpec.hd1080p60(), tl: seq.compile_timeline()?, audio: [] }
+}
+
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock, std.tasks.Tasks,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    if args.len() > 2 && args[0] == "--poster" {
+        try { poster(args[1], args[2])? } catch { e => { std.sys.Stdio.eprintln("pix6 [${e.kind}]: ${e.detail}"); return 1u8 } }
+        return 0u8
+    }
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        let samples = params.float(bloodshot.FloatParam { name: "samples", domain: .Look, initial: 32.0, min: 1.0, max: 512.0, help: "Light paths traced per pixel" })?.to_u32()
+        let coarse = params.float(bloodshot.FloatParam { name: "mesh", domain: .Look, initial: 0.6, min: 0.3, max: 2.0, help: "Size of a sculpting cell against its usual size. Smaller is finer" })?.to_f32()
+        let .Some(options) = params.finish()? else { return 0u8 }
+        bloodshot.run_scene_cli(film(samples, coarse)?, options)
+    } catch {
+        e => { std.sys.Stdio.eprintln("pix6 [${e.kind}]: ${e.detail}"); 1u8 }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost, std.tasks.PoolTasks } { run(std.os.args()) }
+}

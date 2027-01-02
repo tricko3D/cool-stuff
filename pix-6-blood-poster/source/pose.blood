@@ -1,0 +1,23 @@
+/// The one pose on the poster: up on her left foot, right leg kicked back, waving.
+/// Body and legs follow frame 62 of Ajian Motion's "Wave on a run" (MIT), with the arm a little higher.
+namespace bloodshot.pix6
+
+pub fn waving() -> Pose {
+    let p = rest_pose()
+    p.shift = bloodshot.v3(0.02, -0.03, 0.0)
+    p.turn[HIPS] = tilt(-6.0, 6.0, -5.0); p.turn[SPINE] = tilt(4.0, -2.0, 5.0); p.turn[CHEST_J] = tilt(4.0, -1.0, 6.0)
+    p.turn[NECK_J] = tilt(-9.0, 0.0, -9.0); p.turn[HEAD] = tilt(-11.0, -2.0, -14.0)
+    p.turn[LEFT + FIN_J] = tilt(-8.0, -12.0, 38.0); p.turn[RIGHT + FIN_J] = tilt(0.0, 12.0, 4.0)
+    footfall(mut p, LEFT, 0.06, 0.03, 0.0, 6.0, 0.0, 0.0)
+    footfall(mut p, RIGHT, -0.085, -0.34, 0.24, -4.0, 70.0, 0.0)
+    // Where the middle knuckle goes, where the fingers point, where the palm looks, where the elbow swings.
+    grasp(mut p, RIGHT, bloodshot.v3(-0.375, 1.46, 0.19), bloodshot.v3(-0.18, 1.0, 0.06), bloodshot.v3(-0.35, -0.05, 0.94), bloodshot.v3(-0.8, -0.6, 0.0))
+    fingers(mut p, RIGHT, [4.0, 6.0, 4.0, 8.0, 3.0, 5.0, 3.0, 2.0, 4.0, 6.0, 4.0, -5.0, 6.0, 8.0, 5.0, -12.0, 0.0, 4.0, 4.0, 30.0])
+    grasp(mut p, LEFT, bloodshot.v3(0.37, 0.89, -0.02), bloodshot.v3(0.90, 0.05, 0.25), bloodshot.v3(0.05, -1.0, 0.1), bloodshot.v3(0.5, -0.2, -0.85))
+    fingers(mut p, LEFT, [0.0, 4.0, 3.0, 7.0, 0.0, 4.0, 3.0, 2.0, 0.0, 5.0, 3.0, -4.0, 2.0, 6.0, 4.0, -10.0, 0.0, 6.0, 4.0, 26.0])
+    p
+}
+/// Three folds and a spread for each digit, index to thumb.
+priv fn fingers(mut p: Pose, side: u64, c: [f32; 20]) {
+    for d in 0u64..5u64 { let k = d * 4; curl(mut p, side, d, c[k], c[k + 1], c[k + 2], c[k + 3]) }
+}
