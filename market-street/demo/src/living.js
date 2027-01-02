@@ -8,7 +8,7 @@ const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), wrap = a =>
 /** The numbers to tune. Angles in degrees, lengths in metres. */
 export const LIVING = {
   lean: { give: .30, most: 10, speed: 9, damping: .55, slope: 14 },  // share of the true balance angle she leans into a start, stop or turn; lean on a steep slope
-  drop: { speed: 15, damping: .62, land: .85, most: .25 },            // the spring her hips land on: it takes this share of her falling speed
+  drop: { speed: [6.5, 15], damping: [.78, .62], land: .85, most: [.34, .25] },            // the spring her hips land on: it takes this share of her falling speed; pairs are standing (deep and slow, as in Patrick's video) and moving
   step: { side: .010, along: .030, toes: 3, hips: 1.8, chest: 2.2, bob: .006, pace: .03 }, // how far one step may differ from the next
   rest: { pace: .16, shift: .010, turn: 1.6, glance: 7, flick: [3, 9] },   // standing: breathing pace, weight shift, looks around, seconds between ear flicks
   foot: { reach: .38, rise: 16, fall: 9, heel: 34, twist: 36, slope: 28, follow: 13, low: .34, seek: [0, .04, -.04, .08, -.08, .12, -.12, .16, -.16] }, // how far up or down a boot finds the ground, blend speeds while it swings, heel lift before it lets go, turn on the spot, steepest tilt, hips: speed and most, and how much longer or shorter a step may get to fit a stair
@@ -18,6 +18,7 @@ export const LIVING = {
   look: { yaw: 52, pitch: 22, speed: 6.5, turn: .22 },               // how far and fast her head follows something, and how much it leads into a turn
 };
 
+const mix2 = ([a, b], k) => a + (b - a) * Math.min(1, Math.max(0, k));
 class Spring {
   constructor(w, z) { this.w = w; this.z = z; this.x = this.v = 0; }
   to(t, dt) { const n = Math.ceil(dt / .008) || 1, h = dt / n; for (let i = 0; i < n; i++) { this.v += (this.w * this.w * (t - this.x) - 2 * this.z * this.w * this.v) * h; this.x += this.v * h; } return this.x; }
@@ -78,7 +79,7 @@ export class Living {
     parts.push({ name: 'hood', on: 'chest', at: V(0, 1.30, -.07), share: p => p.y > 1.25 && Math.abs(p.x) < .17 ? smooth(-p.z, .07, .16) : 0 });
     soften(body.root, n, parts); const D = (k, tip, o) => this[k] = new Dangle(n[k], tip, o); this.hang = [D('leftFin', V(0, .09, -.01), { w: 36, z: .25, most: 9, drag: .8 }), D('rightFin', V(0, .09, -.01), { w: 34, z: .25, most: 9, drag: .8 }), D('leftEarTip', V(.01, .10, -.02), { w: 25, z: .2, most: 24 }), D('rightEarTip', V(-.01, .10, -.02), { w: 23, z: .2, most: 24 })];
     for (const p of parts) if (p.wall) this.hang.push(D(p.name, V(0, -.2, 0), { w: 17 + this.random() * 3, z: .28, most: 6.5, drag: 1.6, wall: p.wall })); this.hang.push(D('hood', V(0, .07, -.10), { w: 26, z: .3, most: 5 }));
-    const L = LIVING; this.fwd = new Spring(L.lean.speed, L.lean.damping); this.side = new Spring(L.lean.speed, L.lean.damping); this.drop = new Spring(L.drop.speed, L.drop.damping); this.low = 0; this.sink = new Spring(13, 1); this.duck = new Spring(L.duck.speed, .95); this.tip = new Spring(L.wall.speed, .95); this.away = new Spring(L.wall.speed, .95); this.headY = new Spring(L.look.speed, .9); this.headP = new Spring(L.look.speed, .9); this.need = this.lean = this.wallL = this.wallR = 0; this.grade = 0; this.tall = 1.66; this.turnV = 0; this.bow = 0; this.interest = null; this.tick = 0; this.vel = V(); this.acc = V(); this.at = null;
+    const L = LIVING; this.fwd = new Spring(L.lean.speed, L.lean.damping); this.side = new Spring(L.lean.speed, L.lean.damping); this.drop = new Spring(L.drop.speed[1], L.drop.damping[1]); this.low = 0; this.sink = new Spring(13, 1); this.duck = new Spring(L.duck.speed, .95); this.tip = new Spring(L.wall.speed, .95); this.away = new Spring(L.wall.speed, .95); this.headY = new Spring(L.look.speed, .9); this.headP = new Spring(L.look.speed, .9); this.need = this.lean = this.wallL = this.wallR = 0; this.grade = 0; this.tall = 1.66; this.turnV = 0; this.bow = 0; this.interest = null; this.tick = 0; this.vel = V(); this.acc = V(); this.at = null;
     this.now = { hips: 0, chest: 0, roll: 0, bob: 0, pace: 0, shift: 0, turn: 0, look: 0, tip: 0, rest: 0 }; this.goal = { ...this.now }; this.next = 1; this.flick = 2; this.feet = { left: { r: V(), safe: V(), h: 0, slope: 0, twist: 0, roll: 0, toes: 0 }, right: { r: V(), safe: V(), h: 0, slope: 0, twist: 0, roll: 0, toes: 0 } };
   }
   /** Ground height under a boot, or null. The game sets `solid`; anything with floor(x, y, z, up, down, wide) will do. */
@@ -90,7 +91,7 @@ export class Living {
     const v = p.clone().sub(this.at).divideScalar(dt); v.y = 0; this.at.copy(p); const a = v.clone().sub(this.vel).divideScalar(dt).clampLength(0, 60); this.vel.copy(v); this.acc.lerp(a, 1 - Math.exp(-16 * dt));
     const R = this.b.root.getWorldQuaternion(new THREE.Quaternion()).invert(), l = this.acc.clone().applyQuaternion(R), free = s.emote || s.dodge || s.air > .08 ? 0 : 1, most = L.lean.most * RAD, calm = 1 - .75 * (s.zoom || 0) * (s.aim || 0);
     const tilt = x => clamp(Math.atan(x / 9.8) * L.lean.give * 1.0, -most, most) * free * calm; this.leanF = this.fwd.to(tilt(l.z) + clamp(this.grade, -.6, .6) * L.lean.slope * RAD * free, dt) * k; this.leanL = this.side.to(tilt(l.x), dt) * k; this.into = l.x * free;
-    if (s.landed > 1) this.drop.v += Math.min(7, s.landed) * L.drop.land; this.down = clamp(this.drop.to(.14 * (Math.abs(this.leanF) + Math.abs(this.leanL)), dt), -.02, L.drop.most) * k;
+    { const D = L.drop, i = s.speed / 2.5; if (s.landed > 1 || Math.abs(this.drop.x) < .01) { this.drop.w = mix2(D.speed, s.landed > 1 ? i : 1); this.drop.z = mix2(D.damping, s.landed > 1 ? i : 1); this.deep = mix2(D.most, s.landed > 1 ? i : 1); } } if (s.landed > 1) this.drop.v += Math.min(7, s.landed) * L.drop.land; this.down = clamp(this.drop.to(.14 * (Math.abs(this.leanF) + Math.abs(this.leanL)), dt), -.02, this.deep) * k;
     const face = this.b.root.rotation.y; this.turnV = ease(this.turnV, clamp(wrap(face - (this.face ?? face)) / dt, -6, 6), 9, dt); this.face = face; this.sense(dt, s);
     // Her own height glides over stairs, while the boots take every step.
     { const y = p.y + this.grade * this.vel.length() * .05; if (this.solid && s.air < .05 && Math.abs(y - (this.rise?.x ?? 1e9)) < .5) { this.rise.to(y, dt); this.glide = clamp(this.rise.x - p.y, -.22, .22); } else { (this.rise ||= new Spring(13, .75)).x = y; this.rise.v = 0; this.glide = ease(this.glide || 0, 0, 20, dt); } }
