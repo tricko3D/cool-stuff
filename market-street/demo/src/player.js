@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 const H = 1.67, R = .26, STEP = .4; const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)); const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export class Player {
-  constructor(solid) { this.solid = solid; this.pos = new THREE.Vector3(1.2, .2, 2); this.vel = new THREE.Vector3(); this.yaw = 0; this.face = Math.PI; this.pitch = -.08; this.ground = true; this.safe = this.pos.clone(); this.shown = this.pos.y; this.crouch = 0; this.aim = 0; this.hold = 0; this.air = 0; this.kick = 0; this.step = 0; this.shake = 0; this.speed = 0; this.landed = 0; this.twist = 0; }
+  constructor(solid) { this.solid = solid; this.stoop = 0; /* how much of her height she can duck away by herself: a low branch must not stop her */ this.pos = new THREE.Vector3(1.2, .2, 2); this.vel = new THREE.Vector3(); this.yaw = 0; this.face = Math.PI; this.pitch = -.08; this.ground = true; this.safe = this.pos.clone(); this.shown = this.pos.y; this.crouch = 0; this.aim = 0; this.hold = 0; this.air = 0; this.kick = 0; this.step = 0; this.shake = 0; this.speed = 0; this.landed = 0; this.twist = 0; }
   /** True above open air, so she cannot leap off the rooftop. */
   over() { const y = this.solid.floor(this.pos.x, this.pos.y, this.pos.z, .45, 12, 0); return y === null || y < -.08; }
   update(dt, k) {
@@ -13,7 +13,7 @@ export class Player {
     if (this.want > 0 && this.coyote > 0) { this.vel.y = 5.3; this.ground = false; this.want = this.coyote = 0; this.jumped = true; }
     if (k.dodge && this.ground && !this.dash) { const d = len ? [wx, wz] : [-sy, -cy], l = Math.hypot(...d) || 1; this.dash = .6; this.dx = d[0] / l; this.dz = d[1] / l; } if (this.dash) { this.dash = Math.max(0, this.dash - dt); const v = 7.2 * Math.min(1, this.dash / .35); if (v > 2) { this.vel.x = this.dx * v; this.vel.z = this.dz * v; } }
     const n = Math.max(1, Math.ceil(Math.hypot(this.vel.x, this.vel.z) * dt / .09)); const bx = this.pos.x, bz = this.pos.z;
-    for (let i = 0; i < n; i++) { const ox = this.pos.x, oz = this.pos.z, dx = this.vel.x * dt / n, dz = this.vel.z * dt / n; this.pos.x += dx; this.pos.z += dz; if ((dx || dz) && this.over()) { this.pos.z = oz; if (this.over()) { this.pos.x = ox; this.pos.z = oz + dz; if (this.over()) this.pos.z = oz; } } for (let j = 0; j < 3 && this.solid.push(this.pos, STEP, H - .55 * this.crouch, R); j++); }
+    for (let i = 0; i < n; i++) { const ox = this.pos.x, oz = this.pos.z, dx = this.vel.x * dt / n, dz = this.vel.z * dt / n; this.pos.x += dx; this.pos.z += dz; if ((dx || dz) && this.over()) { this.pos.z = oz; if (this.over()) { this.pos.x = ox; this.pos.z = oz + dz; if (this.over()) this.pos.z = oz; } } for (let j = 0; j < 3 && this.solid.push(this.pos, STEP, H - Math.max(.55 * this.crouch, this.stoop), R); j++); }
     const mx = (this.pos.x - bx) / dt, mz = (this.pos.z - bz) / dt; if (Math.hypot(mx, mz) < Math.hypot(this.vel.x, this.vel.z)) { this.vel.x = mx; this.vel.z = mz; }
     const fy = this.solid.floor(this.pos.x, this.pos.y, this.pos.z, STEP + .05, 60); this.landed = 0;
     if (this.ground) { if (fy !== null && fy > this.pos.y - .42) { this.pos.y = fy; this.vel.y = 0; } else this.ground = false; }

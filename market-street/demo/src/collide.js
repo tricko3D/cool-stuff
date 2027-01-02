@@ -1,6 +1,6 @@
 // Solid world: every hard surface of the street in one search tree, for feet, body, camera and bullets.
 import * as THREE from 'three';
-import { MeshBVH } from 'three-mesh-bvh';
+import { MeshBVH } from 'three-mesh-bvh'; import { cut } from './living.js';
 const HARD = new Set(['mineral', 'ground', 'painted', 'metal', 'wood', 'window', 'clear']);
 const UP = new THREE.Vector3(0, 1, 0);
 export class Solid {
@@ -22,8 +22,14 @@ export class Solid {
   /** Highest walkable surface under a foot-sized patch, between y+up and y-down. */
   floor(x, y, z, up = .45, down = 50, wide = .13) {
     let best = null; const o = this.a, d = new THREE.Vector3(0, -1, 0);
-    for (const [dx, dz] of [[0, 0], [wide, 0], [-wide, 0], [0, wide], [0, -wide]]) { const h = this.ray(o.set(x + dx, y + up, z + dz), d, up + down); if (h && Math.abs(h.face.normal.y) > .5 && (best === null || h.point.y > best)) best = h.point.y; }
+    for (const [dx, dz] of wide ? [[0, 0], [wide, 0], [-wide, 0], [0, wide], [0, -wide]] : [[0, 0]]) { const h = this.ray(o.set(x + dx, y + up, z + dz), d, up + down); if (h && Math.abs(h.face.normal.y) > .5 && (best === null || h.point.y > best)) best = h.point.y; }
     return best;
+  }
+  /** Calls hit(polygon) for every piece of a surface inside a box that is turned by yaw around p: x = to her left and z = ahead from p, y = world height. */
+  gather(p, yaw, [x0, x1], [y0, y1], [z0, z1], hit) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), box = this.box.makeEmpty(), t = new THREE.Vector3(); for (const x of [x0, x1]) for (const z of [z0, z1]) for (const y of [y0, y1]) box.expandByPoint(t.set(p.x + x * c + z * s, y, p.z - x * s + z * c));
+    const local = v => { const x = v.x - p.x, z = v.z - p.z; return new THREE.Vector3(x * c - z * s, v.y, x * s + z * c); };
+    this.bvh.shapecast({ intersectsBounds: b => b.intersectsBox(box), intersectsTriangle: tri => { let q = [local(tri.a), local(tri.b), local(tri.c)]; for (const [a, at, d] of [['x', x0, 1], ['x', x1, -1], ['y', y0, 1], ['y', y1, -1], ['z', z0, 1], ['z', z1, -1]]) { q = cut(q, a, at, d); if (!q.length) return; } hit(q); } });
   }
   /** Pushes an upright capsule out of the walls, sideways only. Returns true when it touched. */
   push(p, lo, hi, r) {
