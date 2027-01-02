@@ -1,0 +1,4 @@
+// Cat Rescue is its own page. It shares the street, her movement and the drawing style with the demo one folder up.
+import path from 'node:path'; const here = import.meta.dirname;
+const inline = { name: 'inline-css', enforce: 'post', generateBundle(o, b) { for (const k in b) if (k.endsWith('.css')) { const h = b['index.html']; h.source = h.source.replace(/<link rel="stylesheet"[^>]*>/, () => `<style>${b[k].source}</style>`); delete b[k]; } } };
+export default { root: here, publicDir: path.join(here, '../public'), base: './', plugins: [inline, { name: 'plain', transformIndexHtml: { order: 'post', handler: h => h.replace(/ crossorigin/g, '') } }], build: { outDir: path.join(here, '../dist-cat-rescue'), emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 3000, assetsInlineLimit: 60000 }, server: { port: 5181, host: '127.0.0.1', fs: { allow: [path.join(here, '..')] } }, preview: { port: 5191, host: '127.0.0.1' } };
