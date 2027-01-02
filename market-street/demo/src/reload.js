@@ -1,25 +1,26 @@
 // Reload, from Patrick's video: the gun swings up beside her head, the old magazine drops out, her left hand takes a new one from the box on her
 // right thigh and pushes it in. Body, gun and elbows follow the video; the hand finds the box, the magazine and the gun where they really are, so it also works while she walks or crouches.
 import * as THREE from 'three';
-import { ARM, circle, joints, shape, strain } from './arm.js';
+import { ARM, Torso, circle, joints, shape, strain } from './arm.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), M4 = () => new THREE.Matrix4(), ONE = V(1, 1, 1), smooth = (x, a, b) => THREE.MathUtils.smoothstep(x, a, b), eu = (x, y, z) => Q().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'));
 /** Metres, radians. `time`: game seconds against seconds in the video. */
 export const RELOAD = {
   time: [[0, 0], [.26, .60], [.52, 1.20], [.86, 2.0], [1.10, 2.40], [1.26, 2.62], [1.42, 2.90], [1.82, 3.65], [2.08, 4.17], [2.36, 4.75], [2.85, 6.0]],
   drop: 1.30, lid: [1.45, 1.95, 3.2, 3.6], open: -120, touch: 2.38, grab: 2.60, line: 3.74, slide: 3.80, seat: 4.17, // seconds in the video
-  lean: [.34, -.30, .30],               // more than in the video, so her hand reaches the box: forward, turn, sideways
+  lean: [.53, -.55, .94],               // more than in the video, so her hand reaches the box: forward, turn, sideways
+  calm: { spine: [17, 25, -17, 999], chest: [43, 88, 17, 995], neck: [70, 80, 9, 994], head: [107, 99, -9, 989] }, // her usual stance, thousandths
   ducked: [-.46, .05, -.10],             // the same when she crouches: the box is right there, so she sits up to make room for her arm
   box: { back: -.054, up: 0, out: -.023, turn: -.07 }, // the middle of the spare from the lid's hinge: it stands upside down in the box with its base on top, at a slant (turn), and doesn't move until she has it
   beat: { at: .87, free: .07, most: .28 }, // the moment of her stride for the box, how far off it may be, and the most seconds she waits or hurries for it
   rise: 1, // crouched, she comes up this much of the way to take the magazine
-  arm: .36, // she reaches no further than this, and leans for the rest
+  arm: .367, // she reaches no further than this, and leans for the rest
   from: [.07, .035], draw: [.05, .07], past: [-.08, .02, .10], // her open hand comes down from this far above the base and this far outside the box; then she draws the magazine up and out of the box by this much, and carries it past her side this far out, up and forward
   thigh: .135, // her hand keeps this far from the middle of a thigh
   push: [[2.7, 0, 0, 0], [3.69, -.032, -.034, .057], [4.27, -.013, -.013, .063], [5.48, .12, -.040, -.05], [6, 0, 0, 0]], // Patrick's own gun keys: further out in front while the magazine goes in, and across her on the way back to the carry
-  swing: [35, 70, .8], belly: .15, // elbows: where they like to be, degrees from straight down to her side, how wide that is, and how much it counts; how far they stay from the middle of her body
+  swing: [35, 70, .8], free: .008, // elbows: where they like to be, degrees from straight down to her side, how wide that is, and how much it counts; how far both arms stay off her body
   aimLow: [.52, .20, .05, -.06], // the same when she crouches
   let: 1.0, leave: [.09, -.02, -.02], face: .035, near: .06, aim: [.52, .52, .05, -.06], // while the magazine goes in the gun turns to her left and points less steeply up, so neither elbow has to fly up: yaw, pitch, then metres left and forward
-  clear: [.05, .16], round: [4.35, 4.75], well: .11, shoulder: .35, // where the hand waits; how far under its seat the magazine lines up with the gun; her left shoulder reaching over
+  clear: [.05, .16], round: [4.35, 4.75], well: .11, shoulder: .22, // where the hand waits; how far under its seat the magazine lines up with the gun; her left shoulder reaching over
 };
 /** Every sixth of a second of the video, in thousandths. spine to head: turn since the first pose. The rest hangs on her chest: gun place and turn, left wrist. */
 const FILM = {
@@ -51,7 +52,7 @@ export class Reload {
     this.fall(dt); const b = this.b, n = b.n; if (r < 0) { if (this.on) { this.on = this.k = 0; this.grasp = this.left = null; b.magazine.position.copy(b.magRest); b.magazine.quaternion.identity(); b.magazine.scale.setScalar(1); b.magazine.visible = true; } return false; }
     const t = Math.min(1, r) * this.d; if (!this.on) { this.slip = null; this.on = 1; this.arms = {}; this.f = film(t); this.grasp = this.left = null; this.dropped = this.f > RELOAD.drop + .2; this.beat(0); }
     { const p = b.phase, rate = this.last === undefined || !dt ? 0 : ((p - this.last + 1.5) % 1 - .5) / dt; this.last = p; if (this.slip === null && t >= .3) this.beat(t < .5 && rate > .4 ? rate : 0, p); } const f = this.f = film(this.warp(t)); this.k = smooth(t, 0, .24) * (1 - smooth(t, this.d - .3, this.d));
-    const R = b.root.getWorldQuaternion(Q()), I = R.clone().invert(), reach = smooth(f, 1.5, 2.4) * (1 - smooth(f, 2.8, 3.7)), bones = ['spine', 'chest', 'neck', 'head'], base = bones.map(k => n[k].getWorldQuaternion(Q()));
+    const R = b.root.getWorldQuaternion(Q()), I = R.clone().invert(), reach = smooth(f, 1.5, 2.4) * (1 - smooth(f, 2.8, 3.7)), bones = ['spine', 'chest', 'neck', 'head'], base = bones.map(k => R.clone().multiply(Q().slerpQuaternions(I.clone().multiply(n[k].getWorldQuaternion(Q())), quat(RELOAD.calm[k]), reach * this.k))); // at the box she always stands the same, wherever her breathing and her stride are
     bones.forEach((k, i) => { const e = RELOAD.lean.map((a, j) => a + (RELOAD.ducked[j] - a) * this.low), s = [.5, 1, .8, .5][i] * reach, D = eu(e[0] * s, e[1] * s, e[2] * s).multiply(quat(at(FILM[k], f))); b.face(n[k], R.clone().multiply(Q().slerp(D, this.k)).multiply(I).multiply(base[i])); });
     // Her arm is short: when a stride carries the box away from it, her upper body goes after it, so her hand always gets all the way there.
     const go = smooth(f, 1.9, 2.3) * (1 - smooth(f, 2.95, 3.4)) * this.k; if (go > 0) for (let i = 0; i < 3; i++) { b.root.updateWorldMatrix(true, true); const S = n.leftUpperArm.getWorldPosition(V()), O = n.spine.getWorldPosition(V()), to = V().setFromMatrixPosition(this.rest().multiply(GRASP)).sub(S), need = to.length() - RELOAD.arm; if (need <= 0) break; const r = S.sub(O), D = Q().setFromAxisAngle(r.clone().cross(to).normalize(), Math.min(.2, need / r.length()) * go); b.face(n.spine, n.spine.getWorldQuaternion(Q()).premultiply(D)); }
@@ -71,10 +72,10 @@ export class Reload {
    * Where the hand is free in the air, the wrist gives way too. Call once the hand is placed. */
   settle(k, dt) {
     const b = this.b, n = b.n, f = this.f, s = (this.arms ||= {})[k] ||= { ...shape(n, k), a0: null, v: 0 }, up = n[k + 'UpperArm'], lo = n[k + 'LowerArm'], end = n[k + 'Hand'], A = up.getWorldPosition(V()), E0 = lo.getWorldPosition(V()), P = end.getWorldPosition(V()), q = end.getWorldQuaternion(Q()), C = n.chest.getWorldQuaternion(Q()), c = circle(s, A, P, C), B = RELOAD.swing, now = c.angle(E0), D = Math.PI / 180;
-    const hips = n.hips.getWorldPosition(V()), axis = new THREE.Line3(hips, n.neck.getWorldPosition(V())), near = p => Math.max(0, RELOAD.belly - p.distanceTo(axis.closestPointToPoint(p, true, V()))) / .03, cost = a => { const E = c.at(a), m = E.clone().lerp(c.P, .45), x = near(E) + near(m); return strain(joints(s, A, E, c.P, q, C)) + B[2] * ((a / D - B[0]) / B[1]) ** 2 + 2 * x * x + (s.a0 === null ? 0 : .8 * ((a - s.a0) / .9) ** 2); };
+    const torso = (this.torso ||= new Torso(n, b.root)).place(), cost = a => { const E = c.at(a), x = Math.max(0, torso.arm(A, E, c.P) + RELOAD.free) / .01; return strain(joints(s, A, E, c.P, q, C)) + B[2] * ((a / D - B[0]) / B[1]) ** 2 + 5 * x * x + (s.a0 === null ? 0 : .8 * ((a - s.a0) / .9) ** 2); };
     let best = 1e9, to = now; for (let d = -70; d <= 150; d += 7) { const x = cost(d * D); if (x < best) { best = x; to = d * D; } } for (const d of [3.5, 1.75, .9]) for (const e of [to - d * D, to + d * D]) { const x = cost(e); if (x < best) { best = x; to = e; } }
-    if (s.a0 === null) { s.a0 = to; s.v = 0; } else { const w = 20, e = Math.exp(-w * dt), x = s.a0 - to, j = (s.v + w * x) * dt; s.v = (s.v - w * j) * e; s.a0 = to + (x + j) * e; } // glides there, never jumps
-    const turn = Math.atan2(Math.sin(s.a0 - now), Math.cos(s.a0 - now)), E = c.at(now + turn * this.k), J = joints(s, A, E, c.P, q, C);
+    if (s.a0 === null) { s.a0 = to; s.v = 0; } else { const w = 26, e = Math.exp(-w * dt), x = s.a0 - to, j = (s.v + w * x) * dt; s.v = (s.v - w * j) * e; s.a0 = to + (x + j) * e; } // glides there, never jumps
+    const turn = Math.atan2(Math.sin(s.a0 - now), Math.cos(s.a0 - now)), E = c.at(now + turn * Math.min(1, 2.5 * this.k)), J = joints(s, A, E, c.P, q, C);
     if (k === 'left') { const air = smooth(f, .75, 1.05) * (1 - smooth(f, 2.05, 2.3)) + smooth(f, 2.75, 3) * (1 - smooth(f, 3.45, 3.7)) + smooth(f, 4.36, 4.46) * (1 - smooth(f, 4.55, 4.7)); if (air > 0) { const most = (v, a, z) => Math.min(1, v > 0 ? a / Math.max(a, v) : z / Math.max(z, -v)), t = J.twist + 2 * Math.PI * Math.round(((s.t ?? J.twist) - J.twist) / 2 / Math.PI) /* past half a turn it stays on the side it came from */, w = J.lo.clone().invert().multiply(q), bare = Q().setFromAxisAngle(s.f, t).invert().multiply(w), m = .85 * Math.min(most(J.curl, ARM.curl[1], ARM.back[1]), most(J.side, ARM.thumb[1], ARM.little[1]), 1 / .85), T = t * most(t * s.s / D, ARM.palm[1] * .9, ARM.palmUp[1] * .9); s.t = t; q.slerp(J.lo.clone().multiply(Q().setFromAxisAngle(s.f, T)).multiply(Q().slerp(bare, Math.min(1, m))), air * this.k); } }
     // the turn of both bones eases in from the carry's
     const P0 = E.clone().sub(A).normalize(), spin = (bone, want, dir) => { const Q0 = bone.getWorldQuaternion(Q()), have = bone === up ? s.u : s.f; Q0.premultiply(Q().setFromUnitVectors(have.clone().applyQuaternion(Q0), dir)); b.face(bone, Q0.slerp(want, this.k)); };
