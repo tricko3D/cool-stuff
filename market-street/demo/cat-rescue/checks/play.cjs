@@ -1,0 +1,6 @@
+// node cat-rescue/checks/play.cjs <scenario.cjs> [WxH] [&phone]: loads the game without its clock, so steps are exact. Start it first: npm run dev:cats
+const { chromium } = require('playwright'), path = require('path'), fs = require('fs'); (async () => { const [, , file, sz = '720x405', extra = ''] = process.argv, [w, h] = sz.split('x').map(Number), b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: w, height: h } });
+  p.on('console', m => /GPU stall|vite|parallel_shader/.test(m.text()) || console.log(m.text().slice(0, 900))); p.on('pageerror', e => console.log('ERR', e.message, (e.stack || '').split('\n')[1])); await p.goto((process.env.URL || 'http://127.0.0.1:5181/') + '?test' + extra); await p.waitForFunction('window.game', null, { timeout: 90000 });
+  /** A picture of the canvas, or of the whole page with what lies over it. */
+  const shot = async (n, page) => { const f = `${process.env.OUT || '/tmp'}/cr_${n}.png`; await p.evaluate(() => game.draw(2)); if (page) return p.screenshot({ path: f }); const d = await p.evaluate(() => { game.draw(1); return game.renderer.domElement.toDataURL(); }); fs.writeFileSync(f, Buffer.from(d.split(',')[1], 'base64')); };
+  await require(path.resolve(file))({ p, shot }); await b.close(); })();
