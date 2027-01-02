@@ -83,7 +83,7 @@ pub fn posed(s: Vec<f32>) -> Act {
     p.turn[NECK_J] = t_at(s, S_NECK); p.turn[HEAD] = t_at(s, S_HEAD)
     p.turn[LEFT + FIN_J] = t_at(s, S_EARS); p.turn[RIGHT + FIN_J] = t_at(s, S_EARS + 3)
     p.turn[LEFT + CLAVICLE] = t_at(s, S_BLADES); p.turn[RIGHT + CLAVICLE] = t_at(s, S_BLADES + 3)
-    p.turn[HATCH] = tilt(s[S_HATCH], 0.0, 0.0)
+    p.turn[HATCH] = tilt(-s[S_HATCH], 0.0, 0.0)
     for side in [LEFT, RIGHT] {
         let o = S_FEET + (if side == LEFT { 0u64 } else { 6u64 })
         footfall(mut p, side, s[o], s[o + 1], s[o + 2], s[o + 3], s[o + 4], s[o + 5])

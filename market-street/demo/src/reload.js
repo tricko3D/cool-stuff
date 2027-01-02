@@ -5,16 +5,18 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THR
 /** Metres, radians. `time`: game seconds against seconds in the video. */
 export const RELOAD = {
   time: [[0, 0], [.26, .60], [.52, 1.20], [.86, 2.0], [1.10, 2.40], [1.26, 2.62], [1.42, 2.90], [1.82, 3.65], [2.08, 4.17], [2.36, 4.75], [2.85, 6.0]],
-  drop: 1.30, lid: [1.45, 1.95, 3.2, 3.6], open: 165, touch: 2.38, grab: 2.60, line: 3.74, slide: 3.80, seat: 4.17, // seconds in the video
-  lean: [.26, -.16, .26],               // more than in the video, so her hand reaches the box: forward, turn, sideways
+  drop: 1.30, lid: [1.45, 1.95, 3.2, 3.6], open: -120, touch: 2.38, grab: 2.60, line: 3.74, slide: 3.80, seat: 4.17, // seconds in the video
+  lean: [.34, -.30, .30],               // more than in the video, so her hand reaches the box: forward, turn, sideways
   ducked: [-.46, .05, -.10],             // the same when she crouches: the box is right there, so she sits up to make room for her arm
-  box: { back: .049, up: -.005, out: -.010, size: .72 }, // where the spare lies, upside down with its base on top; the box is shorter than a real magazine, so it starts smaller
-  rise: [.105, .05, .01, .05], show: [2.0, .26], // how far the box lifts the spare up and out to meet her hand, full size by then; crouched, where up is towards her hip: less up, this much further out. show: it turns and tips its front edge to her palm
-  arm: .42, // she reaches no further than this, and leans for the rest
-  from: [.08, .012], draw: .09, // her open hand comes down over the base from this far above and this far in front, clear of her thigh; then she draws the magazine this far straight out before it turns
+  box: { back: -.054, up: 0, out: -.023, turn: -.07 }, // the middle of the spare from the lid's hinge: it stands upside down in the box with its base on top, at a slant (turn), and doesn't move until she has it
+  beat: { at: .87, free: .07, most: .28 }, // the moment of her stride for the box, how far off it may be, and the most seconds she waits or hurries for it
+  rise: 1, // crouched, she comes up this much of the way to take the magazine
+  arm: .35, // she reaches no further than this, and leans for the rest
+  from: [.07, .035], draw: [.05, .07], past: [-.08, .02, .10], // her open hand comes down from this far above the base and this far outside the box; then she draws the magazine up and out of the box by this much, and carries it past her side this far out, up and forward
   thigh: .135, // her hand keeps this far from the middle of a thigh
-  elbow: [.5, .15, 1.6], // her left elbow swings out and forward while she reaches over, clear of her belly
-  let: 1.0, leave: [.09, -.02, -.02], face: .035, near: .045, clear: .03, well: .11, shoulder: .35, // where the hand waits; how far under its seat the magazine lines up with the gun; her left shoulder reaching over
+  elbow: [-5, 0, .8], // her left elbow swings out and forward while she reaches over, clear of her belly
+  wrist: .4, // how much her elbow gives way so the wrist stays straight
+  let: 1.0, leave: [.09, -.02, -.02], face: .035, near: .06, roll: .7, clear: [.05, .16], round: [4.35, 4.75], well: .11, shoulder: .35, // where the hand waits; how far under its seat the magazine lines up with the gun; her left shoulder reaching over
 };
 /** Every sixth of a second of the video, in thousandths. spine to head: turn since the first pose. The rest hangs on her chest: gun place and turn, elbows, left wrist. */
 const FILM = {
@@ -28,8 +30,8 @@ const FILM = {
   le: [[196,-21,-26], [176,-20,3], [152,-9,39], [126,16,79], [126,17,81], [135,9,71], [141,6,67], [150,4,66], [179,12,77], [200,24,88], [206,30,93], [213,27,87], [201,18,80], [181,6,68], [177,7,69], [158,8,72], [138,7,68], [143,11,75], [170,26,96], [213,42,103], [204,55,117], [178,72,134], [153,78,138], [137,85,141], [124,91,141], [131,89,142], [145,86,142], [163,84,142], [180,83,140], [157,89,144], [102,105,142], [83,95,130], [114,44,107], [119,27,90], [124,11,70], [135,-7,40], [143,-18,12]],
   lw: [[49,-77,162], [32,-50,199], [28,24,248], [14,122,269], [13,129,268], [4,78,266], [-15,9,255], [-19,-19,243], [-2,-31,237], [13,-40,234], [32,-59,241], [45,-100,212], [43,-150,166], [48,-192,122], [41,-188,128], [14,-179,139], [-13,-175,134], [-8,-175,128], [3,-147,144], [4,-59,183], [-15,25,224], [-41,89,242], [-67,126,236], [-89,146,214], [-105,165,189], [-99,174,158], [-84,174,148], [-64,175,145], [-45,180,155], [-52,199,208], [-92,221,236], [-103,210,241], [-74,117,246], [-84,24,229], [-68,-37,215], [-41,-58,203], [-13,-67,195]],
 };
-/** Her left hand closed on a magazine, in the magazine's own axes: palm on its front edge, fingers round its right side, thumb on its left. Fitted to the real surfaces (checks/mag.cjs). `f`: turn of each finger joint; `wide`: the same with the hand open, thumb held off. */
-export const HOLD = { p: [0.1977, -0.1693, -0.1031], q: [-0.6735, -0.0822, 0.119, 0.7249], f: [[0.0, 0.0, -0.065, 0.9979], [0.0, 0.0, -0.3709, 0.9287], [0.0, 0.0, -0.03, 0.9996], [0.0, 0.0, -0.0998, 0.995], [0.0, 0.0, -0.3051, 0.9523], [0.0, 0.0, -0.065, 0.9979], [0.0, 0.0, 0.0749, 0.9972], [0.0, 0.0, -0.435, 0.9004], [0.0, 0.0, 0.005, 1.0], [0.0, 0.0, 0.0749, 0.9972], [0.0, 0.0, 0.0749, 0.9972], [0.0, 0.0, -0.5564, 0.8309], [-0.0042, -0.2419, -0.0011, 0.9703], [0.0, -0.0914, -0.2513, 0.9636], [0.0, -0.0198, -0.0543, 0.9983]], wide: [[0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 1], [0.067, -0.232, -0.288, 0.927], [0, -0.0366, -0.1012, 0.9942], [0, -0.0079, -0.0218, 0.9997]] };
+/** Her left hand closed on a magazine, in the magazine's own axes: palm over its base, fingers down one side, thumb on the other, so the same grip takes it out of the box and pushes it into the gun. Fitted to the real surfaces (checks/mag.cjs). `f`: turn of each finger joint; `wide`: the same with the hand open, thumb held off. */
+export const HOLD = { p: [0.1424, -0.2735, -0.0433], q: [0.7354, -0.1854, -0.5611, -0.3316], f: [[0, 0, 0.05, 0.9988], [0, 0, -0.025, 0.9997], [0, 0, 0.0749, 0.9972], [0, 0, 0, 1], [0, 0, -0.0749, 0.9972], [0, 0, -0.2231, 0.9748], [0, 0, -0.05, 0.9988], [0, 0, -0.2231, 0.9748], [0, 0, -0.025, 0.9997], [0, 0, -0.2955, 0.9553], [0, 0, 0.0749, 0.9972], [0, 0, -0.1247, 0.9922], [-0.053, -0.3349, -0.0183, 0.9406], [0, -0.0308, -0.0847, 0.9959], [0, -0.0198, -0.0543, 0.9983]], wide: [[0, 0, 0.1692, 0.9856], [0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0.1692, 0.9856], [0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0.1692, 0.9856], [0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0.1692, 0.9856], [0, 0, 0, 1], [0, 0, 0, 1], [-0.1164, -0.2497, -0.1614, 0.9476], [0, -0.0366, -0.1012, 0.9942], [0, -0.0079, -0.0218, 0.9997]] };
 const GRASP = M4().compose(V(...HOLD.p), new THREE.Quaternion(...HOLD.q).normalize(), ONE), FIST = HOLD.f.map(a => new THREE.Quaternion(...a).normalize()), DOWN = V(.24, -.97, 0).normalize() /* the way a magazine leaves the gun */, MID = V(.1715, -.120, 0), N = FILM.gp.length, vec = a => V(a[0], a[1], a[2]).multiplyScalar(.001), quat = a => new THREE.Quaternion(...a).normalize();
 /** Smooth curve through the samples. */
 const at = (row, f) => { const x = Math.min(N - 1.001, Math.max(0, f * 6)), i = Math.floor(x), t = x - i, p = k => row[Math.min(N - 1, Math.max(0, k))], a = p(i - 1), b = p(i), c = p(i + 1), d = p(i + 2); return b.map((_, j) => b[j] + .5 * t * (c[j] - a[j] + t * (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j] + t * (3 * (b[j] - c[j]) + d[j] - a[j])))); };
@@ -39,32 +41,36 @@ const game = f => { let a = 0, b = T.at(-1)[0]; for (let i = 0; i < 30; i++) { c
 export class Reload {
   constructor(body) {
     this.b = body; this.tune = RELOAD; this.d = T.at(-1)[0]; this.times = { d: this.d, at: [RELOAD.drop, RELOAD.seat, 4.7].map(f => game(f) / this.d) }; this.on = 0; this.k = 0; this.fallen = []; this.fist = FIST; this.wide = HOLD.wide.map(a => new THREE.Quaternion(...a).normalize());
-    const L = RELOAD.box, x = V(-.352, 0, -.936).normalize(), y = V(0, 1, 0), z = x.clone().cross(y);
+    const L = RELOAD.box, y = V(-.07, 1, 0).normalize() /* the box leans with her thigh */, x = V(-.352, 0, -.936).addScaledVector(y, -.352 * .07).normalize(), z = x.clone().cross(y);
     this.lie = M4().makeTranslation(body.n.rightThighHatch.position.clone().addScaledVector(x, L.back).addScaledVector(z, -L.out).addScaledVector(y, L.up)).multiply(M4().makeBasis(x, y, z)); this.hatch = body.n.rightThighHatch.quaternion.clone();
   }
   /** Turns her body. Call before the gun is placed. r: 0 to 1 through the reload, below 0 when there is none. */
   body(dt, r, low = 0) {
     this.low = low;
-    this.fall(dt); const b = this.b, n = b.n; if (r < 0) { if (this.on) { this.on = this.k = 0; this.grasp = null; b.magazine.position.copy(b.magRest); b.magazine.quaternion.identity(); b.magazine.scale.setScalar(1); b.magazine.visible = true; } return false; }
-    const t = Math.min(1, r) * this.d, f = this.f = film(t); if (!this.on) { this.on = 1; this.grasp = null; this.dropped = f > RELOAD.drop + .2; } this.k = smooth(t, 0, .24) * (1 - smooth(t, this.d - .3, this.d));
+    this.fall(dt); const b = this.b, n = b.n; if (r < 0) { if (this.on) { this.on = this.k = 0; this.grasp = this.left = null; b.magazine.position.copy(b.magRest); b.magazine.quaternion.identity(); b.magazine.scale.setScalar(1); b.magazine.visible = true; } return false; }
+    const t = Math.min(1, r) * this.d; if (!this.on) { this.slip = null; this.on = 1; this.f = film(t); this.grasp = this.left = null; this.dropped = this.f > RELOAD.drop + .2; this.beat(0); }
+    { const p = b.phase, rate = this.last === undefined || !dt ? 0 : ((p - this.last + 1.5) % 1 - .5) / dt; this.last = p; if (this.slip === null && t >= .3) this.beat(t < .5 && rate > .4 ? rate : 0, p); } const f = this.f = film(this.warp(t)); this.k = smooth(t, 0, .24) * (1 - smooth(t, this.d - .3, this.d));
     const R = b.root.getWorldQuaternion(Q()), I = R.clone().invert(), reach = smooth(f, 1.5, 2.4) * (1 - smooth(f, 2.8, 3.7)), bones = ['spine', 'chest', 'neck', 'head'], base = bones.map(k => n[k].getWorldQuaternion(Q()));
     bones.forEach((k, i) => { const e = RELOAD.lean.map((a, j) => a + (RELOAD.ducked[j] - a) * this.low), s = [.5, 1, .8, .5][i] * reach, D = eu(e[0] * s, e[1] * s, e[2] * s).multiply(quat(at(FILM[k], f))); b.face(n[k], R.clone().multiply(Q().slerp(D, this.k)).multiply(I).multiply(base[i])); });
     // Her arm is short: when a stride carries the box away from it, her upper body goes after it, so her hand always gets all the way there.
     const go = smooth(f, 1.9, 2.3) * (1 - smooth(f, 2.95, 3.4)) * this.k; if (go > 0) for (let i = 0; i < 3; i++) { b.root.updateWorldMatrix(true, true); const S = n.leftUpperArm.getWorldPosition(V()), O = n.spine.getWorldPosition(V()), to = V().setFromMatrixPosition(this.rest().multiply(GRASP)).sub(S), need = to.length() - RELOAD.arm; if (need <= 0) break; const r = S.sub(O), D = Q().setFromAxisAngle(r.clone().cross(to).normalize(), Math.min(.2, need / r.length()) * go); b.face(n.spine, n.spine.getWorldQuaternion(Q()).premultiply(D)); }
     const l = RELOAD.lid, open = smooth(f, l[0], l[1]) * (1 - smooth(f, l[2], l[3])); n.rightThighHatch.quaternion.copy(this.hatch).multiply(Q().setFromAxisAngle(V(0, 1, 0), open * RELOAD.open * Math.PI / 180)); n.rightThighHatch.updateWorldMatrix(false, true); return true;
   }
+  /** Walking or running she reaches for the box on the beat when her right thigh swings back: everything before it runs a little faster or slower. */
+  beat(rate, p) { const B = RELOAD.beat, g = game(2.5), x = rate ? ((p + rate * (g - .3) - B.at + 1.5) % 1 + 1) % 1 - .5 : 0; this.slip = rate ? THREE.MathUtils.clamp(Math.sign(x) * Math.max(0, Math.abs(x) - B.free) / rate, -B.most, B.most) : rate === 0 && p === undefined ? null : 0; const inv = f => { const to = game(f); let a = 0, b = this.d; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; this.warp(m) < to ? a = m : b = m; } return a / this.d; }; this.times.at = [RELOAD.drop, RELOAD.seat, 4.7].map(inv); }
+  warp(t) { return t + (this.slip || 0) * smooth(t, .3, 1.12) * (1 - smooth(t, 1.42, 2.7)); }
+  /** How far she comes up from a crouch while her hand is at the box. */
+  rise() { return this.on ? RELOAD.rise * smooth(this.f, 1.1, 2.1) * (1 - smooth(this.f, 2.9, 3.9)) : 0; }
   /** A dodge in the middle of it: the gun stays empty if it was. */
   pause() { if (this.on) this.b.magazine.visible = !this.dropped || this.f >= RELOAD.seat; this.b.n.rightThighHatch.quaternion.copy(this.hatch); }
   chest(v) { const c = this.b.n.chest; return v.applyQuaternion(c.getWorldQuaternion(Q())).add(c.getWorldPosition(V())); }
-  gun(p, q) { const f = this.f, A = this.b.n.leftUpperArm.getWorldPosition(V()), near = smooth(f, 3.1, 3.7) * (1 - smooth(f, 4.5, 5)) * RELOAD.near; p.lerp(this.chest(vec(at(FILM.gp, f))), this.k); q.slerp(this.b.n.chest.getWorldQuaternion(Q()).multiply(quat(at(FILM.gq, f))), this.k); p.add(A.sub(p).setLength(near * this.k)).add(V(0, 0, RELOAD.face * this.k * (smooth(f, .3, .6) * (1 - smooth(f, .9, 1.3)) + smooth(f, 4.4, 4.75) * (1 - smooth(f, 5.1, 5.5)))).applyQuaternion(this.b.root.getWorldQuaternion(Q()))); }
+  gun(p, q) { const f = this.f, A = this.b.n.leftUpperArm.getWorldPosition(V()), near = smooth(f, 3.1, 3.7) * (1 - smooth(f, 4.5, 5)) * RELOAD.near; p.lerp(this.chest(vec(at(FILM.gp, f))), this.k); q.slerp(this.b.n.chest.getWorldQuaternion(Q()).multiply(quat(at(FILM.gq, f))), this.k); p.add(A.sub(p).setLength(near * this.k)).add(V(0, 0, RELOAD.face * this.k * (smooth(f, .3, .6) * (1 - smooth(f, .9, 1.3)) + smooth(f, 4.4, 4.75) * (1 - smooth(f, 5.1, 5.5)))).applyQuaternion(this.b.root.getWorldQuaternion(Q()))); /* she rolls the gun so its opening looks at her left hand */ q.multiply(Q().setFromAxisAngle(V(1, 0, 0), RELOAD.roll * this.k * smooth(f, 3.1, 3.7) * (1 - smooth(f, 4.3, 4.9)))); }
   /** Elbow direction of an arm, for a hand on its way to p. */
-  pole(k, p, was) { const f = this.f, out = k === 'left' ? smooth(f, 1.2, 1.8) * (1 - smooth(f, 3.1, 3.7)) + smooth(f, 5.1, 5.5) * .5 : 0, A = this.b.n[k + 'UpperArm'].getWorldPosition(V()); return was.clone().lerp(this.chest(vec(at(FILM[k === 'left' ? 'le' : 're'], this.f))).sub(A.lerp(p, .5)).normalize().add(V(...RELOAD.elbow).multiplyScalar(out * (1 + this.low)).applyQuaternion(this.b.root.getWorldQuaternion(Q()))), this.k).normalize(); }
-  /** Where the spare is while the box holds it. It lies still from `touch` on, until her fingers have closed. */
-  rest() {
-    const C = RELOAD, f = this.f, rise = smooth(f, 1.9, 2.25), size = C.box.size + (1 - C.box.size) * rise;
-    return this.b.n.rightUpperLeg.matrixWorld.clone().multiply(this.lie).multiply(M4().makeTranslation(0, (C.rise[0] - (C.rise[0] - C.rise[2]) * this.low) * rise, -(C.rise[1] + C.rise[3] * this.low) * rise))
-      .multiply(M4().makeRotationY(Math.PI + (C.show[0] - Math.PI) * rise)).multiply(M4().makeRotationX(C.show[1] * rise * (1 - this.low))).multiply(M4().makeRotationZ(Math.PI)).multiply(M4().makeScale(size, size, size)).multiply(M4().makeTranslation(-MID.x, -MID.y, 0));
-  }
+  pole(k, p, was, q) { const f = this.f, out = k === 'left' ? smooth(f, 1.8, 2.25) * (1 - smooth(f, 3.1, 3.7)) + smooth(f, 5.1, 5.5) * .5 : 0, A = this.b.n[k + 'UpperArm'].getWorldPosition(V()); const P = was.clone().lerp(this.chest(vec(at(FILM[k === 'left' ? 'le' : 're'], this.f))).sub(A.lerp(p, .5)).normalize().add(V(...RELOAD.elbow).multiplyScalar(out * (1 + this.low)).add(V(0, 0, k === 'left' ? 12 * out * (1 - out) : 0)).applyQuaternion(this.b.root.getWorldQuaternion(Q()))), this.k).normalize(); if (!q || k !== 'left') return P; /* while she holds the magazine her elbow goes where her wrist stays straight */ const n = this.b.n, F = n.leftMiddleProximal.position.clone().normalize().applyQuaternion(q), M = n.leftUpperArm.getWorldPosition(V()).lerp(p, .5), w = RELOAD.wrist * this.k * smooth(f, 2.9, 3.3) * (1 - smooth(f, 4.2, 4.6)); return P.lerp(p.clone().addScaledVector(F, -n.leftHand.position.length()).sub(M).normalize(), w).normalize(); }
+  /** Where the spare is while the box holds it: full size, fixed to her thigh, until her fingers have closed on it. */
+  rest() { return this.b.n.rightUpperLeg.matrixWorld.clone().multiply(this.lie).multiply(M4().makeRotationZ(Math.PI + RELOAD.box.turn)).multiply(M4().makeTranslation(-MID.x, -MID.y, 0)); }
+  /** The turn of the spare when her thigh hangs straight down. */
+  upright() { return this.b.root.getWorldQuaternion(Q()).multiply(Q().setFromRotationMatrix(this.lie)).multiply(Q().setFromAxisAngle(V(0, 0, 1), Math.PI + RELOAD.box.turn)); }
   /** Where the left hand goes, how far its fingers open, and how far they are closed on a magazine (fist). G: the gun, L: the hand on the gun, as matrices.
    * One constraint holds from `grab` to `seat`: the magazine is fixed in her hand. So every pose of the hand here is a pose of the magazine times GRASP. */
   hand(G, L) {
@@ -72,13 +78,14 @@ export class Reload {
     if (!this.dropped && f >= C.drop) { this.dropped = true; this.release(G); }
     const g = this.grasp || GRASP, G0 = parts(G), root = b.root.getWorldQuaternion(Q()); let A, open = 0, fist = 1;
     if (seated) { // she lets go, goes round the front of the magazine and up to her grip on the gun
-      const k = smooth(f, C.seat + .10, 4.7), W = parts(G.clone().multiply(g)), E = parts(G.clone().multiply(L)); A = { p: W.p.lerp(E.p, k).addScaledVector(X.applyQuaternion(G0.q), C.clear * 4 * k * (1 - k)), q: W.q.slerp(E.q, k) };
-      open = C.let * smooth(f, C.seat, C.seat + .14) * (1 - smooth(f, 4.55, 4.8)); fist = 1 - smooth(f, C.seat + .1, 4.55);
+      const k = smooth(f, C.seat + .11, 4.75), turn = smooth(f, C.round[0], C.round[1]), W = parts(G.clone().multiply(g)), E = parts(G.clone().multiply(L)); A = { p: W.p.lerp(E.p, k).add(DOWN.clone().multiplyScalar(C.clear[0]).addScaledVector(X, C.clear[1]).applyQuaternion(G0.q).multiplyScalar(4 * k * (1 - k))), q: W.q.slerp(E.q, turn) };
+      open = C.let * smooth(f, C.seat, C.seat + .14) * (1 - smooth(f, 4.6, 4.82)); fist = 1 - smooth(f, 4.42, 4.7);
     } else if (f >= C.grab) { // straight out of the box, past her belly, lined up under the gun, straight in
-      const S = this.rest(), H = parts(slide(S, DOWN, C.draw * smooth(f, C.grab, C.grab + .35)).multiply(g)), W = parts(slide(G, DOWN, C.well * (1 - smooth(f, C.slide, C.seat))).multiply(g)), go = smooth(f, C.grab + .15, C.line), via = this.chest(vec(at(FILM.lw, 3.33))), mid = H.p.clone().lerp(W.p, .5);
-      A = { p: H.p.lerp(W.p, go).addScaledVector(via.sub(mid).add(V(0, .16, .05).multiplyScalar(this.low).applyQuaternion(root)), 4 * go * (1 - go) * .7), q: H.q.slerp(W.q, go) };
+      const I = b.root.matrixWorld.clone().invert(), Z = this.rest(), free = smooth(f, C.grab + .04, C.grab + .24); if (free < .5 || !this.left) this.left = I.multiply(Z); // once it is out of the box, a swinging thigh no longer moves it
+      const z = parts(Z), y = parts(b.root.matrixWorld.clone().multiply(this.left)), S = M4().compose(z.p.lerp(y.p, free), z.q.slerp(this.upright(), free), ONE), pull = smooth(f, C.grab, C.grab + .35), H = parts(slide(slide(S, DOWN, C.draw[0] * pull), V(0, 0, -1), C.draw[1] * pull).multiply(g)), W = parts(slide(G, DOWN, C.well * (1 - smooth(f, C.slide, C.seat))).multiply(g)), go = smooth(f, C.grab + .12, C.line), via = this.chest(vec(at(FILM.lw, 3.33))), mid = H.p.clone().lerp(W.p, .5);
+      A = { p: H.p.lerp(W.p, go).addScaledVector(via.sub(mid).add(V(0, .16, .05).multiplyScalar(this.low).applyQuaternion(root)), 4 * go * (1 - go) * .7).addScaledVector(V(...C.past).applyQuaternion(root), 4 * smooth(f, C.grab, C.grab + .4) * (1 - go) * .5), q: H.q.slerp(W.q, go) };
     } else { // off the gun, out to the side, down to the box; open, in to the magazine, and only then closed
-      const near = (1 - smooth(f, 2.15, C.touch)), H = parts(slide(slide(this.rest(), DOWN, C.from[0] * near), X, C.from[1] * near).multiply(GRASP)), off = smooth(f, .56, 1.05), take = smooth(f, 1.55, 2.28); A = parts(G.clone().multiply(L));
+      const near = (1 - smooth(f, 2.15, C.touch)), O = parts(this.rest()), H = parts(slide(slide(M4().compose(O.p, O.q.slerp(this.upright(), near), ONE), DOWN, C.from[0] * near), V(0, 0, -1), C.from[1] * near).multiply(GRASP)), off = smooth(f, .56, 1.05), take = smooth(f, 1.55, 2.28); A = parts(G.clone().multiply(L));
       A.p.addScaledVector(V(...C.leave).applyQuaternion(G0.q), smooth(f, .50, .66)).lerp(this.chest(vec(at(FILM.lw, f))), off).lerp(H.p, take).add(V(0, .06 + .08 * this.low, .11).applyQuaternion(root).multiplyScalar(4 * take * (1 - take))); /* over her thigh, not through it */ A.q.slerp(H.q, off * .35 + .65 * take);
       open = smooth(f, .40, .62) * (1 - smooth(f, C.touch, C.grab - .02)); fist = smooth(f, 1.2, 2);
     }
