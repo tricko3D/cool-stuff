@@ -11,10 +11,9 @@ export const LIVING = {
   drop: { speed: 15, damping: .5, land: .48, most: .17 },            // how deep her knees give when she lands
   step: { side: .010, along: .030, toes: 3, hips: 1.8, chest: 2.2, bob: .006, pace: .03 }, // how far one step may differ from the next
   rest: { pace: .16, shift: .010, turn: 1.6, glance: 7, flick: [3, 9] },   // standing: breathing pace, weight shift, looks around, seconds between ear flicks
-  foot: { reach: .30, rise: 16, fall: 9, heel: 34, twist: 36, slope: 28, follow: 13, low: .24, seek: [0, .04, -.04, .08, -.08, .12, -.12, .16] }, // how far up or down a boot finds the ground, blend speeds while it swings, heel lift before it lets go, turn on the spot, steepest tilt, hips: speed and most, and how much longer or shorter a step may get to fit a stair
+  foot: { reach: .38, rise: 16, fall: 9, heel: 34, twist: 36, slope: 28, follow: 13, low: .34, seek: [0, .04, -.04, .08, -.08, .12, -.12, .16, -.16] }, // how far up or down a boot finds the ground, blend speeds while it swings, heel lift before it lets go, turn on the spot, steepest tilt, hips: speed and most, and how much longer or shorter a step may get to fit a stair
   duck: { ahead: .60, far: 3.2, margin: .035, most: .30, bend: 40, knees: .30, speed: 8.5, wide: .17, ears: .15 }, // seconds and metres she looks ahead, air above her helmet, deepest duck, most bend of her back, share taken by the knees, blend speed, half width of the path her head needs, ear height
   wall: { near: .42, roll: 7, turn: 12, side: 11, speed: 7 },        // a wall closer than this tips her shoulders away, by at most so much
-  touch: { from: .34, to: .56, high: 1.16, wait: .35, pace: 2, speed: 7 }, // her left hand leaves the gun for a wall this far from her middle, at this height, when she is slower than pace
   gun: { off: .13 },                                                // the barrel keeps this far from the middle of a thigh
   look: { yaw: 52, pitch: 22, speed: 6.5, turn: .22 },               // how far and fast her head follows something, and how much it leads into a turn
 };
@@ -79,7 +78,7 @@ export class Living {
     parts.push({ name: 'hood', on: 'chest', at: V(0, 1.30, -.07), share: p => p.y > 1.25 && Math.abs(p.x) < .17 ? smooth(-p.z, .07, .16) : 0 });
     soften(body.root, n, parts); const D = (k, tip, o) => this[k] = new Dangle(n[k], tip, o); this.hang = [D('leftFin', V(0, .09, -.01), { w: 36, z: .25, most: 9, drag: .8 }), D('rightFin', V(0, .09, -.01), { w: 34, z: .25, most: 9, drag: .8 }), D('leftEarTip', V(.01, .10, -.02), { w: 25, z: .2, most: 24 }), D('rightEarTip', V(-.01, .10, -.02), { w: 23, z: .2, most: 24 })];
     for (const p of parts) if (p.wall) this.hang.push(D(p.name, V(0, -.2, 0), { w: 17 + this.random() * 3, z: .28, most: 6.5, drag: 1.6, wall: p.wall })); this.hang.push(D('hood', V(0, .07, -.10), { w: 26, z: .3, most: 5 }));
-    const L = LIVING; this.fwd = new Spring(L.lean.speed, L.lean.damping); this.side = new Spring(L.lean.speed, L.lean.damping); this.drop = new Spring(L.drop.speed, L.drop.damping); this.low = 0; this.sink = new Spring(13, 1); this.duck = new Spring(L.duck.speed, .95); this.tip = new Spring(L.wall.speed, .95); this.away = new Spring(L.wall.speed, .95); this.headY = new Spring(L.look.speed, .9); this.headP = new Spring(L.look.speed, .9); this.need = this.lean = this.wallL = this.wallR = 0; this.grade = 0; this.tall = 1.66; this.turnV = 0; this.bow = 0; this.palm = { w: 0, t: 0, p: V(), n: V(-1), q: new THREE.Quaternion() }; this.interest = null; this.tick = 0; this.vel = V(); this.acc = V(); this.at = null;
+    const L = LIVING; this.fwd = new Spring(L.lean.speed, L.lean.damping); this.side = new Spring(L.lean.speed, L.lean.damping); this.drop = new Spring(L.drop.speed, L.drop.damping); this.low = 0; this.sink = new Spring(13, 1); this.duck = new Spring(L.duck.speed, .95); this.tip = new Spring(L.wall.speed, .95); this.away = new Spring(L.wall.speed, .95); this.headY = new Spring(L.look.speed, .9); this.headP = new Spring(L.look.speed, .9); this.need = this.lean = this.wallL = this.wallR = 0; this.grade = 0; this.tall = 1.66; this.turnV = 0; this.bow = 0; this.interest = null; this.tick = 0; this.vel = V(); this.acc = V(); this.at = null;
     this.now = { hips: 0, chest: 0, roll: 0, bob: 0, pace: 0, shift: 0, turn: 0, look: 0, tip: 0, rest: 0 }; this.goal = { ...this.now }; this.next = 1; this.flick = 2; this.feet = { left: { r: V(), safe: V(), h: 0, slope: 0, twist: 0, roll: 0, toes: 0 }, right: { r: V(), safe: V(), h: 0, slope: 0, twist: 0, roll: 0, toes: 0 } };
   }
   /** Ground height under a boot, or null. The game sets `solid`; anything with floor(x, y, z, up, down, wide) will do. */
@@ -110,14 +109,10 @@ export class Living {
     const go = v > .3 ? Math.atan2(this.vel.x, this.vel.z) : this.face, fx = Math.sin(go), fz = Math.cos(go);
     if (on && this.tick === 0) this.look(go, v);
     if (on && this.tick === 1) { // walls beside her shoulders, from just behind to half a step ahead
-      let l = 9, r = 9; const y = p.y; o.gather(p, this.face, [-.64, .64], [y + .95, y + 1.45], [-.15, .2 + v * .18], q => { for (const c of q) { if (c.x > .12) l = Math.min(l, c.x); if (c.x < -.12) r = Math.min(r, -c.x); } }); this.tight = Math.min(l, r) < .6 && l + r < 1.15; const near = x => clamp((L.wall.near - x) / .16, 0, 1); this.wallL = near(l); this.wallR = near(r);
-      // A free left hand: the gun hangs in her right while the other trails along the wall.
-      const t = this.palm, slow = !this.tight && v < L.touch.pace && s.aim < .05 && !(s.reload >= 0) && !s.emote && !s.dodge && s.crouch < .3; let hit = null;
-      if (slow && l < L.touch.to + .05) { const c = Math.cos(this.face), n = Math.sin(this.face), lead = .13; hit = o.ray(V(p.x + n * lead, p.y + L.touch.high, p.z + c * lead), V(c, 0, -n), L.touch.to); if (hit && (hit.distance < L.touch.from || Math.abs(hit.face.normal.y) > .35)) hit = null; }
-      if (hit) { t.n.copy(hit.face.normal).setY(0).normalize(); if (t.n.dot(V(Math.cos(this.face), 0, -Math.sin(this.face))) > 0) t.n.negate(); t.out = hit.distance; } t.hit = !!hit;
+      let l = 9, r = 9; const y = p.y; o.gather(p, this.face, [-.5, .5], [y + .95, y + 1.45], [-.15, .2 + v * .18], q => { for (const c of q) { if (c.x > .12) l = Math.min(l, c.x); if (c.x < -.12) r = Math.min(r, -c.x); } }); const near = x => clamp((L.wall.near - x) / .16, 0, 1); this.wallL = near(l); this.wallR = near(r);
     }
     if (on && this.tick === 2) { const a = o.floor(p.x + fx * .35, p.y, p.z + fz * .35, .42, .5, 0), b = o.floor(p.x - fx * .35, p.y, p.z - fz * .35, .42, .5, 0); this.steep = a === null || b === null ? 0 : (a - b) / .7; }
-    if (on) this.grade = ease(this.grade, (this.steep || 0) * Math.min(1, v / .8), 5, dt); { const t = this.palm; t.t = on && t.hit ? t.t + dt : 0; t.w = ease(t.w, t.t > L.touch.wait ? 1 : 0, L.touch.speed, dt); if (!on) t.hit = false; }
+    if (on) this.grade = ease(this.grade, (this.steep || 0) * Math.min(1, v / .8), 5, dt);
     const w = s.emote || s.dodge ? 0 : 1; this.duckBy = Math.max(0, this.duck.to(this.need * w, dt)); this.sideBy = this.tip.to(this.lean * w, dt); this.squeeze = this.away.to((this.wallR - this.wallL) * w, dt);
     // Something worth a glance, or the way round the next corner.
     let yaw = this.turnV * L.look.turn, pitch = 0; if (this.interest && w) { const d = this.interest.clone().sub(p); d.y -= 1.5; const a = wrap(Math.atan2(d.x, d.z) - this.face); if (Math.abs(a) < 1.9 && d.length() > .5) { yaw = a; pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); } }
@@ -146,12 +141,6 @@ export class Living {
     const bend = Math.min(L.duck.bend * RAD, D * 3.7 * (1 - L.duck.knees)) * f, share = { spine: .42, chest: .34, neck: .14, head: -.30 }; this.bow = bend;
     for (const j in share) b.turn(n[j], eu(bend * share[j], 0, 0)); n.hips.position.y -= clamp(crown() - c0 + D, 0, L.duck.most); n.hips.position.z -= bend * .16; n.hips.updateWorldMatrix(false, true);
   }
-  /** Her left hand on the wall beside her: where, which way, and how much. */
-  hand() {
-    const t = this.palm, k = t.w * this.amount; if (k < .01 || !t.out) return null; const p = this.b.root.position, c = Math.cos(this.face), s = Math.sin(this.face), lead = .13, T = LIVING.touch, sway = Math.sin(this.b.phase * Math.PI * 2) * .012;
-    const fwd = V(t.n.z, 0, -t.n.x); if (fwd.dot(V(s, 0, c)) < 0) fwd.negate(); const into = t.n.clone().negate(), fingers = fwd.multiplyScalar(.80).addScaledVector(UP, .42).addScaledVector(into, .30).normalize(), x = into.clone().addScaledVector(fingers, -into.dot(fingers)).normalize().negate(), y = fingers.clone().negate(), z = V().crossVectors(x, y);
-    t.p.set(p.x + s * lead + c * t.out, p.y + T.high + sway, p.z + c * lead - s * t.out).addScaledVector(fingers, -.155).addScaledVector(t.n, .010); t.q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); return { p: t.p, q: t.q, w: smooth(k, 0, 1) };
-  }
   /** A boot has just touched down: the other one draws where its next step goes. */
   land(k, v, stance) {
     if (!this.amount) return; const o = this.feet[k === 'left' ? 'right' : 'left'], S = LIVING.step, g = this.goal, go = clamp(v / 1.4, 0, 1), sign = k === 'left' ? 1 : -1; if (v < .3) { o.r.set(0, 0, 0); return; }
@@ -159,11 +148,11 @@ export class Living {
     o.r.set(this.any(S.side) + clamp(this.into * stance * stance / 8, -.09, .09), 0, this.any(S.along) * Math.min(1, v / 3)); o.toes = this.any(S.toes) * RAD;
     Object.assign(g, { hips: (this.any(.8) + sign * .2) * S.hips * go, chest: this.any(S.chest) * go, roll: this.any(1.1) * go, bob: this.any(S.bob) * go, pace: this.any(S.pace) });
   }
-  /** Picks the spot for the next step while the boot is still in the air: where the whole sole fits, so a little shorter or longer on stairs. */
+  /** Picks the spot for the next step while the boot is still in the air: where neither heel nor toes end up inside a stair, so a little shorter or longer. */
   plan(k, touch, left) {
-    const f = this.feet[k]; f.left = left; if (!this.solid || !this.amount) { f.safe.set(0, 0, 0); f.goal = null; return; } if (left > .34 || (f.tick = (f.tick || 0) + 1) % 2) return;
+    const f = this.feet[k]; f.left = left; if (!this.solid || !this.amount) { f.safe.set(0, 0, 0); f.goal = null; return; } if (left > .4 || (f.tick = (f.tick || 0) + 1) % 2) return;
     const p = this.b.root.position, c = Math.cos(this.face), s = Math.sin(this.face), q = touch.p.clone().add(f.r), x = p.x + q.x * c + q.z * s + this.vel.x * left, z = p.z - q.x * s + q.z * c + this.vel.z * left, h = d => this.solid.floor(x + s * d, p.y, z + c * d, .42, .6, 0); let best = null;
-    for (const d of LIVING.foot.seek) { const m = h(d), a = h(d - .15), b = h(d + .10); if (m === null || a === null || b === null) continue; best ??= [0, m]; const u = (m - a) / .15, w = (b - m) / .10; if (Math.abs(u) < .6 && Math.abs(w) < .6 && Math.abs(u - w) < .35) { best = [d, m]; break; } }
+    for (const d of LIVING.foot.seek) { const m = h(d), a = h(d - .18), b = h(d + .10); if (m === null || a === null || b === null) continue; best ??= [0, m]; const u = (m - a) / .18, w = (b - m) / .10; if (Math.abs(u) < .6 && Math.abs(w) < .6 && Math.abs(u - w) < .35 || a - m < .03 && b - m < .03) { /* level or an even slope; or at least nothing higher under heel or toes, which may hang over an edge */ best = [d, m]; break; } }
     f.safe.set(0, 0, best ? best[0] : 0); f.goal = best ? best[1] : null;
   }
   /** Lifts the gun off a thigh that comes up high, on a slope or in a deep step. */

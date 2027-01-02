@@ -9,7 +9,7 @@ pub fn clips() -> Vec<Clip> {
         Clip { name: "idle", seconds: 6.0, speed: 0.0, turns: true, heading: 0.0 }
         Clip { name: "walk", seconds: 1.0, speed: 1.45, turns: true, heading: 0.0 }
         Clip { name: "walk_video", seconds: 1.2, speed: 0.91, turns: true, heading: 0.0 }
-        Clip { name: "run", seconds: 0.6333333, speed: 5.0, turns: true, heading: 0.0 }
+        Clip { name: "run", seconds: 0.78, speed: 3.53, turns: true, heading: 0.0 }
         Clip { name: "walk_back", seconds: 0.9, speed: 1.05, turns: true, heading: 180.0 }
         Clip { name: "strafe_left", seconds: 0.8, speed: 1.4, turns: true, heading: 90.0 }
         Clip { name: "strafe_right", seconds: 0.8, speed: 1.4, turns: true, heading: -90.0 }
@@ -160,13 +160,14 @@ priv fn shoulder_row(phase: f32) -> [f32; 2] {
     let a = WALK_GRACE_SHOULDER[i % 32]; let b = WALK_GRACE_SHOULDER[(i + 1) % 32]
     [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
 }
+/// The run of Patrick's approved video: her legs and her height are measured, her chest turns hard against her hips and takes the gun along.
 priv fn running(u: f32) -> Act {
     let hold = carried(act("ready"))
-    let p = stride(RUN_GAIT, u, 15.0, 0.022, 0.0)
+    let p = stride(RUN_VIDEO_GAIT, u, 9.0, 0.0, 0.0)
     let bob = wave(u * 2.0 + 0.10); let side = wave(u + 0.25)
     loose(mut p, u, 7.0, 3.4)
     flop(mut p, 20.0 + 8.0 * wave(u * 2.0 - 0.05), 3.0 * side, -3.0 * side)
-    shoulder_arms(move p, hold, p3(0.008 * side, 0.030 + 0.010 * bob, 0.030), tilt(3.0 * side - 4.0, 2.5 * bob - 8.0, -20.0 + 3.0 * side))
+    shoulder_arms(move p, hold, p3(0.006 * side, 0.030 + 0.010 * bob, 0.030), tilt(2.0 * side - 4.0, 2.5 * bob - 8.0, -14.0 + 2.0 * side))
 }
 /// A stepping gait in any direction. Angles in degrees, lengths in metres, travel per cycle; land and leave are the foot's
 /// tilt as it touches down and lifts off, face is where hips and feet point while the chest stays ahead.

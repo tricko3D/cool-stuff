@@ -5,18 +5,18 @@ Her clips (walk, run, idle, aim) give the style. `src/living.js` adds what depen
 1. `begin`: measures her speed, turning and acceleration, then looks around (`sense`). Ceiling, walls and slope take turns, one per frame.
 2. Clips play. `hips` bends hips, back and head: lean, landing, wall tip, duck.
 3. Boots: each is put on the ground with two-bone leg IK. `plan` picks the next spot while the boot is in the air.
-4. Gun and hands follow the chest. `clear` lifts the gun off a high thigh, `hand` puts her left hand on a wall.
+4. Gun and hands follow the chest. `clear` lifts the gun off a high thigh.
 5. `finish`: ears, jacket and hood swing behind.
 
 | Feature | How | Tune in `LIVING` |
 |---|---|---|
 | Planted boots | The ball of the foot stays where it landed, and so does its direction. If the hip gets too far away the heel lifts, then the boot lets go. | `foot.heel`, `foot.twist` |
 | Slopes | Three extra rays at landing give the tilt along and across the boot. | `foot.slope` |
-| Stairs | The landing spot moves up to 16 cm until heel, ball and toes are on one tread. | `foot.seek`, `foot.rise` |
+| Stairs | The landing spot moves up to 16 cm until neither heel nor toes would cut into a stair. | `foot.seek`, `foot.rise` |
 | Hips | Follow the lower boot. At a run, only the boot that carries her counts. | `foot.low`, `foot.follow` |
 | Ducking | Every surface in a 34 cm wide corridor ahead is cut into slices, and the lowest point above the ground counts. Below 1.28 m it is a wall. Ears fold first, then the helmet comes down by what is missing. | `duck` |
 | Side lean | If only one side of the corridor is blocked, she leans the other way. | `wall.side` |
-| Walls | Shoulders tip and turn away. The left hand touches a wall on her left while she walks with the gun down. | `wall`, `touch` |
+| Walls | Shoulders tip and turn away. Both hands stay on the gun. | `wall` |
 | Looking | The head follows `living.interest` (a world position or null), or leads into a turn. | `look` |
 | Weight | Springs for start, stop, turn and landing. | `lean`, `drop` |
 | Variation | Every step draws small differences; standing, they wander. | `step`, `rest` |
@@ -25,6 +25,6 @@ In the air, in a dodge and in the cute moves the ground and ceiling parts fade o
 
 **Connect it to a world:** set `body.living.solid` to a `Solid` (src/collide.js). It needs `floor`, `ray` and `gather`. Solid kinds are listed in `HARD`; leaves and blossoms are not among them, so she walks through those.
 
-**Add something:** read the world in `sense`, keep a spring for it, and use the spring in `hips` or `hand`.
+**Add something:** read the world in `sense`, keep a spring for it, and use the spring in `hips`.
 
 **Checks:** `checks/aware.cjs` (stairs and paving), `checks/jit2.cjs` (boot sliding and hands), `checks/aim.cjs`.
