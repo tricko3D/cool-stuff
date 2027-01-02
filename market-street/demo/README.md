@@ -55,6 +55,6 @@ Five levels, one cat each. Pop the drone that carries the cat, catch the cat bef
 |---|---|
 | `cat-rescue/src/rescue.js` | levels, points, health, and what the cat is doing; the numbers to tune are at the top |
 | `cat-rescue/src/cats.js`, `drones.js`, `cafe.js` | the cats, the bunny, bee and bear drones, the café |
-| `cat-rescue/src/bullets.js`, `panel.js` | the bullets on the street and in her pockets; the cat-eared light panel on the right (500 dots for 100 health) |
+| `cat-rescue/src/bullets.js`, `panel.js` | the bullets on the street and in her pockets; the terminal hologram in the screen's corners (500 dots for 100 health) |
 | `cat-rescue/src/nav.js` | where cats and drones can go on the street |
 | `cat-rescue/checks` | automatic players (`bot.cjs`), single rules (`rules.cjs`), pictures (`views.cjs`), the built page with real input (`live.cjs`) |
