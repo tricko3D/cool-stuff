@@ -1,0 +1,577 @@
+/// Head, torso, legs and boots. Numbers are sheet-02 pixels: re-measure here if larger sheets arrive.
+namespace bloodshot.pix6
+
+// ---------------------------------------------------------------- head
+/// Inset by 8 and grown back in `visor_hole`, which rounds every corner.
+priv const VISOR: [f32; 28] = [250.0, 200.0, 259.0, 212.0, 305.0, 212.0, 314.0, 200.0, 331.0, 194.0, 348.0, 204.0, 354.0, 240.0
+    350.0, 280.0, 334.0, 306.0, 304.0, 321.0, 260.0, 321.0, 230.0, 306.0, 214.0, 280.0, 210.0, 240.0]
+priv const VISOR_S: [f32; 18] = [60.0, 170.0, 122.0, 170.0, 143.0, 196.0, 153.0, 222.0, 156.0, 250.0, 153.0, 280.0, 144.0, 308.0, 133.0, 345.0, 60.0, 345.0]
+priv const VISOR_L: [f32; 4] = [220.0, 206.0, 234.0, 190.0]
+priv const BROW: [f32; 12] = [246.0, 170.0, 318.0, 170.0, 322.0, 186.0, 309.0, 203.0, 255.0, 203.0, 242.0, 186.0]
+priv const CHIN: [f32; 12] = [262.0, 326.0, 302.0, 326.0, 310.0, 336.0, 306.0, 352.0, 258.0, 352.0, 254.0, 336.0]
+priv const HEAD_TOP_LINE: [f32; 6] = [314.0, 172.0, 320.0, 150.0, 314.0, 132.0]
+priv const HEAD_SIDE_LINE: [f32; 12] = [172.0, 130.0, 186.0, 165.0, 214.0, 180.0, 246.0, 186.0, 262.0, 205.0, 268.0, 215.0]
+priv const HEAD_BAND: [f32; 12] = [215.0, 212.0, 250.0, 202.0, 310.0, 184.0, 312.0, 205.0, 256.0, 224.0, 215.0, 234.0]
+priv const NAPE: [f32; 8] = [236.0, 318.0, 258.0, 254.0, 306.0, 254.0, 328.0, 318.0]
+priv const CHEEK: [f32; 8] = [180.0, 292.0, 196.0, 286.0, 198.0, 300.0, 184.0, 306.0]
+priv const FIN: [f32; 16] = [194.0, 142.0, 203.0, 110.0, 264.0, 42.0, 284.0, 24.0, 298.0, 34.0, 291.0, 64.0, 246.0, 150.0, 216.0, 158.0]
+priv const FIN_TIP: [f32; 8] = [279.0, 14.0, 312.0, 18.0, 302.0, 84.0, 285.0, 74.0]
+priv const FIN_LINE: [f32; 8] = [213.0, 146.0, 222.0, 118.0, 268.0, 62.0, 278.0, 36.0]
+
+priv fn skull(x: f32, y: f32, z: f32) -> f32 {
+    // The jaw leans forward of the crown.
+    let lean = 0.12 * hi(y - 228.0, 0.0)
+    ellipsoid(x - 282.0, y - 228.0, z - 203.0 + lean, 80.0, if y < 228.0 { 91.0 } else { 119.0 }, if z < 203.0 - lean { 97.0 } else { 94.0 })
+}
+priv fn visor_hole(x: f32, y: f32, z: f32) -> f32 { both(poly(VISOR, x, y) - 8.0, poly(VISOR_S, z, y) - 2.0, 6.0) }
+
+priv fn helmet(x: f32, y: f32, z: f32) -> f32 {
+    let m = fold(x)
+    let s = skull(x, y, z)
+    let hole = visor_hole(x, y, z)
+    let rim = both(s - 2.8, hi(hole - 9.0, -hole), 2.2)
+    let d = lo(both(s, -hole, 2.0), rim)
+    if z < 190.0 { d = hi(d, lo(-(poly(BROW, x, y) - 0.8), s + 6.0)) }
+    d = both(d, -ellipsoid(x - 282.0, y - 345.0, z - 226.0, 46.0, 52.0, 52.0), 3.0)
+    if z > 203.0 { d = pocket(d, poly(NAPE, x, y), 7.0) }
+    d = pocket(d, hi(poly(HEAD_BAND, z, y), 203.0 - z), 3.0)
+    if y < 175.0 { d = groove(d, line(HEAD_TOP_LINE, m, y), 1.2, 2.2) }
+    if fabs(x - 282.0) > 30.0 { d = groove(d, line(HEAD_SIDE_LINE, z, y), 1.2, 2.2) }
+    if z > 203.0 && y < 250.0 { d = groove(d, fabs(m - 312.0), 1.1, 2.0) }
+    if m > 320.0 { d = pocket(d, poly(CHEEK, z, y), 2.5) }
+    if z > 203.0 && y > 236.0 { d = groove(d, line([330.0, 236.0, 322.0, 262.0, 334.0, 300.0], m, y), 0.9, 1.6) }
+    if z > 203.0 && y < 190.0 { d = pocket(d, line([292.0, 158.0, 292.0, 174.0], m, y) - 1.9, 2.2) }
+    d
+}
+priv fn visor(x: f32, y: f32, z: f32) -> f32 { both(skull(x, y, z) + 1.5, visor_hole(x, y, z) - 0.8, 0.5) }
+/// Black gasket behind the glass, so the gap around it never shows the pink shell.
+priv fn visor_seal(x: f32, y: f32, z: f32) -> f32 { both(skull(x, y, z) + 3.6, visor_hole(x, y, z) - 1.2, 1.0) }
+priv fn brow_plate(x: f32, y: f32, z: f32) -> f32 { both(both(skull(x, y, z) - 3.4, poly(BROW, x, y), 2.5), z - 190.0, 1.0) }
+priv fn chin_plate(x: f32, y: f32, z: f32) -> f32 {
+    both(both(skull(x, y, z) - 4.0, poly(CHIN, x, y), 2.5), z - 185.0, 2.0)
+}
+/// The face on her display: two drops, cut as display pixels on the glass.
+priv fn eyes(x: f32, y: f32, z: f32) -> f32 {
+    let m = fold(x) - EYE_X; let v = y - EYE_Y
+    // Every cell is on or off as a whole, which gives the drops their stairs.
+    let i = std.f32.floor(m / PIXEL); let j = std.f32.floor(v / PIXEL)
+    let shape = drop((i + 0.5) * PIXEL, (j + 0.5) * PIXEL, 16.4, 33.5)
+    both(hi(skull(x, y, z) + 0.7, -(skull(x, y, z) + 4.0)), hi(lo(hi(shape, -1.0), 1.0), z - 180.0), 0.1)
+}
+priv const EYE_X: f32 = 314.0
+priv const EYE_Y: f32 = 264.0
+priv const PIXEL: f32 = 2.4
+priv fn head_band(x: f32, y: f32, z: f32) -> f32 {
+    both(hi(skull(x, y, z) - 3.0, -(skull(x, y, z) + 6.0)), hi(poly(HEAD_BAND, z, y) + 0.8, 206.0 - z), 2.0)
+}
+priv fn nape(x: f32, y: f32, z: f32) -> f32 {
+    let d = both(hi(skull(x, y, z) + 1.5, -(skull(x, y, z) + 12.0)), hi(poly(NAPE, x, y) + 1.2, 205.0 - z), 2.0)
+    d = groove(d, line([262.0, 320.0, 272.0, 275.0, 292.0, 275.0, 302.0, 320.0], x, y), 1.2, 2.0)
+    lo(d, ball(fold(x) - 314.0, y - 290.0, z - 268.0, 4.0))
+}
+priv fn ear_ring(x: f32, y: f32, z: f32) -> f32 {
+    let r = std.f32.hypot(y - 250.0, z - 218.0)
+    let d = both(r - 42.0 + 0.25 * hi(x - 352.0, 0.0), hi(336.0 - x, x - 373.0), 5.0)
+    d = groove(d, fabs(r - 33.0), 1.2, 2.0)
+    both(d, -hi(r - 28.0, 363.0 - x), 1.5)
+}
+priv fn ear_disc(x: f32, y: f32, z: f32) -> f32 {
+    let r = std.f32.hypot(y - 250.0, z - 218.0)
+    let bar = fabs((y - 250.0) * 0.76 + (z - 218.0) * 0.65) - 5.5
+    both(both(r - 24.5, hi(360.0 - x, x - 368.0), 2.0), -hi(bar, 363.0 - x), 1.0)
+}
+priv fn ear_core(x: f32, y: f32, z: f32) -> f32 { drum(x, y - 250.0, z - 218.0, 27.6, 355.0, 364.6, 1.0) }
+
+/// Whip antenna on her left ear.
+priv fn whip(x: f32, y: f32, z: f32) -> f32 {
+    let p = bloodshot.v3(x, y, z)
+    let a = bloodshot.v3(366.0, 226.0, 244.0); let b = bloodshot.v3(384.0, 158.0, 318.0)
+    let boot = tube(p, a, a.lerp(b, 0.16), 5.0, 3.6, 1.0)
+    let t = p.sub(a).dot(b.sub(a)) / b.sub(a).length()
+    boot = groove(boot, fabs(t - 6.0), 0.7, 1.0)
+    lo(lo(boot, tube(p, a, b, 1.7, 1.2, 0.3)), ball(x - b.x, y - b.y, z - b.z, 3.4))
+}
+priv fn fin_mid(y: f32) -> f32 { mix(381.0, 355.0, (y - 25.0) / 125.0) }
+priv fn fin_base(x: f32, y: f32, z: f32) -> f32 {
+    let outline = poly(FIN, z, y)
+    let half = mix(9.0, 13.5, lo(hi((y - 25.0) / 110.0, 0.0), 1.0))
+    // Knife bevel: the blade thins toward its outline.
+    let side = fabs(x - fin_mid(y)) - lo(half, 3.0 + hi(-outline, 0.0) * 0.9)
+    both(outline, side, 2.0)
+}
+priv fn fin(x: f32, y: f32, z: f32) -> f32 {
+    let d = both(fin_base(x, y, z), 0.8 - poly(FIN_TIP, z, y), 0.8)
+    d = groove(d, line(FIN_LINE, z, y), 1.1, 1.8)
+    for i in 0..3 {
+        let k = i.to_f32() * 9.0
+        d = pocket(d, line([236.0 + k * 0.62, 118.0 - k, 246.0 + k * 0.62, 125.0 - k], z, y) - 1.7, 2.0)
+    }
+    d = both(d, -hi(poly([268.0, 124.0, 258.0, 112.0, 276.0, 76.0, 290.0, 84.0], z, y), 1.6 - fabs(x - fin_mid(y))), 1.0)
+    both(d, -hi(ball(0.0, y - 148.0, z - 205.0, 15.0), 6.0 - fabs(x - fin_mid(y))), 1.0)
+}
+priv fn fin_tip(x: f32, y: f32, z: f32) -> f32 { both(fin_base(x, y, z), poly(FIN_TIP, z, y) + 0.8, 0.8) }
+/// The stub on the helmet that carries the ear: it ends in the ball the ear swings on.
+priv fn fin_hinge(x: f32, y: f32, z: f32) -> f32 {
+    let p = bloodshot.v3(x, y, z)
+    let stub = tube(p, bloodshot.v3(345.0, 170.0, 203.5), bloodshot.v3(350.0, 150.0, 207.0), 9.0, 7.4, 2.0)
+    lo(stub, p.sub(bloodshot.v3(350.0, 149.0, 207.0)).length() - 8.2)
+}
+/// The pin and spar inside the ear, which move with it.
+priv fn fin_arm(x: f32, y: f32, z: f32) -> f32 {
+    let p = bloodshot.v3(x, y, z)
+    let spar = tube(p, bloodshot.v3(351.0, 145.0, 208.0), bloodshot.v3(357.0, 120.0, 218.0), 6.8, 5.0, 2.0)
+    let pin = drum(x, y - 149.0, z - 207.0, 9.0, 341.0, 362.0, 2.0)
+    groove(lo(spar, pin), fabs(std.f32.hypot(y - 149.0, z - 207.0) - 5.5), 0.9, 1.5)
+}
+priv fn fin_shoe(x: f32, y: f32, z: f32) -> f32 {
+    let wedge = poly([164.0, 180.0, 186.0, 156.0, 202.0, 160.0, 206.0, 172.0, 184.0, 186.0], z, y)
+    both(both(skull(x, y, z) - 7.0, wedge, 3.0), 318.0 - x, 3.0)
+}
+
+// ---------------------------------------------------------------- neck
+priv const NECK: [f32; 28] = [285.0, 252.0, 312.0, 200.0, 262.0, 230.0, 2.2, 340.0, 249.0, 315.0, 190.0, 262.0, 228.0, 2.2
+    375.0, 244.0, 320.0, 182.0, 266.0, 226.0, 2.2, 412.0, 230.0, 334.0, 168.0, 276.0, 225.0, 2.2]
+priv fn neck(x: f32, y: f32, z: f32) -> f32 {
+    let d = slab(loft(NECK, x, y, z) + 3.0, y, 292.0, 412.0, 2.0)
+    let row = (y - 292.0) / 13.0 - 0.9 * bump((x - 282.0) / 26.0)
+    let f = row - std.f32.floor(row)
+    d = groove(d, fabs(f - 0.5) * 13.0, 1.2, 2.6)
+    let m = fold(x)
+    if z > 232.0 { d = groove(d, fabs(m - 300.0), 1.1, 2.2) }
+    let p = bloodshot.v3(m, y, z)
+    d = lo(d, tube(p, bloodshot.v3(306.0, 316.0, 196.0), bloodshot.v3(293.0, 404.0, 170.0), 6.5, 7.5, 3.0))
+    lo(d, tube(p, bloodshot.v3(312.0, 322.0, 222.0), bloodshot.v3(318.0, 404.0, 196.0), 6.0, 7.0, 3.0))
+}
+
+// ---------------------------------------------------------------- torso
+priv const CHEST: [f32; 63] = [366.0, 206.0, 358.0, 168.0, 284.0, 225.0, 2.6
+    400.0, 193.0, 371.0, 142.0, 287.0, 225.0, 2.6
+    437.0, 186.0, 378.0, 121.0, 288.0, 222.0, 2.5
+    462.0, 181.0, 383.0, 105.0, 291.0, 218.0, 2.4
+    481.0, 179.0, 385.0, 100.0, 291.0, 215.0, 2.3
+    502.0, 182.0, 382.0, 104.0, 288.0, 215.0, 2.3
+    520.0, 188.0, 376.0, 118.0, 284.0, 212.0, 2.4
+    545.0, 196.0, 368.0, 126.2, 274.0, 208.0, 2.4
+    585.0, 207.0, 357.0, 136.0, 250.0, 200.0, 2.4]
+priv const CHEST_HEM: [f32; 20] = [270.0, 330.0, 400.0, 330.0, 400.0, 540.0, 374.0, 562.0, 354.0, 579.0, 340.0, 578.0, 328.0, 562.0, 316.0, 549.0, 270.0, 547.0, 260.0, 440.0]
+priv const COLLAR: [f32; 20] = [222.0, 384.0, 248.0, 400.0, 316.0, 400.0, 342.0, 384.0, 344.0, 406.0, 314.0, 414.0, 302.0, 434.0, 262.0, 434.0, 250.0, 414.0, 220.0, 406.0]
+priv const STERNUM: [f32; 16] = [232.0, 548.0, 252.0, 522.0, 312.0, 522.0, 332.0, 548.0, 324.0, 560.0, 312.0, 552.0, 252.0, 552.0, 240.0, 560.0]
+priv const CORE: [f32; 12] = [254.0, 554.0, 310.0, 554.0, 308.0, 570.0, 299.0, 579.0, 265.0, 579.0, 256.0, 570.0]
+priv const SCAPULA: [f32; 14] = [318.0, 424.0, 346.0, 406.0, 366.0, 428.0, 372.0, 480.0, 350.0, 510.0, 332.0, 498.0, 318.0, 460.0]
+priv const CHEST_SIDE: [f32; 10] = [300.0, 440.0, 338.0, 430.0, 350.0, 470.0, 344.0, 520.0, 352.0, 575.0]
+
+priv fn chest_form(x: f32, y: f32, z: f32) -> f32 {
+    let d = loft(CHEST, x, y, z)
+    if z < 180.0 { d = d + 5.0 * bump((x - 282.0) / 26.0) * bump((y - 474.0) / 46.0) }
+    d
+}
+priv fn chest(x: f32, y: f32, z: f32) -> f32 {
+    let m = fold(x)
+    let form = chest_form(x, y, z)
+    let d = both(form, poly(CHEST_HEM, m, y), 3.0)
+    // The shoulder line dips at her throat and rises to a low collar behind the neck.
+    let brim = 374.0 + 0.16 * (m - 340.0) + 13.0 * ramp((186.0 - z) / 40.0) - 4.0 * bump((m - 282.0) / 60.0) * ramp((z - 230.0) / 20.0)
+    d = both(d, brim - y, 6.0)
+    d = both(d, -(slab(loft(NECK, x, y, 225.0 + (z - 225.0) * (if z > 225.0 { 1.22 } else { 1.0 })) - 2.5, y, 300.0, 430.0, 1.0)), 3.0)
+    d = both(d, -ball(m - 404.0, y - 437.0, z - 230.0, 49.0), 4.0)
+    if z < 200.0 {
+        d = hi(d, lo(-(poly(COLLAR, x, y) - 0.8), form + 6.0))
+        d = hi(d, lo(-(poly(STERNUM, x, y) - 0.8), form + 6.0))
+        d = groove(d, line([346.0, 400.0, 352.0, 440.0, 344.0, 520.0, 350.0, 575.0], m, y), 1.1, 2.0)
+        d = pocket(d, ball(m - 352.0, y - 392.0, 0.0, 3.0), 2.0)
+        d = groove(d, line([346.0, 512.0, 330.0, 506.0, 300.0, 512.0, 282.0, 512.0], m, y), 0.9, 1.6)
+        d = groove(d, line([352.0, 440.0, 372.0, 452.0, 384.0, 448.0], m, y), 0.9, 1.6)
+    } else {
+        d = groove(d, line([318.0, 400.0, 314.0, 470.0, 324.0, 520.0, 320.0, 560.0], m, y), 1.1, 2.0)
+        d = groove(d, line([282.0, 412.0, 298.0, 412.0, 304.0, 396.0], m, y), 1.1, 2.0)
+        d = pocket(d, hi(fabs(x - 282.0) - 11.0, fabs(y - 487.0) - 1.8), 2.0)
+        let blade = poly(SCAPULA, m, y)
+        d = lo(d, both(form - 6.5, blade, 5.0))
+        d = pocket(d, line([344.0, 497.0, 356.0, 486.0], m, y) - 2.4, 2.5)
+        d = groove(d, line([330.0, 440.0, 344.0, 424.0, 356.0, 440.0, 360.0, 474.0, 346.0, 494.0], m, y), 0.8, 1.4)
+        d = groove(d, line([282.0, 540.0, 300.0, 540.0, 322.0, 552.0, 360.0, 548.0], m, y), 1.0, 1.8)
+    }
+    // Intake louvres under each arm.
+    if m > 340.0 {
+        for i in 0..3 {
+            let k = i.to_f32() * 11.0
+            d = pocket(d, line([212.0, 512.0 + k, 240.0, 505.0 + k], z, y) - 2.6, 4.0)
+        }
+    }
+    d
+}
+priv const BIB: [f32; 20] = [236.0, 406.0, 250.0, 417.0, 262.0, 437.0, 302.0, 437.0, 314.0, 417.0, 328.0, 406.0, 334.0, 480.0, 334.0, 590.0, 230.0, 590.0, 230.0, 480.0]
+/// The red chest plate between the jacket's two front edges.
+priv fn bib(x: f32, y: f32, z: f32) -> f32 {
+    let d = both(chest_form(x, y, z) - 1.3, poly(BIB, x, y), 1.2)
+    d = hi(hi(d, -(poly(STERNUM, x, y) - 0.9)), -(poly(CORE, x, y) - 0.9))
+    both(both(d, poly(CHEST_HEM, fold(x), y), 1.5), z - 190.0, 1.0)
+}
+/// Louvred service spine between her shoulder blades.
+priv fn spine(x: f32, y: f32, z: f32) -> f32 {
+    let form = chest_form(x, y, z)
+    let zone = poly([273.0, 432.0, 291.0, 432.0, 298.0, 442.0, 298.0, 522.0, 290.0, 534.0, 274.0, 534.0, 266.0, 522.0, 266.0, 442.0], x, y)
+    let d = both(both(form - 6.0, zone, 2.5), 230.0 - z, 1.0)
+    for i in 0..7 {
+        let v = 454.0 + 9.0 * i.to_f32()
+        d = pocket(d, hi(fabs(x - 282.0) - 9.5, fabs(y - v - 0.3 * (fabs(x - 282.0))) - 1.9), 3.5)
+    }
+    groove(d, fabs(poly([273.0, 436.0, 291.0, 436.0, 295.0, 444.0, 295.0, 446.0, 269.0, 446.0, 269.0, 444.0], x, y)), 0.5, 0.8)
+}
+priv fn collar(x: f32, y: f32, z: f32) -> f32 {
+    let d = both(both(chest_form(x, y, z) - 1.6, poly(COLLAR, x, y) + 0.4, 2.0), z - 200.0, 1.0)
+    d = both(d, -(slab(loft(NECK, x, y, z) - 2.5, y, 300.0, 430.0, 1.0)), 2.0)
+    groove(d, line([232.0, 402.0, 254.0, 409.0, 266.0, 426.0, 298.0, 426.0, 310.0, 409.0, 332.0, 402.0], x, y), 0.9, 1.6)
+}
+priv fn sternum(x: f32, y: f32, z: f32) -> f32 {
+    let d = both(both(chest_form(x, y, z) - 2.4, poly(STERNUM, x, y) + 0.4, 2.5), z - 180.0, 1.0)
+    pocket(d, hi(fabs(x - 282.0) - 12.0, fabs(y - 529.0) - 2.2), 2.0)
+}
+priv fn core_light(x: f32, y: f32, z: f32) -> f32 {
+    both(both(loft(CHEST, x, y, z) + 1.0, poly(CORE, x, y), 3.0), z - 170.0, 1.0)
+}
+
+priv const WAIST: [f32; 42] = [540.0, 208.0, 356.0, 140.0, 264.0, 205.0, 2.5, 580.0, 205.0, 359.0, 138.0, 247.0, 200.0, 2.5
+    612.0, 203.0, 361.0, 134.0, 243.0, 196.0, 2.5, 640.0, 196.0, 368.0, 131.0, 247.0, 195.0, 2.5
+    668.0, 192.0, 372.0, 132.0, 254.0, 196.0, 2.5, 705.0, 194.0, 370.0, 140.0, 260.0, 200.0, 2.5]
+priv fn waist(x: f32, y: f32, z: f32) -> f32 {
+    let m = fold(x)
+    let form = slab(loft(WAIST, x, y, z), y, 520.0, 705.0, 2.0)
+    let side = ramp((m - 312.0) / 8.0)
+    // Stacked plates: each one flares toward its lower edge and tucks under the next.
+    let chev = 9.0 * ramp((m - 300.0) / 14.0) - 7.0 * ramp((m - 322.0) / 40.0)
+    if z >= 200.0 {
+        let c = (m - 282.0) / 30.0
+        chev = 5.0 * (fabs(c - std.f32.floor(c) - 0.5) * 4.0 - 1.0)
+    }
+    let row = (y + chev - 592.0) / 35.0
+    let f = row - std.f32.floor(row)
+    let d = form - 2.6 * f * (1.0 - side * 0.5)
+    d = groove(d, lo(f, 1.0 - f) * 35.0, 1.5, 4.0)
+    if z < 200.0 { d = groove(d, fabs(m - 318.0 - 4.0 * f), 1.3, 3.5) }
+    else {
+        let odd = (std.f32.floor(row) * 0.5 - std.f32.floor(std.f32.floor(row) * 0.5)) * 2.0
+        let q = (m - 282.0) / 30.0 + 0.5 * odd
+        let g = q - std.f32.floor(q)
+        d = groove(d, lo(g, 1.0 - g) * 30.0, 1.3, 3.5)
+    }
+    d
+}
+
+// ---------------------------------------------------------------- pelvis
+priv const PELVIS: [f32; 56] = [626.0, 190.0, 374.0, 130.0, 262.0, 200.0, 2.6, 650.0, 177.0, 387.0, 123.0, 271.0, 200.0, 2.6
+    675.0, 169.0, 395.0, 117.0, 284.0, 202.0, 2.6, 700.0, 172.0, 392.0, 118.0, 291.0, 205.0, 2.6
+    730.0, 184.0, 380.0, 127.0, 295.0, 210.0, 2.4, 760.0, 202.0, 362.0, 142.0, 290.0, 215.0, 2.3
+    785.0, 236.0, 328.0, 162.0, 272.0, 215.0, 2.2, 800.0, 258.0, 306.0, 185.0, 248.0, 215.0, 2.0]
+priv const PELVIS_F: [f32; 30] = [250.0, 693.0, 316.0, 693.0, 330.0, 668.0, 352.0, 655.0, 382.0, 631.0, 391.0, 637.0, 400.0, 668.0, 392.0, 681.0
+    368.0, 692.0, 336.0, 713.0, 319.0, 745.0, 311.0, 776.0, 301.0, 788.0, 282.0, 790.0, 250.0, 790.0]
+priv const PELVIS_B: [f32; 32] = [250.0, 671.0, 306.0, 671.0, 318.0, 666.0, 342.0, 660.0, 372.0, 647.0, 386.0, 634.0, 394.0, 642.0, 402.0, 672.0, 392.0, 684.0
+    376.0, 694.0, 363.0, 716.0, 354.0, 748.0, 332.0, 774.0, 305.0, 790.0, 282.0, 792.0, 250.0, 792.0]
+priv const HIP_CHIP: [f32; 8] = [317.0, 694.0, 333.0, 667.0, 342.0, 673.0, 327.0, 700.0]
+priv fn pelvis_form(x: f32, y: f32, z: f32) -> f32 {
+    let d = loft(PELVIS, x, y, z)
+    if z > 220.0 { d = d + 6.0 * bump((x - 282.0) / 16.0) * ramp((y - 690.0) / 50.0) }
+    d
+}
+priv fn pelvis(x: f32, y: f32, z: f32) -> f32 {
+    let m = fold(x)
+    let form = pelvis_form(x, y, z)
+    let t = ramp((z - 188.0) / 34.0)
+    let zone = mix(poly(PELVIS_F, m, y), poly(PELVIS_B, m, y), t)
+    let d = both(form, zone, 4.0)
+    if z < 200.0 {
+        d = hi(d, lo(-(poly(HIP_CHIP, m, y) - 0.8), form + 5.0))
+        d = groove(d, line([282.0, 735.0, 305.0, 735.0, 312.0, 752.0, 303.0, 777.0], m, y), 1.1, 2.0)
+        d = groove(d, line([327.0, 700.0, 332.0, 716.0], m, y), 1.1, 2.0)
+        d = groove(d, line([348.0, 660.0, 356.0, 672.0, 392.0, 660.0], m, y), 0.9, 1.6)
+        d = pocket(d, line([274.0, 712.0, 290.0, 712.0], x, y) - 1.9, 2.2)
+        d = pocket(d, ball(m - 344.0, y - 688.0, 0.0, 3.0), 2.0)
+    } else {
+        d = groove(d, fabs(x - 282.0) + hi(0.0, 694.0 - y), 1.1, 2.5)
+        d = groove(d, line([308.0, 668.0, 300.0, 693.0, 282.0, 693.0], m, y), 1.1, 2.0)
+        d = groove(d, line([302.0, 690.0, 345.0, 676.0, 405.0, 682.0], m, y), 1.1, 2.0)
+        d = pocket(d, ball(m - 338.0, y - 686.0, 0.0, 3.2), 2.0)
+    }
+    d
+}
+priv fn hip_chip(x: f32, y: f32, z: f32) -> f32 {
+    both(both(pelvis_form(x, y, z) - 1.2, poly(HIP_CHIP, x, y) + 0.2, 2.0), z - 190.0, 1.0)
+}
+
+// ---------------------------------------------------------------- legs (her left, x > 282)
+priv fn hip_ball(x: f32, y: f32, z: f32) -> f32 {
+    let d = ellipsoid(x - 347.0, y - 738.0, z - 208.0, 61.0, 60.0, 64.0)
+    let s = ((x - 347.0) * 0.92 + (y - 738.0) * 0.38) / 15.0
+    let f = s - std.f32.floor(s)
+    groove(d, lo(f, 1.0 - f) * 15.0, 1.6, 3.5)
+}
+priv const THIGH: [f32; 63] = [686.0, 340.0, 412.0, 172.0, 246.0, 208.0, 2.3, 720.0, 318.0, 421.0, 147.0, 262.0, 206.0, 2.35
+    760.0, 303.0, 426.0, 135.0, 268.0, 204.0, 2.35, 800.0, 297.0, 427.0, 130.0, 269.0, 202.0, 2.35
+    850.0, 297.0, 424.0, 132.0, 266.0, 202.0, 2.35, 900.0, 302.0, 417.0, 140.0, 258.0, 201.0, 2.4
+    950.0, 310.0, 407.0, 150.0, 249.0, 201.0, 2.4, 975.0, 314.0, 401.0, 155.0, 245.0, 201.0, 2.4, 992.0, 317.0, 397.0, 159.0, 242.0, 201.0, 2.4]
+priv const THIGH_EDGE: [f32; 24] = [396.0, 683.0, 412.0, 684.0, 445.0, 740.0, 445.0, 1010.0, 286.0, 1010.0, 286.0, 806.0, 299.0, 800.0, 320.0, 794.0
+    344.0, 775.0, 366.0, 738.0, 381.0, 704.0, 388.0, 690.0]
+priv const KNEE_NOTCH: [f32; 8] = [326.0, 1012.0, 334.0, 961.0, 380.0, 961.0, 391.0, 1012.0]
+priv const KNEE_CHIP: [f32; 8] = [329.0, 960.0, 339.0, 937.0, 375.0, 937.0, 385.0, 960.0]
+priv fn thigh(x: f32, y: f32, z: f32) -> f32 {
+    let form = loft(THIGH, x, y, z)
+    let d = both(form, poly(THIGH_EDGE, x, y), 4.0)
+    d = both(d, y - 988.0, 3.0)
+    d = both(d, -(ellipsoid(x - 347.0, y - 738.0, z - 208.0, 61.0, 60.0, 64.0) - 2.0), 3.0)
+    d = both(d, -poly(KNEE_NOTCH, x, y), 2.5)
+    if z < 200.0 {
+        d = hi(d, lo(-(poly(KNEE_CHIP, x, y) - 0.8), form + 5.0))
+        d = groove(d, line([338.0, 782.0, 332.0, 850.0, 306.0, 884.0, 290.0, 890.0], x, y), 1.1, 2.0)
+        d = pocket(d, ball(x - 394.0, y - 972.0, 0.0, 2.6), 2.0)
+    } else {
+        d = groove(d, line([334.0, 790.0, 330.0, 846.0, 304.0, 884.0, 290.0, 890.0], x, y), 1.1, 2.0)
+    }
+    if x > 362.0 {
+        d = groove(d, line([272.0, 845.0, 243.0, 850.0, 240.0, 878.0, 214.0, 906.0, 209.0, 995.0], z, y), 1.1, 2.0)
+        d = pocket(d, std.f32.hypot(y - 722.0, z - 206.0) - 21.0, 5.0)
+        d = pocket(d, line([148.0, 752.0, 153.0, 758.0], z, y) - 2.4, 2.0)
+        d = groove(d, line([150.0, 790.0, 168.0, 776.0, 244.0, 776.0, 262.0, 790.0], z, y), 1.0, 1.8)
+        d = groove(d, line([146.0, 935.0, 176.0, 924.0, 211.0, 924.0], z, y), 1.0, 1.8)
+        d = pocket(d, line([236.0, 930.0, 228.0, 946.0], z, y) - 2.0, 2.2)
+    }
+    d
+}
+priv fn hip_cap(x: f32, y: f32, z: f32) -> f32 {
+    let r = std.f32.hypot(y - 722.0, z - 206.0)
+    let d = both(r - 20.0, hi(405.0 - x, loft(THIGH, x, y, z) + 0.5), 2.0)
+    d = groove(d, fabs(r - 15.0), 1.0, 1.8)
+    hi(d, lo(3.0 - fabs((y - 722.0) * 0.76 - (z - 206.0) * 0.65), lo(13.0 - r, loft(THIGH, x, y, z) + 3.5)))
+}
+/// Accessory rail on the outside of her left thigh.
+priv fn rail(x: f32, y: f32, z: f32) -> f32 {
+    let form = loft(THIGH, x, y, z)
+    let foot = both(hi(form - 3.5, -(form + 2.0)), hi(hi(fabs(z - 198.0) - 7.5, fabs(y - 850.0) - 50.0), 400.0 - x), 1.0)
+    let f = (y - 804.0) / 11.0
+    f = f - std.f32.floor(f)
+    let head = both(both(fabs(form - 5.5) - 2.6, hi(hi(fabs(z - 198.0) - 10.0, fabs(y - 850.0) - 48.0), 400.0 - x), 1.2), 2.6 - lo(f, 1.0 - f) * 11.0, 0.6)
+    lo(foot, head)
+}
+priv fn knee_chip(x: f32, y: f32, z: f32) -> f32 {
+    both(both(loft(THIGH, x, y, z) - 1.2, poly(KNEE_CHIP, x, y) + 0.2, 2.0), z - 190.0, 1.0)
+}
+
+/// half 0 is the hinge, 1 the yoke under the thigh, 2 the foot on top of the shin.
+priv fn knee_joint(x: f32, y: f32, z: f32, half: u8) -> f32 {
+    let dy = y - 1008.0; let dz = z - 219.0
+    let r = std.f32.hypot(dy, dz)
+    let core = drum(x, dy, dz, 33.0, 340.0, 380.0, 2.0)
+    let f = (x - 340.0) / 8.0
+    f = f - std.f32.floor(f)
+    core = groove(core, lo(f, 1.0 - f) * 8.0, 1.1, 2.2)
+    let yoke = brick(x - 360.0, y - 965.0, z - 208.0, 33.0, 30.0, 30.0, 6.0)
+    let foot = brick(x - 360.0, y - 1056.0, z - 220.0, 32.0, 20.0, 32.0, 6.0)
+    let cheek = both(r - 29.0, hi(326.0 - x, x - 394.0), 3.0)
+    let side = poly([176.0, 962.0, 222.0, 962.0, 244.0, 1000.0, 244.0, 1062.0, 182.0, 1062.0, 178.0, 1020.0], z, y)
+    let web = both(side, lo(hi(330.0 - x, x - 340.0), hi(380.0 - x, x - 390.0)), 2.0)
+    if half == 1u8 { return yoke }
+    if half == 2u8 { return foot }
+    lo(lo(core, cheek), web)
+}
+priv fn knee_disc(x: f32, y: f32, z: f32) -> f32 {
+    let r = std.f32.hypot(y - 1008.0, z - 219.0)
+    let d = both(r - 23.0, hi(318.0 - x, x - 402.0), 3.0)
+    d = groove(d, fabs(r - 15.0), 1.3, 2.0)
+    d
+}
+priv const CAP_F: [f32; 16] = [335.0, 983.0, 383.0, 983.0, 391.0, 1012.0, 381.0, 1050.0, 370.0, 1061.0, 346.0, 1061.0, 335.0, 1050.0, 326.0, 1012.0]
+priv const CAP_S: [f32; 14] = [160.0, 981.0, 183.0, 979.0, 183.0, 1030.0, 183.0, 1058.0, 172.0, 1063.0, 153.0, 1016.0, 154.0, 1006.0]
+priv fn kneecap(x: f32, y: f32, z: f32) -> f32 {
+    let d = both(poly(CAP_F, x, y), poly(CAP_S, z, y), 3.0)
+    // Two long facets down the front.
+    d = both(d, (fabs(x - 359.0) - 17.0) * 0.72 - (z - 156.0) * 0.69, 3.0)
+    groove(d, line([346.0, 984.0, 350.0, 992.0, 368.0, 992.0, 372.0, 984.0], x, y), 0.9, 1.5)
+}
+
+priv const SHIN: [f32; 56] = [1034.0, 331.0, 394.0, 182.0, 262.0, 222.0, 2.5
+    1062.0, 323.0, 404.0, 178.0, 273.0, 224.0, 2.4
+    1090.0, 321.0, 412.0, 180.0, 281.0, 228.0, 2.3
+    1115.0, 322.5, 414.5, 183.0, 282.0, 230.0, 2.3
+    1150.0, 330.1, 412.1, 188.0, 276.0, 230.0, 2.3
+    1195.0, 343.0, 405.0, 194.0, 267.0, 230.0, 2.3
+    1225.0, 348.5, 401.5, 198.0, 263.0, 230.0, 2.3
+    1260.0, 351.0, 400.0, 200.0, 262.0, 230.0, 2.3]
+priv const SHIN_NOTCH: [f32; 8] = [330.0, 1020.0, 339.0, 1063.0, 379.0, 1063.0, 391.0, 1020.0]
+priv const CALF_BACK: [f32; 32] = [300.0, 1030.0, 334.0, 1030.0, 340.0, 1054.0, 382.0, 1054.0, 390.0, 1030.0, 425.0, 1030.0, 425.0, 1124.0, 400.0, 1146.0
+    388.0, 1146.0, 380.0, 1136.0, 374.0, 1132.0, 350.0, 1132.0, 344.0, 1136.0, 336.0, 1146.0, 324.0, 1146.0, 305.0, 1124.0]
+priv const CALF_SIDE: [f32; 16] = [219.0, 1066.0, 248.0, 1056.0, 300.0, 1052.0, 300.0, 1120.0, 278.0, 1130.0, 254.0, 1166.0, 234.0, 1150.0, 216.0, 1108.0]
+priv const CALF_VENT: [f32; 10] = [231.0, 1082.0, 250.0, 1072.0, 254.0, 1112.0, 240.0, 1130.0, 226.0, 1116.0]
+priv const SHIN_CHIP: [f32; 8] = [331.0, 1064.0, 386.0, 1064.0, 377.0, 1088.0, 342.0, 1088.0]
+
+priv fn calf_zone(x_in: f32, y: f32, z: f32) -> f32 {
+    let x = x_in - 4.0
+    lo(hi(poly(CALF_BACK, x, y), 246.0 - z), hi(poly(CALF_SIDE, z, y), 20.0 - fabs(x - 365.0)))
+}
+priv fn shin_form(x: f32, y: f32, z: f32) -> f32 {
+    let d = slab(loft(SHIN, x, y, z), y, 1034.0, 1262.0, 3.0)
+    both(d, -poly(SHIN_NOTCH, x, y), 2.5)
+}
+priv fn shin(x_in: f32, y: f32, z: f32) -> f32 {
+    let form = shin_form(x_in, y, z)
+    let x = x_in - 4.0
+    let d = hi(form, lo(-(calf_zone(x_in, y, z) - 1.4), form + 5.0))
+    if z < 210.0 {
+        d = hi(d, lo(-(poly(SHIN_CHIP, x, y) - 0.8), form + 4.0))
+        d = pocket(d, line([386.0, 1124.0, 394.0, 1134.0], x, y) - 2.4, 2.0)
+        d = pocket(d, line([342.0, 1124.0, 334.0, 1134.0], x, y) - 2.4, 2.0)
+    } else {
+        for i in 0..3 {
+            let v = 1145.0 + 8.0 * i.to_f32()
+            d = pocket(d, hi(fabs(x - 361.0) - 12.0, fabs(y - v) - 2.0), 2.5)
+        }
+        d = groove(d, line([345.0, 1262.0, 350.0, 1222.0, 374.0, 1222.0, 379.0, 1262.0], x, y), 1.1, 2.0)
+    }
+    if z < 222.0 { d = groove(d, line([334.0, 1108.0, 346.0, 1118.0, 378.0, 1118.0, 390.0, 1108.0], x, y), 0.9, 1.6) }
+    if z < 222.0 { d = groove(d, line([350.0, 1222.0, 356.0, 1206.0, 370.0, 1206.0, 377.0, 1222.0], x, y), 0.9, 1.6) }
+    if fabs(x - 367.0) > 16.0 { d = groove(d, fabs(z - 232.0) + hi(0.0, 1168.0 - y), 1.0, 1.8) }
+    d
+}
+priv fn shin_chip(x: f32, y: f32, z: f32) -> f32 {
+    both(both(shin_form(x, y, z) - 1.2, poly(SHIN_CHIP, x, y) + 0.2, 2.0), z - 205.0, 1.0)
+}
+priv fn calf(x: f32, y: f32, z: f32) -> f32 {
+    let form = shin_form(x, y, z)
+    let d = both(both(form - 1.2, calf_zone(x, y, z), 3.0), -(form + 7.0), 0.5)
+    if x > 380.0 { d = hi(d, -hi(poly(CALF_VENT, z, y), -(form + 6.0))) }
+    if z > 250.0 { d = groove(d, line([346.0, 1066.0, 376.0, 1066.0], x, y), 1.0, 1.8) }
+    d
+}
+priv fn calf_slats(x: f32, y: f32, z: f32) -> f32 {
+    let form = shin_form(x, y, z)
+    let s = (y + 0.55 * (z - 240.0) - 1076.0) / 15.0
+    let f = s - std.f32.floor(s)
+    both(both(hi(form + 1.0, -(form + 5.0)), hi(poly(CALF_VENT, z, y) + 1.0, 385.0 - x), 1.0), fabs(f - 0.5) * 15.0 - 3.8, 1.0)
+}
+priv fn calf_bed(x: f32, y: f32, z: f32) -> f32 {
+    let form = shin_form(x, y, z)
+    both(hi(form + 4.5, -(form + 8.0)), hi(poly(CALF_VENT, z, y) - 1.0, 383.0 - x), 0.5)
+}
+
+// ---------------------------------------------------------------- boots (her left)
+priv const PLAN: [f32; 24] = [-30.0, 81.0, 0.0, 81.0, 26.0, 85.0, 43.0, 100.0, 51.0, 128.0, 49.0, 165.0, 43.0, 205.0, 44.0, 245.0, 37.0, 278.0, 20.0, 291.0, 0.0, 293.0, -30.0, 293.0]
+priv const SOLE: [f32; 16] = [80.0, 1364.0, 86.0, 1357.0, 180.0, 1360.0, 292.0, 1352.0, 297.0, 1360.0, 295.0, 1392.0, 150.0, 1392.0, 80.0, 1392.0]
+priv const UPPER: [f32; 22] = [89.0, 1364.0, 89.0, 1344.0, 98.0, 1333.0, 120.0, 1321.0, 152.0, 1308.0, 184.0, 1290.0, 206.0, 1284.0, 276.0, 1288.0, 285.0, 1316.0, 288.0, 1360.0, 180.0, 1366.0]
+priv const TOECAP: [f32; 12] = [70.0, 1370.0, 70.0, 1290.0, 118.0, 1290.0, 146.0, 1318.0, 160.0, 1342.0, 164.0, 1370.0]
+priv const HEEL: [f32; 16] = [174.0, 1370.0, 172.0, 1346.0, 190.0, 1346.0, 214.0, 1326.0, 236.0, 1318.0, 252.0, 1292.0, 310.0, 1288.0, 310.0, 1370.0]
+priv const STRAP: [f32; 8] = [150.0, 1320.0, 172.0, 1284.0, 213.0, 1317.0, 191.0, 1344.0]
+@inline priv fn boot_mid(z: f32) -> f32 { 375.0 + (205.0 - z) * 0.15 }
+
+priv fn boot_form(x: f32, y: f32, z: f32, grow: f32) -> f32 {
+    let m = fabs(x - boot_mid(z))
+    let plan = poly(PLAN, m + 0.20 * hi(1352.0 - y, 0.0), z) + 4.0
+    both(plan, poly(UPPER, z, y), 17.0) * 0.95 - grow
+}
+priv fn sole(x: f32, y: f32, z: f32) -> f32 {
+    let m = fabs(x - boot_mid(z))
+    let plan = poly(PLAN, m, z)
+    let d = both(plan, poly(SOLE, z, y), 6.0)
+    // Lugs around the rim, an arch under the middle, chevrons underneath.
+    let s = (z + 0.35 * m) / 32.0
+    let f = s - std.f32.floor(s)
+    d = both(d, -hi(1380.0 - y, fabs(f - 0.5) * 32.0 - 4.0), 1.5)
+    d = both(d, -hi(1384.0 - y, fabs(z - 205.0) - 20.0), 2.0)
+    groove(d, fabs(y - 1370.0), 1.0, 1.8)
+}
+priv fn boot_inner(x: f32, y: f32, z: f32) -> f32 {
+    let d = boot_form(x, y, z, -3.0)
+    let m = x - 374.0
+    let ank = slab(std.f32.hypot(m / 29.0, (z - 230.0) / 36.0) * 30.0 - 30.0, y, 1262.0, 1330.0, 2.0)
+    let f = (y - 1262.0) / 9.0
+    f = f - std.f32.floor(f)
+    lo(d, groove(ank, lo(f, 1.0 - f) * 9.0, 1.1, 2.0))
+}
+priv fn toecap(x: f32, y: f32, z: f32) -> f32 {
+    let d = both(boot_form(x, y, z, 0.5), poly(TOECAP, z, y), 3.0)
+    d = groove(d, line([126.0, 1300.0, 130.0, 1326.0, 112.0, 1350.0, 84.0, 1352.0], z, y), 1.0, 1.6)
+    both(d, -poly(SOLE, z, y), 1.0)
+}
+priv fn heel(x: f32, y: f32, z: f32) -> f32 {
+    let d = both(boot_form(x, y, z, 0.5), poly(HEEL, z, y), 3.0)
+    d = groove(d, line([180.0, 1352.0, 240.0, 1346.0, 300.0, 1342.0], z, y), 1.0, 1.6)
+    d = both(d, -(std.f32.hypot(y - 1303.0, z - 231.0) - 25.0), 2.0)
+    both(d, -poly(SOLE, z, y), 1.0)
+}
+/// Rubber pull loop at the back of the boot.
+priv fn pull_tab(x: f32, y: f32, z: f32) -> f32 {
+    let band = fabs(std.f32.hypot(hi(fabs(y - 1292.0) - 9.0, 0.0), z - 287.0) - 9.0) - 1.9
+    both(band, fabs(x - 363.0) - 7.0, 1.2)
+}
+priv fn strap(x: f32, y: f32, z: f32) -> f32 {
+    let d = both(boot_form(x, y, z, 4.5), poly(STRAP, z, y), 3.5)
+    both(d, -boot_form(x, y, z, -1.6), 1.4)
+}
+priv fn buckle(x: f32, y: f32, z: f32) -> f32 {
+    let u = (z - 190.0) * 0.79 + (y - 1324.0) * 0.61
+    let w = (y - 1324.0) * 0.79 - (z - 190.0) * 0.61
+    both(both(boot_form(x, y, z, 6.5), hi(fabs(u) - 9.0, fabs(w) - 8.0), 2.0), 385.0 - x, 1.0)
+}
+priv fn ankle_disc(x: f32, y: f32, z: f32) -> f32 {
+    let r = std.f32.hypot(y - 1303.0, z - 231.0)
+    let d = both(r - 21.0, hi(334.0 - x, x - 414.0), 3.0)
+    groove(d, fabs(r - 14.0), 1.3, 2.0)
+}
+priv const CUFF: [f32; 14] = [1230.0, 339.0, 412.0, 181.0, 280.0, 230.0, 2.7
+    1290.0, 340.0, 410.0, 184.0, 277.0, 230.0, 2.7]
+priv const GUARD: [f32; 20] = [348.0, 1230.0, 359.0, 1234.0, 391.0, 1234.0, 402.0, 1230.0, 410.0, 1250.0, 404.0, 1280.0, 393.0, 1287.0, 357.0, 1287.0, 346.0, 1280.0, 340.0, 1250.0]
+priv fn boot_cuff(x: f32, y: f32, z: f32) -> f32 {
+    let d = slab(loft(CUFF, x, y, z), y, 1240.0, 1284.0, 5.0)
+    d = both(d, -(loft(SHIN, x, lo(y, 1255.0), z) - 3.0), 3.0)
+    d = both(d, -hi(z - 215.0, -4.0 - loft(CUFF, x, y, z)), 1.5)
+    groove(d, fabs(x - 375.0) + hi(0.0, 250.0 - z), 1.0, 1.6)
+}
+priv fn boot_guard(x: f32, y: f32, z: f32) -> f32 {
+    let body = hi(loft(CUFF, x, y, z) - 5.0, -(loft(CUFF, x, y, z) + 7.0))
+    let d = both(both(body, poly(GUARD, x, y), 3.5), z - 211.0, 2.0)
+    d = both(d, -poly([359.0, 1226.0, 367.0, 1247.0, 383.0, 1247.0, 391.0, 1226.0], x, y), 1.5)
+    groove(d, line([351.0, 1268.0, 361.0, 1262.0, 389.0, 1262.0, 399.0, 1268.0], x, y), 1.0, 1.6)
+}
+priv fn guard_chip(x: f32, y: f32, z: f32) -> f32 {
+    both(both(hi(loft(CUFF, x, y, z) - 3.0, -(loft(CUFF, x, y, z) + 6.0)), poly([358.0, 1232.0, 367.0, 1248.0, 383.0, 1248.0, 392.0, 1232.0], x, y), 1.5), z - 205.0, 1.0)
+}
+
+// ---------------------------------------------------------------- hatch (her right thigh, drawn on her left and mirrored)
+/// Door-local coordinates: depth outward from the door face, and travel from the hinge edge to the back.
+/// The door is turned toward the front so the label reads from the front view, as on the sheet.
+priv const HATCH_TURN: f32 = 0.36
+priv fn hatch_local(x: f32, y: f32, z: f32) -> (f32, f32) {
+    let (s, c) = std.f32.sin_cos(HATCH_TURN)
+    let lean = (y - 848.0) * 0.07
+    let dx = x - 427.0 + lean; let dz = z - 186.0
+    (dx * c - dz * s, dx * s + dz * c)
+}
+@inline priv fn plate2(u: f32, v: f32, hu: f32, hv: f32, r: f32) -> f32 {
+    let a = fabs(u) - hu + r; let b = fabs(v) - hv + r
+    lo(hi(a, b), 0.0) + std.f32.hypot(hi(a, 0.0), hi(b, 0.0)) - r
+}
+priv fn hatch_frame(x: f32, y: f32, z: f32) -> f32 {
+    let (d, w) = hatch_local(x, y, z)
+    let shell = both(plate2(w, y - 848.0, 39.0, 64.0, 9.0), hi(-44.0 - d, d - 1.0), 5.0)
+    both(shell, -hi(plate2(w, y - 848.0, 32.0, 57.0, 6.0), -16.0 - d), 1.0)
+}
+priv fn hatch_door(x: f32, y: f32, z: f32) -> f32 {
+    let (d, w) = hatch_local(x, y, z)
+    let g = both(plate2(w, y - 848.0, 33.5, 58.5, 7.0), hi(-9.0 - d, d - 7.0), 4.0)
+    g = pocket(g, plate2(w, y - 812.0, 22.0, 8.5, 2.0), 3.0)
+    g = pocket(g, plate2(w - 22.0, y - 856.0, 5.0, 16.0, 2.0), 4.0)
+    groove(g, fabs(plate2(w, y - 848.0, 28.5, 53.0, 5.0)), 0.9, 1.3)
+}
+priv fn hatch_dark(x: f32, y: f32, z: f32) -> f32 {
+    let (d, w) = hatch_local(x, y, z)
+    let win = both(plate2(w, y - 812.0, 21.0, 7.5, 1.5), hi(d - 5.4, -1.0 - d), 1.0)
+    lo(win, both(plate2(w - 22.0, y - 856.0, 3.0, 13.0, 1.5), hi(d - 6.4, -1.0 - d), 1.0))
+}
+priv fn hatch_hinges(x: f32, y: f32, z: f32) -> f32 {
+    let (d, w) = hatch_local(x, y, z)
+    let best: f32 = 1.0e6
+    for i in 0..2 {
+        let v = if i == 0 { 820.0f32 } else { 877.0f32 }
+        let leaf = both(hi(fabs(y - v) - 11.0, fabs(w + 42.0) - 8.0), hi(d - 1.0, -12.0 - d), 1.5)
+        let pin = both(std.f32.hypot(d - 2.0, w + 37.0) - 4.5, fabs(y - v) - 12.5, 1.5)
+        best = lo(best, lo(leaf, pin))
+    }
+    best
+}

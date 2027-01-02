@@ -1,0 +1,55 @@
+/// Flat poster colours, and the three marks painted on her armour.
+namespace bloodshot.pix6
+
+/// One flat colour per finish. The light on it is drawn later, in ink.blood.
+pub fn colour(f: Finish) -> bloodshot.V3 {
+    match f {
+        .Shell => bloodshot.V3.srgb(233u8, 218u8, 193u8)
+        .Red => bloodshot.V3.srgb(216u8, 42u8, 60u8)
+        .Dark => bloodshot.V3.srgb(46u8, 47u8, 47u8)
+        .Steel => bloodshot.V3.srgb(74u8, 76u8, 75u8)
+        .Rubber => bloodshot.V3.srgb(84u8, 83u8, 79u8)
+        .Glass => bloodshot.V3.srgb(9u8, 8u8, 9u8)
+        .Glow => bloodshot.V3.srgb(236u8, 30u8, 56u8)
+        .Film => bloodshot.v3(0.8, 0.8, 0.8)
+    }
+}
+pub fn material(f: Finish) -> bloodshot.Material3D {
+    // Matte groups tell ink.blood what is special: 1 eyes, 2 visor, 3 the clear jacket, or a painted mark.
+    let group: u8 = match f { .Glow => 1u8, .Glass => 2u8, .Film => 3u8, _ => 0u8 }
+    bloodshot.Material3D { albedo: colour(f), matte_group: group }
+}
+
+priv fn draw(art: Art, w: u32, h: u32) -> (bloodshot.Color2D, bloodshot.Field2D) {
+    let red = colour(.Red); let white = bloodshot.V3.srgb(252u8, 244u8, 232u8)
+    let c = bloodshot.Color2D.fill(w, h, bloodshot.Rgba2D { r: red.x, g: red.y, b: red.z, a: 1.0 })
+    let cover = bloodshot.Field2D.fill(w, h, 0.0)
+    let fw = w.to_f32(); let fh = h.to_f32()
+    for y in 0u32..h { for x in 0u32..w {
+        let px = x.to_f32() + 0.5; let py = y.to_f32() + 0.5
+        let d: f32 = 1.0; let shine: f32 = 1.0
+        match art {
+            .Drop => {
+                let r = fw * 0.47; let u = px - fw * 0.5; let v = py - (fh - r - fw * 0.03)
+                d = drop(u, v, r, fh - r - fw * 0.06)
+                shine = arc(u, v, r * 0.64, r * 0.10)
+            }
+            .Glint => { d = hi(fabs(py - fh * 0.5) - 0.5 * px * fh / fw, px - fw * 0.96); shine = -1.0 }
+            .Spot => { d = drop(fw - px - fw * 0.5, py - fh * 0.58, fw * 0.38, fh * 0.55) }
+        }
+        cover.set(x, y, lo(hi(0.5 - d, 0.0), 1.0))
+        let s = lo(hi(0.5 - shine, 0.0), 1.0)
+        if s > 0.0 { c.set(x, y, bloodshot.Rgba2D { r: mix(red.x, white.x, s), g: mix(red.y, white.y, s), b: mix(red.z, white.z, s), a: 1.0 }) }
+    } }
+    (move c, move cover)
+}
+/// The round-ended shine low on the left of a drop: part of a ring of radius r.
+pub fn arc(x: f32, y: f32, r: f32, w: f32) -> f32 {
+    let a = std.f32.atan2(y, -x)
+    let b = lo(hi(a, -0.10), 1.36)
+    std.f32.hypot(x + r * std.f32.cos(b), y - r * std.f32.sin(b)) - w
+}
+pub fn mark(mut g: bloodshot.Geometry3D, d: Decal) -> bloodshot.Material3D fails { bloodshot.Error } {
+    let (c, cover) = draw(d.art, std.f32.ceil(d.w * 16.0).to_u32(), std.f32.ceil(d.h * 16.0).to_u32())
+    bloodshot.Material3D { albedo_map: c.upload_srgb(mut g)?, alpha_map: cover.upload_linear(mut g)?, albedo: bloodshot.v3(1.0, 1.0, 1.0), matte_group: 3u8 }
+}

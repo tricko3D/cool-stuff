@@ -1,0 +1,149 @@
+/// The drawing tools: clean shapes and even pen lines from noisy masks. A mask is a field of zeros and ones.
+namespace bloodshot.pix6
+
+@inline priv fn soft_step(a: f32, b: f32, x: f32) -> f32 { ramp((x - a) / (b - a)) }
+fn blur(f: bloodshot.Field2D, sigma: f32) -> bloodshot.Field2D { f.blur_gaussian(sigma, .Clamp) }
+fn above(f: bloodshot.Field2D, t: f32) -> bloodshot.Field2D {
+    let o = bloodshot.Field2D.zeros(f.w, f.h)
+    for i in 0..f.data.len() { if f.data[i] > t { o.data[i] = 1.0 } }
+    o
+}
+/// Number the connected spots of a mask, diagonal neighbours included. Spot 0 is the empty ground.
+priv struct Spots { of: Vec<u32>, size: Vec<u32> }
+priv fn spots(m: bloodshot.Field2D) -> Spots {
+    let w = m.w.to_i64(); let h = m.h.to_i64()
+    let of = Vec.filled<u32>(m.data.len(), 0u32); let size: Vec<u32> = [0u32]
+    let stack: Vec<u64> = []
+    for s in 0..m.data.len() {
+        if m.data[s] < 0.5 || of[s] != 0u32 { continue }
+        let id = size.len().to_u32(); let n: u32 = 0
+        of[s] = id; stack.push(s)
+        while stack.len() > 0 {
+            let i = stack.pop() ?? 0u64
+            n += 1u32
+            let x = i.to_i64() % w; let y = i.to_i64() / w
+            for dy in -1i64..2i64 { for dx in -1i64..2i64 {
+                let a = x + dx; let b = y + dy
+                if a < 0i64 || b < 0i64 || a >= w || b >= h { continue }
+                let k = (b * w + a).to_u64()
+                if m.data[k] > 0.5 && of[k] == 0u32 { of[k] = id; stack.push(k) }
+            } }
+        }
+        size.push(n)
+    }
+    Spots { of: move of, size: move size }
+}
+/// Drop spots smaller than least pixels.
+fn big(m: bloodshot.Field2D, least: f32) -> bloodshot.Field2D {
+    let s = spots(m); let o = bloodshot.Field2D.zeros(m.w, m.h)
+    for i in 0..m.data.len() { if s.of[i] != 0u32 && s.size[s.of[i].to_u64()].to_f32() >= least { o.data[i] = 1.0 } }
+    o
+}
+/// A hard shape from a noisy mask: no specks, no pinholes, and a smooth edge about one pixel wide.
+fn shape(m: bloodshot.Field2D, least: f32, soft: f32) -> bloodshot.Field2D {
+    let a = big(above(blur(m, soft), 0.5), least)
+    a = big(a.invert(), least).invert()
+    blur(a, soft * 0.7).smoothstep(0.34, 0.66)
+}
+/// Largest change to any of the eight neighbours.
+fn jump(f: bloodshot.Field2D) -> bloodshot.Field2D {
+    let o = bloodshot.Field2D.zeros(f.w, f.h); let w = f.w.to_u64(); let h = f.h.to_u64()
+    for y in 1..h - 1 { for x in 1..w - 1 {
+        let i = y * w + x; let c = f.data[i]; let m: f32 = 0.0
+        for k in [i - w - 1, i - w, i - w + 1, i - 1, i + 1, i + w - 1, i + w, i + w + 1] { m = hi(m, fabs(f.data[k] - c)) }
+        o.data[i] = m
+    } }
+    o
+}
+/// Weak line pixels count only where they join a strong one, so lines run on without gaps and stray specks go.
+fn chain(strong: bloodshot.Field2D, weak: bloodshot.Field2D, least: f32) -> bloodshot.Field2D {
+    let s = spots(weak); let keep = Vec.filled<bool>(s.size.len(), false)
+    for i in 0..weak.data.len() { if strong.data[i] > 0.5 { keep[s.of[i].to_u64()] = true } }
+    let o = bloodshot.Field2D.zeros(weak.w, weak.h)
+    for i in 0..weak.data.len() { let k = s.of[i].to_u64(); if k != 0 && keep[k] && s.size[k].to_f32() >= least { o.data[i] = 1.0 } }
+    o
+}
+/// Distance in pixels to the nearest filled pixel (Felzenszwalb and Huttenlocher: one pass of parabolas each way).
+fn distance(m: bloodshot.Field2D) -> bloodshot.Field2D {
+    let w = m.w.to_u64(); let h = m.h.to_u64(); let far: f32 = 1.0e9
+    let o = bloodshot.Field2D.zeros(m.w, m.h)
+    for i in 0..m.data.len() { o.data[i] = if m.data[i] > 0.5 { 0.0 } else { far } }
+    let n = if w > h { w } else { h }
+    let f = Vec.filled<f32>(n, 0.0); let v = Vec.filled<u64>(n, 0); let z = Vec.filled<f32>(n + 1, 0.0)
+    for pass in 0..2 {
+        let lines = if pass == 0 { w } else { h }; let len = if pass == 0 { h } else { w }
+        for l in 0..lines {
+            for q in 0..len { f[q] = o.data[if pass == 0 { q * w + l } else { l * w + q }] }
+            let k: u64 = 0
+            v[0] = 0; z[0] = -far; z[1] = far
+            for q in 1..len {
+                let fq = q.to_f32(); let s: f32 = 0.0
+                loop {
+                    let p = v[k].to_f32()
+                    s = ((f[q] - f[v[k]]) + (fq - p) * (fq + p)) / (2.0 * (fq - p))
+                    if s > z[k] || k == 0 { break }
+                    k -= 1
+                }
+                if s <= z[k] { v[k] = q; z[k + 1] = far } else { k += 1; v[k] = q; z[k] = s; z[k + 1] = far }
+            }
+            k = 0
+            for q in 0..len {
+                while z[k + 1] < q.to_f32() { k += 1 }
+                let d = q.to_f32() - v[k].to_f32()
+                o.data[if pass == 0 { q * w + l } else { l * w + q }] = d * d + f[v[k]]
+            }
+        }
+    }
+    for i in 0..o.data.len() { o.data[i] = std.f32.sqrt(o.data[i]) }
+    o
+}
+/// One pixel wide centre line of a mask (Zhang and Suen), with loose ends shortened by spurs pixels.
+fn thin(m: bloodshot.Field2D, spurs: u64) -> bloodshot.Field2D {
+    let o = m.clone(); let w = m.w.to_u64(); let h = m.h.to_u64()
+    for i in 0..o.data.len() { let x = i % w; let y = i / w; if x < 2 || y < 2 || x + 2 >= w || y + 2 >= h { o.data[i] = 0.0 } }
+    let live: Vec<u64> = []
+    for i in 0..o.data.len() { if o.data[i] > 0.5 { live.push(i) } }
+    for _ in 0..40 {
+        let gone: u64 = 0
+        for turn in 0..2 {
+            let drop_list: Vec<u64> = []
+            for i in live {
+                if o.data[i] < 0.5 { continue }
+                let p = [o.data[i - w], o.data[i - w + 1], o.data[i + 1], o.data[i + w + 1], o.data[i + w], o.data[i + w - 1], o.data[i - 1], o.data[i - w - 1]]
+                let count: f32 = 0.0; let turns: u64 = 0
+                for k in 0u64..8u64 { count += p[k]; if p[k] < 0.5 && p[(k + 1) % 8] > 0.5 { turns += 1 } }
+                let a = if turn == 0 { p[0] * p[2] * p[4] } else { p[0] * p[2] * p[6] }
+                let b = if turn == 0 { p[2] * p[4] * p[6] } else { p[0] * p[4] * p[6] }
+                if count > 1.5 && count < 6.5 && turns == 1 && a < 0.5 && b < 0.5 { drop_list.push(i) }
+            }
+            for i in drop_list { o.data[i] = 0.0 }
+            gone += drop_list.len()
+        }
+        if gone == 0 { break }
+    }
+    for _ in 0..spurs {
+        let ends: Vec<u64> = []
+        for i in live {
+            if o.data[i] < 0.5 { continue }
+            let n: f32 = 0.0
+            for k in [i - w - 1, i - w, i - w + 1, i - 1, i + 1, i + w - 1, i + w, i + w + 1] { n += o.data[k] }
+            if n < 1.5 { ends.push(i) }
+        }
+        for i in ends { o.data[i] = 0.0 }
+    }
+    o
+}
+/// An even pen line along a mask of edge pixels. merge joins edges closer together than that.
+/// Strokes shorter than short are left out.
+fn stroke(mask: bloodshot.Field2D, width: f32, soft: f32, merge: f32, spurs: u64, short: f32) -> bloodshot.Field2D {
+    let m = mask.clone()
+    if merge > 0.0 {
+        let wide = distance(m)
+        for i in 0..m.data.len() { m.data[i] = if wide.data[i] > merge * 0.5 { 1.0 } else { 0.0 } }
+        m = above(distance(m), merge * 0.5)
+    }
+    let line = big(thin(above(blur(m, lo(soft, 1.35)), 0.42), spurs), short)
+    let away = distance(line)
+    for i in 0..away.data.len() { away.data[i] = if away.data[i] <= width * 0.5 { 1.0 } else { 0.0 } }
+    blur(away, soft).smoothstep(0.30, 0.70)
+}
