@@ -1,0 +1,162 @@
+/// Hoses, the hip charm, and the painted marks that wrap onto the armour.
+namespace bloodshot.pix6
+
+/// Which way a feature is thrown at the model: from the front, the back, her left side or her right side.
+@derive(Copy, Eq)
+pub enum View { Front, Back, Left, Right }
+
+// ---------------------------------------------------------------- throwing things at the surface
+@inline priv fn probe(f: Sculpt, p: bloodshot.V3, flip: bool) -> f32 {
+    if flip { f.dist(bloodshot.v3(2.0 * MID_X - p.x, p.y, p.z)) } else { f.dist(p) }
+}
+/// Ray start, ray direction, and the sheet directions that read as right and down from there.
+priv fn aim(view: View, a: f32, b: f32) -> (bloodshot.V3, bloodshot.V3, bloodshot.V3) {
+    match view {
+        .Front => (bloodshot.v3(a, b, 40.0), bloodshot.v3(0.0, 0.0, 1.0), bloodshot.v3(1.0, 0.0, 0.0))
+        .Back => (bloodshot.v3(a, b, 340.0), bloodshot.v3(0.0, 0.0, -1.0), bloodshot.v3(-1.0, 0.0, 0.0))
+        .Left => (bloodshot.v3(590.0, b, a), bloodshot.v3(-1.0, 0.0, 0.0), bloodshot.v3(0.0, 0.0, 1.0))
+        .Right => (bloodshot.v3(-26.0, b, a), bloodshot.v3(1.0, 0.0, 0.0), bloodshot.v3(0.0, 0.0, -1.0))
+    }
+}
+priv fn cast(f: Sculpt, o: bloodshot.V3, d: bloodshot.V3, flip: bool) -> Option<bloodshot.V3> {
+    let t: f32 = 0.0
+    for _ in 0..400 {
+        let p = o.add(d.mul(t))
+        let s = probe(f, p, flip)
+        if s < 0.04 { return .Some(p) }
+        t += hi(s * 0.4, 0.05)
+        if t > 420.0 { return .None }
+    }
+    .None
+}
+priv fn slope(f: Sculpt, p: bloodshot.V3, flip: bool, h: f32) -> bloodshot.V3 {
+    let g = bloodshot.v3(
+        probe(f, bloodshot.v3(p.x + h, p.y, p.z), flip) - probe(f, bloodshot.v3(p.x - h, p.y, p.z), flip)
+        probe(f, bloodshot.v3(p.x, p.y + h, p.z), flip) - probe(f, bloodshot.v3(p.x, p.y - h, p.z), flip)
+        probe(f, bloodshot.v3(p.x, p.y, p.z + h), flip) - probe(f, bloodshot.v3(p.x, p.y, p.z - h), flip))
+    let n = g.length()
+    if n < 1.0e-6 { bloodshot.v3(0.0, -1.0, 0.0) } else { g.mul(1.0 / n) }
+}
+
+// ---------------------------------------------------------------- hoses
+pub struct Hose { pub name: str, pub path: Vec<f32>, pub r: f32, pub ribbed: bool, pub side: Side, pub pivot: [f32; 3] }
+
+priv fn hose(mut out: Vec<Hose>, name: str, r: f32, ribbed: bool, side: Side, pivot: [f32; 3], path: [f32]) {
+    let p: Vec<f32> = []
+    for v in path { p.push(v) }
+    out.push(Hose { name: name.clone(), path: move p, r, ribbed, side, pivot })
+}
+pub fn hoses() -> Vec<Hose> {
+    let o: Vec<Hose> = []
+    hose(mut o, "neck_hose_outer", 4.2, true, .Both, P_NECK, [318.0, 300.0, 244.0, 326.0, 330.0, 258.0, 322.0, 366.0, 264.0, 316.0, 404.0, 258.0])
+    hose(mut o, "neck_wire", 2.0, false, .Both, P_NECK, [306.0, 302.0, 262.0, 310.0, 338.0, 274.0, 304.0, 372.0, 274.0, 306.0, 404.0, 266.0])
+    hose(mut o, "waist_hose", 4.6, true, .Both, P_WAIST, [352.0, 566.0, 226.0, 368.0, 596.0, 232.0, 368.0, 626.0, 230.0, 366.0, 662.0, 226.0])
+    hose(mut o, "waist_wire", 2.2, false, .Both, P_WAIST, [350.0, 566.0, 208.0, 369.0, 600.0, 206.0, 373.0, 630.0, 210.0, 368.0, 660.0, 208.0])
+    hose(mut o, "knee_hose", 4.0, true, .Both, P_KNEE, [346.0, 964.0, 240.0, 343.0, 990.0, 260.0, 343.0, 1020.0, 262.0, 347.0, 1054.0, 246.0])
+    hose(mut o, "knee_hose_inner", 4.0, true, .Both, P_KNEE, [374.0, 964.0, 240.0, 377.0, 990.0, 260.0, 377.0, 1020.0, 262.0, 373.0, 1054.0, 246.0])
+    hose(mut o, "elbow_wire", 2.4, true, .Both, P_ELBOW, [446.0, 548.0, 226.0, 447.0, 570.0, 213.0, 452.0, 594.0, 211.0, 460.0, 622.0, 218.0])
+    hose(mut o, "elbow_wire_outer", 1.7, false, .Both, P_ELBOW, [454.0, 548.0, 226.0, 458.0, 572.0, 210.0, 462.0, 596.0, 209.0, 468.0, 622.0, 218.0])
+    hose(mut o, "shoulder_hose", 3.2, true, .Both, P_SHOULDER, [374.0, 470.0, 226.0, 388.0, 486.0, 218.0, 402.0, 490.0, 220.0, 414.0, 486.0, 228.0])
+    o
+}
+priv fn bend(p: [f32], t_in: f32) -> bloodshot.V3 {
+    let n = p.len() / 3
+    let t = t_in * (n - 1).to_f32()
+    let i = std.f32.floor(lo(t, (n - 1).to_f32() - 0.001)).to_u64()
+    let f = t - i.to_f32()
+    let a = if i == 0 { 0u64 } else { i - 1 }
+    let b = if i + 2 < n { i + 2 } else { n - 1 }
+    let c: [f32; 3] = [0.0, 0.0, 0.0]
+    for k in 0u64..3u64 { c[k] = hermite(p[a * 3 + k], p[i * 3 + k], p[(i + 1) * 3 + k], p[b * 3 + k], f) }
+    bloodshot.v3(c[0], c[1], c[2])
+}
+/// Sheet-space tube with ribs and a crimped ferrule at each end.
+priv fn hose_mesh(h: Hose) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let path = h.path.view_of()
+    let len: f32 = 0.0
+    for i in 0..40 { len += bend(path, (i + 1).to_f32() / 40.0).sub(bend(path, i.to_f32() / 40.0)).length() }
+    let rows = std.f32.ceil(len / 0.45).to_u64(); let cols: u64 = 25
+    for j in 0..rows + 1 {
+        let t = j.to_f32() / rows.to_f32()
+        let p = bend(path, t)
+        let ahead = bend(path, lo(t + 0.01, 1.0)).sub(bend(path, hi(t - 0.01, 0.0))).unit()
+        let u = ahead.cross(bloodshot.v3(0.31, 0.0, 0.95)).unit(); let v = ahead.cross(u)
+        let s = lo(t, 1.0 - t) * len
+        let phase = t * len / 3.0
+        let rib = 0.5 + 0.5 * std.f32.cos((phase - std.f32.floor(phase)) * std.f32.TAU)
+        let ferrule = s < 8.0
+        let r = if ferrule { h.r * 1.28 - 0.5 * ramp(1.0 - fabs(s - 5.0) / 1.2) } else if h.ribbed { h.r * (0.82 + 0.2 * rib) } else { h.r }
+        for i in 0..cols {
+            let (sn, cs) = std.f32.sin_cos(i.to_f32() / (cols - 1).to_f32() * std.f32.TAU)
+            let k = u.mul(cs).add(v.mul(sn))
+            m.positions.push(p.add(k.mul(r))); m.normals.push(k)
+            m.uvs.push(bloodshot.UV3D { u: 0.0, v: t })
+        }
+    }
+    for j in 0..rows { for i in 0..cols - 1 {
+        let a = (j * cols + i).to_u32(); let b = a + 1u32; let c = a + cols.to_u32(); let d = c + 1u32
+        for k in [a, b, d, a, d, c] { m.indices.push(k) }
+    } }
+    bloodshot.mesh_recompute_normals(mut m)
+    m
+}
+
+// ---------------------------------------------------------------- charm
+/// A round tag on a short cord at her left hip.
+priv fn charm(x: f32, y: f32, z: f32) -> f32 {
+    let u = x - CHARM_X; let v = y - CHARM_Y
+    let w = z - CHARM_Z
+    let r = std.f32.hypot(u, v)
+    let d = both(r - 11.5, fabs(w) - 2.4, 1.5)
+    d = groove(d, fabs(r - 6.0), 0.7, 1.2)
+    let cord = line([CHARM_X + 1.0, CHARM_Y - 44.0, CHARM_X - 0.5, CHARM_Y - 26.0, CHARM_X, CHARM_Y - 11.0], x, y)
+    lo(d, std.f32.hypot(cord, w) - 1.1)
+}
+pub const CHARM_X: f32 = 372.0
+pub const CHARM_Y: f32 = 724.0
+pub const CHARM_Z: f32 = 128.0
+
+// ---------------------------------------------------------------- decals
+pub struct Decal { pub name: str, pub art: Art, pub part: Part, pub view: View, pub flip: bool, pub a: f32, pub b: f32, pub w: f32, pub h: f32, pub turn: f32, pub pivot: [f32; 3] }
+
+@derive(Copy, Eq)
+pub enum Art { Drop, Glint, Spot }
+
+pub fn decals() -> Vec<Decal> {
+    [
+        Decal { name: "thigh_drop", art: .Drop, part: .Thigh, view: .Front, flip: false, a: 372.0, b: 833.0, w: 44.0, h: 68.0, turn: 0.0, pivot: P_HIP }
+        Decal { name: "chest_glint", art: .Glint, part: .Bib, view: .Front, flip: false, a: 300.0, b: 458.0, w: 13.0, h: 11.0, turn: 0.0, pivot: P_CHEST }
+        Decal { name: "brow_spot", art: .Spot, part: .Brow, view: .Front, flip: false, a: 249.5, b: 183.0, w: 17.0, h: 18.0, turn: 0.0, pivot: P_HEAD }
+    ]
+}
+
+/// A patch of fine quads laid on the armour, a hair above it. UVs run 0 to 1 across the art.
+priv fn decal_mesh(d: Decal) -> bloodshot.Mesh3D {
+    let f = Sculpt { part: d.part }
+    let m = bloodshot.Mesh3D {}
+    let cols = std.f32.ceil(d.w / 1.1).to_u64() + 1; let rows = std.f32.ceil(d.h / 1.1).to_u64() + 1
+    let (sn, cs) = std.f32.sin_cos(d.turn)
+    let hit: Vec<bool> = []
+    for j in 0..rows { for i in 0..cols {
+        let u = i.to_f32() / (cols - 1).to_f32(); let v = j.to_f32() / (rows - 1).to_f32()
+        let (o, dir, right) = aim(d.view, d.a, d.b)
+        let s = (u - 0.5) * d.w; let t = (v - 0.5) * d.h
+        let start = o.add(right.mul(s * cs - t * sn)).add(bloodshot.v3(0.0, s * sn + t * cs, 0.0))
+        // Seams under a decal are bridged: step on the surface seen through a wide normal.
+        let p = bloodshot.v3(0.0, 0.0, 0.0); let n = bloodshot.v3(0.0, -1.0, 0.0); let ok = false
+        if cast(f, start, dir, d.flip) is .Some(q) { p = q; n = slope(f, q, d.flip, 1.2); ok = true }
+        hit.push(ok)
+        m.positions.push(p.add(n.mul(0.16)))
+        m.normals.push(n)
+        m.uvs.push(bloodshot.UV3D { u, v: 1.0 - v })
+    } }
+    for j in 0..rows - 1 { for i in 0..cols - 1 {
+        let a = j * cols + i; let b = a + 1; let c = a + cols; let e = c + 1
+        if !(hit[a] && hit[b] && hit[c] && hit[e]) { continue }
+        let reach = m.positions[a].sub(m.positions[e]).length() + m.positions[b].sub(m.positions[c]).length()
+        if reach > 9.0 { continue }
+        for k in [a, b, e, a, e, c] { m.indices.push(k.to_u32()) }
+    } }
+    m
+}

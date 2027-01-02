@@ -1,0 +1,242 @@
+/// Puts the poster together from the traced passes: backdrop, floor shadow, red and black contour, flat light on her
+/// armour, ink, the clear jacket, then the lettering. Colours here are display values from 0 to 1.
+namespace bloodshot.pix6
+
+@derive(Copy)
+priv struct Tint { r: f32, g: f32, b: f32 }
+priv fn rgb(r: f32, g: f32, b: f32) -> Tint { Tint { r: r / 255.0, g: g / 255.0, b: b / 255.0 } }
+@inline priv fn laid(a: Tint, b: Tint, t: f32) -> Tint { Tint { r: mix(a.r, b.r, t), g: mix(a.g, b.g, t), b: mix(a.b, b.b, t) } }
+@inline priv fn shown(c: f32) -> f32 { let v = lo(hi(c, 0.0), 1.0); if v <= 0.0031308 { v * 12.92 } else { 1.055 * std.f32.pow(v, 1.0 / 2.4) - 0.055 } }
+@inline priv fn linear(c: f32) -> f32 { let v = lo(hi(c, 0.0), 1.0); if v <= 0.04045 { v / 12.92 } else { std.f32.pow((v + 0.055) / 1.055, 2.4) } }
+
+/// Read a pass and set it in the whole poster. Around it goes its own corner, which is always bare backdrop.
+priv fn pass(dir: str, name: str) -> bloodshot.DecodedExr needs { bloodshot.Host, std.sys.Fs, std.sys.Env } fails { bloodshot.Error } {
+    let e = bloodshot.decode_exr_rgba("$dir/$name.exr")?
+    let k = e.height.to_f32() / PART_H
+    let h = ((756.0 * k * 0.5).to_u64() * 2); let w = ((1344.0 * k * 0.5).to_u64() * 2)
+    let left = (PART_X * k + 0.5).to_u64(); let top = (PART_Y * k + 0.5).to_u64(); let pw = e.width.to_u64(); let ph = e.height.to_u64()
+    let out = Vec.filled<f32>(w * h * 4, 0.0); let c = (pw * 4 + 4) * 4
+    for y in 0u64..h { for x in 0u64..w {
+        let inside = x >= left && x < left + pw && y >= top && y < top + ph
+        let from = if inside { ((y - top) * pw + x - left) * 4 } else { c }
+        for n in 0u64..4u64 { out[(y * w + x) * 4 + n] = e.rgba[from + n] }
+    } }
+    bloodshot.DecodedExr { width: w.to_u32(), height: h.to_u32(), rgba: move out }
+}
+priv fn plane(e: bloodshot.DecodedExr, c: u64) -> bloodshot.Field2D {
+    let o = bloodshot.Field2D.zeros(e.width, e.height)
+    for i in 0..o.data.len() { o.data[i] = e.rgba[i * 4 + c] }
+    o
+}
+/// A field blurred only inside her outline.
+priv fn within(f: bloodshot.Field2D, her: bloodshot.Field2D, weight: bloodshot.Field2D, sigma: f32) -> bloodshot.Field2D {
+    let o = blur(f.mul(her), sigma)
+    for i in 0..o.data.len() { o.data[i] = o.data[i] / (weight.data[i] + 1.0e-4) }
+    o
+}
+/// Passes carry plain white where a pixel straddles two parts. Give those the colour of a neighbour on her.
+priv fn mended(e: bloodshot.DecodedExr, her: bloodshot.Field2D) -> Vec<f32> {
+    let c = e.rgba.clone(); let w = e.width.to_u64(); let holes: Vec<u64> = []
+    for i in 0..her.data.len() { let x = i % w; if her.data[i] > 0.5 && c[i * 4 + 2] > 0.99 && i > w && i + w < her.data.len() && x > 0 && x + 1 < w { holes.push(i) } }
+    for _ in 0..24 {
+        let left: Vec<u64> = []; let found: Vec<u64> = []
+        for i in holes {
+            let from = i
+            for k in [i - 1, i - w, i + 1, i + w] { if her.data[k] > 0.5 && c[k * 4 + 2] <= 0.99 { from = k; break } }
+            if from == i { left.push(i) } else { found.push(i); found.push(from) }
+        }
+        let j: u64 = 0
+        while j < found.len() { for k in 0u64..3u64 { c[found[j] * 4 + k] = c[found[j + 1] * 4 + k] }; j += 2 }
+        if found.len() == 0 { break }
+        holes = left
+    }
+    c
+}
+priv fn apart(e: bloodshot.DecodedExr) -> bloodshot.Field2D { jump(plane(e, 0)).max(jump(plane(e, 1))).max(jump(plane(e, 2))) }
+
+/// White text on nothing, as a mask the size of the poster times k.
+priv fn text(s: str, face: u8, size: f32, track: f32, w: f32, h: f32, x: f32, y: f32, k: f32, mid: bool) -> bloodshot.Field2D needs { bloodshot.TextHost } fails { bloodshot.Error } {
+    let c = bloodshot.Color2D.zeros((w * k).to_u32(), (h * k).to_u32())
+    c.draw_text(s, bloodshot.TextRasterOptions { size_px: size * k, face, align: if mid { .Center } else { .Left }, x_px: x * k, y_px: y * k, tracking_em: track, line_height_em: 1.2 })?
+    c.channel(3u32)
+}
+priv const MONO: u8 = 16
+priv const MONO_BOLD: u8 = 17
+priv const FONTS: str = "src/examples/flagship/pix6/fonts"
+
+priv const INK: Tint = Tint { r: 0.040, g: 0.034, b: 0.032 }
+priv const LINE_RED: Tint = Tint { r: 0.796, g: 0.176, b: 0.251 }
+priv const PRINT_RED: Tint = Tint { r: 0.867, g: 0.137, b: 0.216 }
+
+pub fn poster(dir: str, out: str) needs { bloodshot.Host, bloodshot.TextHost, std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { bloodshot.Error } {
+    if !bloodshot.register_font_file("$FONTS/JetBrainsMono-Regular.ttf", MONO) || !bloodshot.register_font_file("$FONTS/JetBrainsMono-Bold.ttf", MONO_BOLD) { fail bloodshot.err(bloodshot.ErrorKind.Io, "cannot read the fonts in $FONTS") }
+    let paint = pass(dir, "f0_albedo")?; let w = paint.width; let h = paint.height; let wide = w.to_u64(); let count = wide * h.to_u64()
+    // S is the scale of pen sizes, U the size of one poster unit in pixels.
+    let s = h.to_f32() / 1440.0; let unit = h.to_f32() / 756.0
+    let id = pass(dir, "f0_id")?; let normal = pass(dir, "f0_normal")?; let matte = pass(dir, "f0_matte")?
+    let z = plane(pass(dir, "f0_depth")?, 0); let light = pass(dir, "f0_diffuse")?
+    let eyes = plane(matte, 0); let visor = plane(matte, 1)
+    let her = bloodshot.Field2D.zeros(w, h); let corner = wide * 4 + 4
+    for i in 0..count {
+        let d = hi(fabs(id.rgba[i * 4] - id.rgba[corner * 4]), hi(fabs(id.rgba[i * 4 + 1] - id.rgba[corner * 4 + 1]), fabs(id.rgba[i * 4 + 2] - id.rgba[corner * 4 + 2])))
+        if d > 0.002 { her.data[i] = 1.0 }
+    }
+    let flat = mended(paint, her)
+    std.sys.Stdio.eprintln("pix6: inking ${w} x ${h}")
+
+    // ---- light on her, from the way each surface faces the sun, so the edges of the bands stay clean
+    let sun = bloodshot.v3(-4.6, 6.45, 7.4).unit(); let half = sun.add(bloodshot.v3(0.0, 0.0, 1.0)).unit()
+    let weight = blur(her, 2.6 * s)
+    let nx = within(plane(normal, 0), her, weight, 2.6 * s); let ny = within(plane(normal, 1), her, weight, 2.6 * s); let nz = within(plane(normal, 2), her, weight, 2.6 * s)
+    let cast = bloodshot.Field2D.zeros(w, h); let face = bloodshot.Field2D.zeros(w, h); let shine = bloodshot.Field2D.zeros(w, h); let floor = bloodshot.Field2D.zeros(w, h)
+    for i in 0..count {
+        let q = i * 4
+        let own = hi(normal.rgba[q] * sun.x + normal.rgba[q + 1] * sun.y + normal.rgba[q + 2] * sun.z, 0.0)
+        let a = hi((flat[q] + flat[q + 1] + flat[q + 2]) / 3.0, 0.02)
+        let lit = (light.rgba[q] + light.rgba[q + 1] + light.rgba[q + 2]) / 3.0 / a / 180.0
+        face.data[i] = nx.data[i] * sun.x + ny.data[i] * sun.y + nz.data[i] * sun.z
+        shine.data[i] = nx.data[i] * half.x + ny.data[i] * half.y + nz.data[i] * half.z
+        if her.data[i] > 0.5 { if lit < 0.22 * own && own > 0.12 { cast.data[i] = 1.0 } }
+        else if lit < 0.12 && normal.rgba[q + 1] > 0.7 { floor.data[i] = 1.0 }
+    }
+    let shaded = blur(cast, 2.0 * s); let day = bloodshot.Field2D.zeros(w, h); let bright = bloodshot.Field2D.zeros(w, h)
+    for i in 0..count {
+        if face.data[i] > 0.34 && shaded.data[i] < 0.5 || her.data[i] < 0.5 { day.data[i] = 1.0 }
+        if her.data[i] > 0.5 && shine.data[i] > 0.955 && visor.data[i] < 0.1 { bright.data[i] = 1.0 }
+    }
+    day = shape(day, 260.0 * s * s, 1.8 * s); bright = shape(bright, 120.0 * s * s, 1.6 * s)
+    // Her shadow on the floor: only what starts at her boot.
+    let sum: f64 = 0.0; let many: f64 = 0.0
+    for i in 0..count { if her.data[i] > 0.5 { sum += z.data[i].to_f64(); many += 1.0 } }
+    let beside = (sum / many).to_f32() * 1.16
+    for i in 0..count { if z.data[i] > beside { floor.data[i] = 0.0 } }
+    let fallen = shape(floor, 2500.0 * s * s, 3.0 * s)
+
+    // ---- ink
+    let dz = jump(z); let dn = apart(normal); let di = apart(id); let marks = jump(plane(matte, 2)).max(plane(matte, 2))
+    let tone = bloodshot.Field2D.zeros(w, h)
+    for i in 0..count { tone.data[i] = shown(flat[i * 4]) + shown(flat[i * 4 + 2]) }
+    let dt = jump(tone)
+    let strong = bloodshot.Field2D.zeros(w, h); let weak = bloodshot.Field2D.zeros(w, h); let edge = bloodshot.Field2D.zeros(w, h); let edge_weak = bloodshot.Field2D.zeros(w, h)
+    let solid = big(above(blur(her, s), 0.5), 400.0 * s * s); let rim = jump(solid); let near = jump(her).max(her); let on_eye = above(blur(eyes, 2.0 * s), 0.03)
+    for i in 0..count {
+        let joined = di.data[i] > 0.02 && dz.data[i] > 0.0015 && dn.data[i] > 0.12
+        // Two colours always meet on a line, except where a mark is only painted on.
+        let meets = dt.data[i] > 0.22 && di.data[i] > 0.02 && marks.data[i] < 0.02
+        if her.data[i] > 0.5 && on_eye.data[i] < 0.5 {
+            if meets || dn.data[i] > 0.5 || joined && dn.data[i] > 0.25 { strong.data[i] = 1.0 }
+            if meets || dn.data[i] > 0.34 || joined { weak.data[i] = 1.0 }
+        }
+        if near.data[i] > 0.0 && on_eye.data[i] < 0.5 {
+            if dz.data[i] > 0.05 || rim.data[i] > 0.5 { edge.data[i] = 1.0 }
+            if dz.data[i] > 0.025 || rim.data[i] > 0.5 { edge_weak.data[i] = 1.0 }
+        }
+    }
+    let fine = stroke(chain(strong, weak, 46.0 * s), 2.5 * s, 0.8 * s, 1.7 * s, (2.0 * s + 0.5).to_u64(), 30.0 * s)
+    let outline = stroke(chain(edge, edge_weak, 40.0 * s), 4.0 * s, 0.9 * s, 0.0, (9.0 * s).to_u64(), 24.0 * s)
+
+    // ---- the jacket, from the second set of passes
+    let film_matte = plane(pass(dir, "f1_matte")?, 2); let film_normal = pass(dir, "f1_normal")?
+    let jacket = big(above(blur(film_matte, 1.5 * s), 0.5), 300.0 * s * s)
+    let fx = within(plane(film_normal, 0), jacket, blur(jacket, 1.5 * s), 1.5 * s); let fy = within(plane(film_normal, 1), jacket, blur(jacket, 1.5 * s), 1.5 * s); let fz = within(plane(film_normal, 2), jacket, blur(jacket, 1.5 * s), 1.5 * s)
+    let glint = bloodshot.Field2D.zeros(w, h); let fold_line = bloodshot.Field2D.zeros(w, h)
+    for i in 0..count { if jacket.data[i] > 0.5 {
+        if fx.data[i] * half.x + fy.data[i] * half.y + fz.data[i] * half.z > 0.968 { glint.data[i] = 1.0 }
+        if fz.data[i] < 0.46 { fold_line.data[i] = 1.0 }
+    } }
+    glint = shape(glint, 60.0 * s * s, 1.2 * s); fold_line = shape(fold_line, 60.0 * s * s, 1.2 * s)
+    let pane = blur(jacket, 1.2 * s).smoothstep(0.34, 0.66); let inside = distance(jacket.invert())
+
+    // ---- everything the contour runs around
+    let whole = bloodshot.Field2D.zeros(w, h)
+    for i in 0..count { if jacket.data[i] > 0.5 || solid.data[i] > 0.5 { whole.data[i] = 1.0 } }
+    let away = blur(distance(above(blur(whole, 1.6 * s), 0.5)), 1.0 * s)
+    let skin = blur(solid, 0.9 * s).smoothstep(0.34, 0.66)
+
+    // ---- lettering
+    let tagline = text("SYSTEMS PROGRAMMING LANGUAGE", MONO, 14.45, 0.0, 420.0, 200.0, 146.2, 147.8, unit, false)?
+    let name = text("PiX-6", MONO_BOLD, 28.6, -0.012, 140.0, 60.0, 70.0, 11.0, unit, true)?
+    let small = text("PiX-6 01\n2027", MONO, 5.4, 0.02, 1344.0, 756.0, 1262.0, 722.0, unit, false)?
+    let n = bloodshot.Noise { seed: 606u32 }; let tilt_s = std.f32.sin(-0.0698); let tilt_c = std.f32.cos(-0.0698)
+
+    let page = bloodshot.Color2D.zeros(w, h)
+    for yy in 0u64..h.to_u64() { for xx in 0u64..wide {
+        let i = yy * wide + xx; let q = i * 4
+        let x = (xx.to_f32() + 0.5) / unit; let y = (yy.to_f32() + 0.5) / unit
+        // Near black paper, a dark red glow behind her, and a dot screen that fades in toward the edges.
+        let gx = (x - 655.0) / 375.0; let gy = (y - 400.0) / 375.0
+        let glow = hi(1.0 - gx * gx - gy * gy, 0.0); glow = glow * glow * (1.0 + 0.10 * n.fbm2(x / 60.0, y / 60.0, 2u32))
+        let c = laid(rgb(12.0, 12.0, 11.5), rgb(58.0, 18.0, 21.5), glow)
+        let side = 1.0 - lo(lo(x, 1344.0 - x), 150.0) / 150.0; let end = 1.0 - lo(lo(y, 756.0 - y), 90.0) / 90.0
+        let screen = side * side * (0.45 + 0.55 * end) + 0.10 * end * end
+        c = laid(c, rgb(52.0, 51.0, 50.0), 0.22 * screen + 0.62 * screen * dots(x, y, 2.7, 0.30 * screen + 0.05))
+        let mark = lo(hi(0.5 - register(x, y) * unit, 0.0), 1.0)
+        c = laid(c, rgb(150.0, 34.0, 50.0), hi(mark * 0.85, if xx < small.w.to_u64() && yy < small.h.to_u64() { small.data[yy * small.w.to_u64() + xx] * 0.8 } else { 0.0 }))
+
+        // The shadow on the floor breaks into dots as it runs out.
+        let reach = soft_step(1030.0, 850.0, x)
+        let dark = fallen.data[i] * (1.0 - skin.data[i]) * (reach + (1.0 - reach) * dots(x, y, 3.4, reach * 0.9))
+        c = laid(c, laid(rgb(122.0, 30.0, 40.0), rgb(78.0, 23.0, 29.0), soft_step(760.0, 960.0, x)), dark * 0.94)
+
+        // Contour: black against her, then red, then a faint red haze on the paper.
+        let d = away.data[i] / unit
+        c = laid(c, LINE_RED, 0.10 * std.f32.exp(-hi(d - 4.5, 0.0) / 7.0) * soft_step(0.5, 2.0, d))
+        let px = 0.6 / unit
+        c = laid(c, LINE_RED, soft_step(4.5 + px, 4.5 - px, d) * soft_step(0.0, 0.3, d))
+        c = laid(c, INK, soft_step(1.5 + px, 1.5 - px, d))
+
+        // The jacket where nothing is behind it.
+        let bare = pane.data[i] * (1.0 - skin.data[i])
+        if bare > 0.0 {
+            let f = laid(rgb(70.0, 24.0, 31.0), rgb(104.0, 50.0, 56.0), 0.35 + 0.65 * fold_line.data[i])
+            let k = inside.data[i] / unit
+            f = laid(f, rgb(190.0, 166.0, 164.0), 0.62 * soft_step(1.0, 1.5, k) * soft_step(3.1, 2.6, k))
+            f = laid(f, rgb(226.0, 210.0, 204.0), 0.5 * glint.data[i])
+            c = laid(c, f, bare)
+        }
+        // Her.
+        let on = skin.data[i]
+        if on > 0.0 {
+            let b = Tint { r: shown(flat[q]), g: shown(flat[q + 1]), b: shown(flat[q + 2]) }
+            let top = hi(b.r, hi(b.g, b.b)); let red = soft_step(0.35, 0.60, (top - lo(b.r, lo(b.g, b.b))) / hi(top, 0.01)); let pale = soft_step(0.45, 0.70, lo(b.g, b.b))
+            let under = laid(Tint { r: 0.62, g: 0.62, b: 0.62 }, laid(Tint { r: 0.70, g: 0.685, b: 0.69 }, Tint { r: 0.60, g: 0.56, b: 0.54 }, red), hi(red, pale))
+            let t = day.data[i]; let e = eyes.data[i]; let v = visor.data[i] * (1.0 - e)
+            // A slow wash inside each band, as if laid down by hand.
+            let wash = 1.0 + 0.035 * n.fbm2(x / 17.0, y / 23.0, 2u32) + 0.05 * (face.data[i] - 0.6) * pale
+            let p = Tint { r: b.r * mix(under.r, 1.0, t) * wash, g: b.g * mix(under.g, 1.0, t) * wash, b: b.b * mix(under.b, 1.0, t) * wash }
+            p = laid(p, Tint { r: 1.0, g: 0.975, b: 0.93 }, bright.data[i] * t * mix(mix(0.13, 0.20, red), 0.50, pale))
+            // Glass: black, with two slanted bars of reflected light.
+            let across = (x - 687.0) * 0.864 - (y - 139.0) * 0.504; let k = 0.5 / unit
+            let bar = hi(soft_step(-k, k, across) * soft_step(5.4 + k, 5.4 - k, across), soft_step(7.4 - k, 7.4 + k, across) * soft_step(8.8 + k, 8.8 - k, across))
+            p = laid(p, laid(rgb(8.0, 7.0, 8.0), rgb(52.0, 53.0, 57.0), bar), v)
+            p = laid(p, rgb(236.0, 32.0, 58.0), e)
+            p = laid(p, INK, hi(outline.data[i], fine.data[i] * 0.92) * (1.0 - e))
+            // The jacket in front of her: a thin veil, pale folds, hard glints.
+            p = laid(p, rgb(226.0, 216.0, 212.0), pane.data[i] * lo(0.07 + 0.20 * fold_line.data[i] + 0.55 * glint.data[i], 0.8))
+            c = laid(c, p, on)
+        }
+
+        // Lettering.
+        if x < 420.0 && y < 200.0 {
+            let drop_in = lo(hi(0.5 - logo_drop(x, y) * unit, 0.0), 1.0); let word = if y > 70.0 { lo(hi(0.5 - wordmark(x, y) * unit, 0.0), 1.0) } else { 0.0 }
+            c = laid(c, PRINT_RED, hi(drop_in, word) * worn(n, x, y))
+            let j = yy * tagline.w.to_u64() + xx
+            if xx < tagline.w.to_u64() && yy < tagline.h.to_u64() { c = laid(c, rgb(232.0, 220.0, 190.0), tagline.data[j]) }
+        }
+        let tx = x - 860.6; let ty = y - 203.0
+        if fabs(tx) < 72.0 && fabs(ty) < 34.0 {
+            let a = tx * tilt_c + ty * tilt_s; let b = ty * tilt_c - tx * tilt_s
+            c = laid(c, rgb(10.0, 7.0, 7.0), 0.45 * lo(hi(1.0 - hi(fabs(a) - 57.0, fabs(b) - 20.0) / 4.0, 0.0), 1.0))
+            c = laid(c, PRINT_RED, tape(n, a, b))
+            c = laid(c, rgb(36.0, 8.0, 14.0), name.sample((a + 70.0) / 140.0, (b + 30.0) / 60.0, .Clamp, .Bilinear) * (1.0 - 0.25 * soft_step(0.35, 0.5, n.fbm2(x / 1.1, y / 1.1, 2u32))))
+        }
+        // Paper grain over everything.
+        let grain = 0.011 * n.fbm2(xx.to_f32() / 2.3, yy.to_f32() / 2.3, 1u32)
+        page.r[i] = linear(c.r + grain); page.g[i] = linear(c.g + grain); page.b[i] = linear(c.b + grain); page.a[i] = 1.0
+    } }
+    // Passes are traced larger than the poster and brought down in linear light.
+    let tall: u32 = if h > 2160u32 { 2160u32 } else { h }
+    let final = if tall == h { page } else { page.resize((tall.to_f32() * 16.0 / 9.0 + 0.5).to_u32(), tall, .Area, .Clamp) }
+    bloodshot.save_rgba_png(out, final.w, final.h, final.to_srgb_rgba8())?
+    std.sys.Stdio.eprintln("pix6: wrote $out, ${final.w} x ${final.h}")
+}

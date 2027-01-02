@@ -1,0 +1,75 @@
+/// The flat art around her, drawn as shapes: the Blood wordmark and drop, the name tag, and the printer's marks.
+/// Everything here is placed in poster units, 1344 across and 756 down. y runs down.
+namespace bloodshot.pix6
+
+/// Distance to a box with round corners, from its left, top, right and bottom edges.
+priv fn tile(x: f32, y: f32, l: f32, t: f32, r: f32, b: f32, round: f32) -> f32 {
+    let a = fabs(x - (l + r) * 0.5) - (r - l) * 0.5 + round; let c = fabs(y - (t + b) * 0.5) - (b - t) * 0.5 + round
+    std.f32.hypot(hi(a, 0.0), hi(c, 0.0)) + lo(hi(a, c), 0.0) - round
+}
+priv const TOP: f32 = 76.0
+priv const FOOT_LINE: f32 = 142.0
+/// Cut-metal stencil letters, each built from round-cornered boxes with its bridges left open.
+priv fn stencil_b(x: f32, y: f32) -> f32 {
+    let stem = tile(x, y, 146.7, TOP, 160.4, FOOT_LINE, 0.6)
+    let bowls = lo(tile(x, y, 150.0, TOP, 190.4, 112.0, 11.0), tile(x, y, 150.0, 104.5, 191.6, FOOT_LINE, 11.5))
+    let holes = lo(tile(x, y, 150.0, 87.2, 177.0, 102.4, 4.0), tile(x, y, 150.0, 113.4, 177.6, 131.0, 4.5))
+    lo(stem, hi(hi(bowls, 164.3 - x), -holes))
+}
+priv fn stencil_l(x: f32, y: f32) -> f32 {
+    lo(tile(x, y, 198.0, TOP, 211.8, FOOT_LINE, 0.6), tile(x, y, 215.2, 129.4, 235.8, FOOT_LINE, 0.6))
+}
+priv fn stencil_o(x: f32, y: f32, l: f32) -> f32 {
+    let ring = hi(tile(x, y, l, TOP - 0.4, l + 46.4, FOOT_LINE + 0.4, 15.5), -tile(x, y, l + 14.2, 88.0, l + 32.2, 130.0, 7.5))
+    hi(ring, 2.0 - fabs(x - l - 23.2))
+}
+priv fn stencil_d(x: f32, y: f32) -> f32 {
+    let bowl = hi(tile(x, y, 345.0, TOP, 389.2, FOOT_LINE, 15.5), -tile(x, y, 345.0, 88.4, 375.0, 129.6, 7.0))
+    lo(tile(x, y, 344.8, TOP, 358.4, FOOT_LINE, 0.6), hi(bowl, 362.2 - x))
+}
+pub fn wordmark(x: f32, y: f32) -> f32 {
+    if x < 194.0 { return stencil_b(x, y) }
+    if x < 237.5 { return stencil_l(x, y) }
+    if x < 288.0 { return stencil_o(x, y, 239.6) }
+    if x < 341.0 { return stencil_o(x, y, 291.0) }
+    stencil_d(x, y)
+}
+pub fn logo_drop(x: f32, y: f32) -> f32 {
+    hi(drop(x - 99.8, y - 132.2, 31.0, 61.5), -arc(x - 99.8, y - 132.2, 20.5, 2.9))
+}
+/// Thin printer's marks: a pair of ticks in each corner and a target half way up each side.
+pub fn register(x: f32, y: f32) -> f32 {
+    let u = lo(x, 1344.0 - x); let v = lo(y, 756.0 - y)
+    let d = lo(tile(u, v, 42.4, 16.0, 43.6, 35.0, 0.0), tile(u, v, 16.0, 42.4, 35.0, 43.6, 0.0))
+    let a = u - 30.0; let b = y - 378.0
+    d = lo(d, fabs(std.f32.hypot(a, b) - 8.2) - 0.6)
+    lo(d, lo(hi(fabs(a) - 0.5, fabs(b) - 13.5), hi(fabs(b) - 0.5, fabs(a) - 13.0)))
+}
+
+// ---------------------------------------------------------------- wear and dots
+/// How much print is left after years on a wall: specks gathered in patches, and a few long scratches.
+pub fn worn(n: bloodshot.Noise, x: f32, y: f32) -> f32 {
+    let patch = n.fbm2(x / 26.0, y / 26.0, 2u32)
+    let speck = n.fbm2(x / 1.05 + 40.0, y / 1.05, 2u32)
+    let scratch = fabs(n.fbm2((x * 0.35 + y) / 13.0, (x - y * 0.35) / 160.0 + 9.0, 2u32))
+    let chips = soft_step(0.50, 0.58, speck + patch * 0.70 - 0.03)
+    let scored = soft_step(0.011, 0.004, scratch) * soft_step(0.05, 0.25, patch + 0.12 * speck)
+    1.0 - hi(chips, scored * 0.9)
+}
+/// A dot screen turned 45 degrees: how dark the dots are at a point when the tone is t.
+pub fn dots(x: f32, y: f32, pitch: f32, t: f32) -> f32 {
+    let a = (x + y) * 0.70711 / pitch; let b = (x - y) * 0.70711 / pitch
+    let u = a - std.f32.floor(a) - 0.5; let v = b - std.f32.floor(b) - 0.5
+    let r = std.f32.sqrt(lo(hi(t, 0.0), 1.0)) * 0.74
+    lo(hi((r - std.f32.hypot(u, v)) * pitch * 1.4 + 0.5 * soft_step(0.0, 0.05, t), 0.0), 1.0)
+}
+/// The strip of red tape under her name. u and v run along and across it from its middle.
+pub fn tape(n: bloodshot.Noise, u: f32, v: f32) -> f32 {
+    let torn = 1.6 * n.fbm2(v / 2.2, if u < 0.0 { 3.0 } else { 17.0 }, 3u32) + 2.2 * n.fbm2(v / 9.0, if u < 0.0 { 31.0 } else { 47.0 }, 1u32)
+    let edge = hi(fabs(u) - 57.0 - torn * 1.6, fabs(v) - 19.6 - 0.5 * n.fbm2(u / 7.0, if v < 0.0 { 5.0 } else { 8.0 }, 2u32))
+    let inside = lo(hi(0.5 - edge * 2.0, 0.0), 1.0)
+    // Spray specks thicken toward two opposite corners and the lower edge.
+    let corner = lo(std.f32.hypot((u + 57.0) / 27.0, (v + 20.0) / 19.0), lo(std.f32.hypot((u - 57.0) / 26.0, (v - 19.0) / 15.0), std.f32.hypot((u - 52.0) / 20.0, (v + 20.0) / 11.0)))
+    let speck = n.fbm2(u / 0.75, v / 0.75 + 70.0, 1u32)
+    inside * (1.0 - soft_step(0.05, 0.16, speck - 0.10 - 0.62 * corner + 0.28 * soft_step(1.0, 0.0, corner)))
+}
