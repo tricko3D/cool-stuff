@@ -61,6 +61,9 @@ pub fn screws() -> Vec<Screw> {
     put(mut o, .Thigh, .Front, 0u8, 0.95, [404.0, 768.0, 316.0, 866.0, 322.0, 958.0, 396.0, 946.0])
     put(mut o, .Thigh, .Back, 0u8, 0.95, [404.0, 770.0, 318.0, 864.0, 332.0, 972.0, 384.0, 972.0])
     put(mut o, .Thigh, .Left, 0u8, 0.95, [172.0, 786.0, 240.0, 786.0, 222.0, 968.0, 166.0, 968.0, 238.0, 858.0])
+    put(mut o, .ThighBox, .Front, 0u8, 0.95, [404.0, 768.0, 316.0, 866.0, 322.0, 958.0, 396.0, 946.0])
+    put(mut o, .ThighBox, .Back, 0u8, 0.95, [404.0, 770.0, 318.0, 864.0, 332.0, 972.0, 384.0, 972.0])
+    put(mut o, .ThighBox, .Left, 0u8, 0.95, [222.0, 968.0, 166.0, 968.0])
     put(mut o, .KneeChip, .Front, 1u8, 0.65, [344.0, 948.0, 372.0, 948.0])
     put(mut o, .Kneecap, .Front, 0u8, 0.8, [359.0, 1048.0])
     put(mut o, .KneeDisc, .Left, 2u8, 0.9, [219.0, 989.0, 238.0, 1008.0, 219.0, 1027.0, 200.0, 1008.0])
@@ -73,7 +76,7 @@ pub fn screws() -> Vec<Screw> {
     put(mut o, .BootGuard, .Front, 1u8, 0.8, [352.0, 1258.0, 398.0, 1258.0])
     put(mut o, .BootCuff, .Left, 2u8, 1.0, [240.0, 1252.0, 262.0, 1252.0])
     put(mut o, .AnkleDisc, .Left, 2u8, 0.8, [231.0, 1286.0, 248.0, 1303.0, 231.0, 1320.0, 214.0, 1303.0])
-    put(mut o, .HatchDoor, .Left, 0u8, 0.65, [156.0, 796.0, 156.0, 900.0, 208.0, 796.0, 208.0, 900.0])
+    put(mut o, .HatchDoor, .Left, 0u8, 0.65, [150.0, 764.0, 150.0, 909.0, 205.0, 764.0, 205.0, 909.0])
     put(mut o, .Rail, .Left, 0u8, 0.7, [198.0, 820.0, 198.0, 875.0])
     put(mut o, .Pauldron, .Left, 0u8, 1.0, [212.0, 420.0, 274.0, 420.0, 244.0, 404.0, 234.0, 488.0, 256.0, 488.0])
     put(mut o, .UpperArm, .Left, 0u8, 0.9, [222.0, 546.0, 266.0, 544.0])
@@ -248,8 +251,8 @@ pub fn decals() -> Vec<Decal> {
         Decal { name: "fin_caution_L", art: .Caution, part: .Fin, view: .Left, flip: false, a: 222.0, b: 104.0, w: 30.0, h: 12.0, turn: -0.84, pivot: P_FIN }
         Decal { name: "back_mark", art: .Back, part: .Chest, view: .Back, flip: false, a: 340.0, b: 456.0, w: 30.0, h: 30.0, turn: 0.0, pivot: P_CHEST }
         Decal { name: "back_serial", art: .Serial, part: .Chest, view: .Back, flip: false, a: 226.0, b: 458.0, w: 32.0, h: 8.0, turn: 0.0, pivot: P_CHEST }
-        Decal { name: "door_text", art: .Door, part: .HatchDoor, view: .Right, flip: true, a: 192.0, b: 866.0, w: 30.0, h: 30.0, turn: 0.0, pivot: P_HATCH }
-        Decal { name: "door_hazard", art: .Hazard, part: .HatchDoor, view: .Right, flip: true, a: 186.0, b: 831.0, w: 40.0, h: 6.7, turn: 0.0, pivot: P_HATCH }
+        Decal { name: "door_text", art: .Door, part: .HatchDoor, view: .Right, flip: true, a: 192.0, b: 872.0, w: 30.0, h: 30.0, turn: 0.0, pivot: P_HATCH }
+        Decal { name: "door_hazard", art: .Hazard, part: .HatchDoor, view: .Right, flip: true, a: 184.0, b: 806.0, w: 40.0, h: 6.7, turn: 0.0, pivot: P_HATCH }
         Decal { name: "forearm_rotate_L", art: .Rotate, part: .Forearm, view: .Front, flip: false, a: 504.0, b: 694.0, w: 26.0, h: 13.0, turn: 0.34, pivot: P_ELBOW }
         Decal { name: "forearm_rotate_R", art: .Rotate, part: .Forearm, view: .Front, flip: true, a: 60.0, b: 694.0, w: 26.0, h: 13.0, turn: -0.34, pivot: P_ELBOW }
         Decal { name: "upper_arm_serial", art: .Serial, part: .UpperArm, view: .Left, flip: false, a: 244.0, b: 522.0, w: 34.0, h: 8.5, turn: 0.0, pivot: P_SHOULDER }

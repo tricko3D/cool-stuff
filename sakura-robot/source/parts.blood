@@ -8,7 +8,7 @@ pub enum Finish { Pink, Salmon, Coral, Pale, Dark, Steel, Glass, Glow, Rubber, P
 pub enum Part {
     Helmet, Visor, Brow, Chin, Eyes, Mood { kind: u8 }, HeadBand, Nape, EarRing, EarDisc, EarCore, Fin, FinTip, FinHinge, FinArm, FinShoe
     Neck, Chest, Collar, Sternum, CoreLight, Waist, Pelvis, HipChip
-    HipBall, Thigh, HipCap, KneeChip, KneeJoint, KneeDisc, Kneecap, Shin, ShinChip, Calf, CalfSlats, CalfBed
+    HipBall, Thigh, ThighBox, HipCap, KneeChip, KneeJoint, KneeDisc, Kneecap, Shin, ShinChip, Calf, CalfSlats, CalfBed
     Sole, BootInner, Toecap, Heel, Strap, Buckle, AnkleDisc, BootCuff, BootGuard, GuardChip
     HatchFrame, HatchDoor, HatchDark, HatchHinges
     Shoulder, Pauldron, Sticker, UpperArm, ArmBand, Elbow, ElbowDisc, ElbowCap, Forearm, Wrist, HandBack, HandPalm, HandWeb, PalmPads
@@ -55,6 +55,7 @@ impl bloodshot.SdfField for Sculpt {
             .HipChip => hip_chip(x, y, z)
             .HipBall => hip_ball(x, y, z)
             .Thigh => thigh(x, y, z)
+            .ThighBox => thigh_box(x, y, z)
             .HipCap => hip_cap(x, y, z)
             .KneeChip => knee_chip(x, y, z)
             .KneeJoint => knee_joint(x, y, z, 0u8)
@@ -141,7 +142,7 @@ priv const P_ANKLE: [f32; 3] = [374.0, 1303.0, 231.0]
 priv const P_SHOULDER: [f32; 3] = [404.0, 437.0, 234.0]
 priv const P_ELBOW: [f32; 3] = [456.0, 581.0, 249.0]
 priv const P_WRIST: [f32; 3] = [514.0, 752.0, 205.0]
-priv const P_HATCH: [f32; 3] = [415.0, 848.0, 147.0]
+priv const P_HATCH: [f32; 3] = [450.2, 836.0, 217.1]
 
 priv fn add(mut out: Vec<Piece>, name: str, part: Part, finish: Finish, side: Side, span: [f32; 6], cell: f32, pivot: [f32; 3]) {
     out.push(Piece { name: name.clone(), part, finish, side, span, cell, pivot })
@@ -177,7 +178,8 @@ pub fn pieces() -> Vec<Piece> {
     add(mut out, "hip_chip", .HipChip, .Salmon, .Both, [312.0, 346.0, 662.0, 704.0, 108.0, 194.0], 0.9, P_WAIST)
 
     add(mut out, "hip_ball", .HipBall, .Dark, .Both, [284.0, 410.0, 676.0, 800.0, 142.0, 274.0], 1.2, P_HIP)
-    add(mut out, "thigh", .Thigh, .Pink, .Both, [290.0, 432.0, 680.0, 992.0, 124.0, 274.0], 1.15, P_HIP)
+    add(mut out, "thigh", .Thigh, .Pink, .LeftOnly, [290.0, 432.0, 680.0, 992.0, 124.0, 274.0], 1.15, P_HIP)
+    add(mut out, "thigh_box", .ThighBox, .Pink, .RightOnly, [290.0, 432.0, 680.0, 992.0, 124.0, 274.0], 1.15, P_HIP)
     add(mut out, "hip_cap", .HipCap, .Steel, .Both, [402.0, 430.0, 698.0, 746.0, 182.0, 230.0], 0.8, P_HIP)
     add(mut out, "knee_chip", .KneeChip, .Salmon, .Both, [324.0, 390.0, 932.0, 965.0, 134.0, 196.0], 0.9, P_HIP)
     add(mut out, "knee_joint", .KneeJoint, .Dark, .Both, [322.0, 398.0, 932.0, 1080.0, 170.0, 256.0], 1.0, P_KNEE)
@@ -201,10 +203,10 @@ pub fn pieces() -> Vec<Piece> {
     add(mut out, "boot_guard", .BootGuard, .Pale, .Both, [326.0, 424.0, 1226.0, 1292.0, 170.0, 216.0], 0.9, P_KNEE)
     add(mut out, "boot_chip", .GuardChip, .Salmon, .Both, [346.0, 404.0, 1228.0, 1252.0, 172.0, 210.0], 0.8, P_KNEE)
 
-    add(mut out, "hatch_frame", .HatchFrame, .Salmon, .RightOnly, [366.0, 464.0, 780.0, 916.0, 130.0, 250.0], 1.0, P_HIP)
-    add(mut out, "hatch_door", .HatchDoor, .Pale, .RightOnly, [400.0, 464.0, 786.0, 910.0, 138.0, 236.0], 0.85, P_HATCH)
-    add(mut out, "hatch_dark", .HatchDark, .Steel, .RightOnly, [400.0, 464.0, 800.0, 876.0, 150.0, 226.0], 0.75, P_HATCH)
-    add(mut out, "hatch_hinges", .HatchHinges, .Steel, .RightOnly, [388.0, 430.0, 804.0, 894.0, 124.0, 166.0], 0.75, P_HATCH)
+    add(mut out, "hatch_frame", .HatchFrame, .Salmon, .RightOnly, [366.0, 472.0, 738.0, 936.0, 116.0, 252.0], 1.0, P_HIP)
+    add(mut out, "hatch_door", .HatchDoor, .Pale, .RightOnly, [398.0, 474.0, 744.0, 930.0, 126.0, 236.0], 0.85, P_HATCH)
+    add(mut out, "hatch_dark", .HatchDark, .Steel, .RightOnly, [398.0, 474.0, 766.0, 880.0, 140.0, 232.0], 0.75, P_HATCH)
+    add(mut out, "hatch_hinges", .HatchHinges, .Steel, .RightOnly, [426.0, 462.0, 832.0, 920.0, 206.0, 242.0], 0.75, P_HATCH)
 
     add(mut out, "shoulder", .Shoulder, .Dark, .Both, [362.0, 450.0, 396.0, 506.0, 192.0, 276.0], 1.0, P_SHOULDER)
     add(mut out, "pauldron", .Pauldron, .Pink, .Both, [378.0, 472.0, 382.0, 500.0, 190.0, 298.0], 1.0, P_SHOULDER)

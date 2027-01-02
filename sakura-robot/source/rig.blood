@@ -95,7 +95,7 @@ pub fn joint_of(part: Part, side: u64) -> u64 {
         .Waist => SPINE
         .Pelvis | .HipChip | .Charm => HIPS
         .HipBall => side + HIP_JOINT
-        .Thigh | .HipCap | .KneeChip | .Rail | .HatchFrame | .HatchHinges => side + UPPER_LEG
+        .Thigh | .ThighBox | .HipCap | .KneeChip | .Rail | .HatchFrame | .HatchHinges => side + UPPER_LEG
         .HatchDoor | .HatchDark => HATCH
         .KneeJoint | .KneeDisc | .Kneecap => side + KNEE_JOINT
         .KneeHalf { half } => side + (if half == 1u8 { UPPER_LEG } else { LOWER_LEG })
