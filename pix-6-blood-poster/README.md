@@ -15,6 +15,8 @@ It started as an AI picture made with **Nano Banana 3**. This is a remake of tha
 
 About 23 minutes from the prompt to the push. Roughly 10 of those were work; the rest was rendering, compiling and downloads. The split is estimated from command timings. She already existed as a 3D model: PiX-6 is [Sakura](../sakura-robot) in new colours, with a new chest plate, eyes and markings, and that modelling time is not counted here.
 
+It was rendered in the cloud on four CPU cores, with no GPU. A clean run, from compiling to the finished 4K poster, takes about 2 minutes there.
+
 ## How it works
 
 1. `body`, `limbs`, `hardware` and `parts` sculpt her as distance fields, `rig` and `pose` put her in the wave, and `paint` gives each part one flat colour.
