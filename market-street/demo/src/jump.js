@@ -9,6 +9,7 @@ export const LEAP = {
   tuck: { lead: [.15, .30], trail: [.11, .22] },          // how high each boot comes at the top
   split: { lead: [.03, .36], trail: [-.05, -.40] }, kick: [14, 50], // how far the legs part, and how far the trailing heel kicks up
   land: { time: .20, lead: [.05, .20], trail: [-.06, -.16], toes: 14, width: .105 }, // starts reaching this long before the ground; where the boots go; toes first
+  swing: 13,                                              // how fast her rear leg comes back after a running jump, per second
   lean: 9, gravity: 14, jump: 5.3,
 };
 /** Her legs from take-off to landing in the approved running-jump video, in even steps of the flight: thigh, shin and boot in degrees, forward and toes up are positive. She pushes off with one leg and lands on the other. */
@@ -30,7 +31,7 @@ export class Leap {
     const b = this.b, L = LEAP, fly = !s.ground && (s.air > .05 || s.vy > 0), run = smooth(s.speed / 4), pick = a => mix(a[0], a[1], smooth(s.speed / 2.5)), root = b.root, feet = b.foot; if (dt <= 0) return;
     if (fly && !this.fly) { this.t = 0; this.from = root.position.y; this.up = s.vy > 1; /* the boot that carried her pushes off, the other leads */ this.lead = feet.left.on && !feet.right.on ? 'right' : feet.right.on && !feet.left.on ? 'left' : this.lead; this.run = run; }
     if (!fly && this.fly) this.hit = 1; this.fly = fly; this.t += dt; const load = s.wind || 0; this.sink += ((fly ? 0 : pick(L.squat) * smooth(load)) - this.sink) * (1 - Math.exp(-(load ? 60 : 16) * dt)); this.bend = this.sink / pick(L.squat) * pick(L.bend) * RAD; this.still = 1 - smooth(s.speed / 1.5);
-    this.w += ((fly ? 1 : 0) - this.w) * (1 - Math.exp(-(fly ? 45 : 38) * dt)); if (!fly && this.w < .01) this.w = 0; const pitch = fly ? (clamp(s.vy / L.jump, -1, 1) * L.lean * this.run + film(SPOT.lean, this.u || 0) * (this.spot || 0)) * RAD : 0; this.pitch = (this.pitch || 0) + (pitch - (this.pitch || 0)) * (1 - Math.exp(-9 * dt)); if (!this.w || !fly) return;
+    this.w += ((fly ? 1 : 0) - this.w) * (1 - Math.exp(-(fly ? 45 : 38) * dt)); if (!fly && this.w < .01) this.w = 0; /* the rear leg of a running jump takes a moment longer to swing back under her */ this.rear = fly ? this.w : (this.rear || 0) * Math.exp(-mix(38, L.swing, this.film || 0) * dt); if (this.rear < .01) this.rear = 0; const pitch = fly ? (clamp(s.vy / L.jump, -1, 1) * L.lean * this.run + film(SPOT.lean, this.u || 0) * (this.spot || 0)) * RAD : 0; this.pitch = (this.pitch || 0) + (pitch - (this.pitch || 0)) * (1 - Math.exp(-9 * dt)); if (!this.w || !fly) return;
     // How long until the ground arrives.
     const down = left => s.vy < 0 ? 1 - smooth(left / L.land.time) : 0, o = b.living.solid, f = o ? o.floor(root.position.x + Math.sin(root.rotation.y + s.move) * s.speed * .12, root.position.y, root.position.z + Math.cos(root.rotation.y + s.move) * s.speed * .12, .3, 12) : 0, high = f === null ? 9 : Math.max(0, root.position.y - f), g = L.gravity, left = (s.vy + Math.sqrt(s.vy * s.vy + 2 * g * high)) / g; this.left = left;
     // Where she is in the film: by speed on the way up, by the time left on the way down, so gravity sets the pace and a longer fall waits at the top.
@@ -43,14 +44,17 @@ export class Leap {
       const spin = Q().setFromAxisAngle(V(1, 0, 0), heel * RAD), T = this.foot[k]; T.ball.copy(F.off).applyQuaternion(spin); T.p.set(side * L.land.width + Math.sin(turn) * z, F.ball.y + y, F.ball.z * .5 + Math.cos(turn) * z).sub(T.ball); T.q.copy(spin).multiply(F.q);
     }
   }
+  weight(k) { return k === this.lead ? this.w : Math.max(this.w, this.rear || 0); }
+  /** Which way a knee points: the leg code's own way, or the film's. */
+  aim(k, pole, R) { const v = this.knee?.[k], l = v ? Math.min(1, v.length()) * this.weight(k) : 0; return l > .01 ? pole.lerp(v.clone().normalize().applyQuaternion(R), l).normalize() : pole; }
   /** Puts one leg where it belongs in the air. p, q, ball are the clip's boot in world space and are changed in place. */
   pose(k, p, q, ball) {
-    if (!this.w) return; const b = this.b, r = b.root, T = this.foot[k], R = r.getWorldQuaternion(Q()), P = T.p.clone(), t = T.q.clone(), B = T.ball.clone();
+    const W = this.weight(k); this.knee ||= { left: V(), right: V() }; this.knee[k].set(0, 0, 0); if (!W) return; const b = this.b, r = b.root, T = this.foot[k], R = r.getWorldQuaternion(Q()), P = T.p.clone(), t = T.q.clone(), B = T.ball.clone();
     for (const [set, share] of [[SPOT, this.spot || 0], [FILM, this.film]]) if (share > .01) { // the legs of the film, hung from her hips
       const lead = k === this.lead, spot = set === SPOT, row = set[lead ? 'lead' : 'push'], [th, sh, ft] = row.map(a => film(a, this.u) * RAD), n = b.n, H = n[k + 'UpperLeg'].getWorldPosition(V()).sub(r.position).applyQuaternion(R.clone().invert()), l1 = n[k + 'LowerLeg'].position.length(), l2 = n[k + 'Foot'].position.length(), F = b.flat[k];
       const A = V(H.x * .9, H.y - l1 * Math.cos(th) - l2 * Math.cos(sh), H.z + l1 * Math.sin(th) + l2 * Math.sin(sh)), flat = lead || spot ? this.down : 0, pitch = mix(-ft, 0, flat); if (flat) A.y = mix(A.y, F.ball.y - F.off.y, flat); /* the landing boot finds the ground, flat as in the film */
-      const spin = Q().setFromAxisAngle(V(1, 0, 0), pitch), w = share * (lead && !spot ? 1 : 1 - this.off); P.lerp(A, w); t.slerp(spin.clone().multiply(F.q), w); B.lerp(F.off.clone().applyQuaternion(spin), w);
+      const spin = Q().setFromAxisAngle(V(1, 0, 0), pitch), w = share * (lead && !spot ? 1 : 1 - this.off); P.lerp(A, w); t.slerp(spin.clone().multiply(F.q), w); B.lerp(F.off.clone().applyQuaternion(spin), w); this.knee[k].lerp(V(0, -Math.cos(th), Math.sin(th)), w); /* the knee hangs where the film has the thigh, also when the boot is up behind her */
     }
-    p.lerp(P.applyQuaternion(R).add(r.position), this.w); q.slerp(R.clone().multiply(t), this.w); ball.lerp(B.applyQuaternion(R), this.w);
+    p.lerp(P.applyQuaternion(R).add(r.position), W); q.slerp(R.clone().multiply(t), W); ball.lerp(B.applyQuaternion(R), W);
   }
 }
