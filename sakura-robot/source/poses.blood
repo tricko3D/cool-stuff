@@ -20,7 +20,7 @@ pub fn stance(name: str) -> Vec<f32> {
         put_row(mut s, S_EARS, [0.0, -8.0, 0.0, 0.0, -8.0, 0.0, -14.0, 0.0, 0.0, 0.0, 0.0, 6.0])
         put_row(mut s, S_FEET, [0.16, 0.13, 0.0, 4.0, 0.0, 0.0, -0.17, -0.20, 0.0, -42.0, 0.0, 0.0])
         put_row(mut s, S_GUN, [-0.118, 1.300, 0.325, 0.02, 0.0, 1.0, 0.0, 1.0, 0.0])
-        elbow_to(mut s, 1, [-0.6, -0.8, 0.0]); elbow_to(mut s, 0, [0.55, -0.85, 0.0])
+        elbow_to(mut s, 1, [-0.6, -0.8, 0.0]); elbow_to(mut s, 0, [0.7, -0.8, 0.0])
         return s
     }
     if name == "hug" {
@@ -41,7 +41,7 @@ pub fn stance(name: str) -> Vec<f32> {
     }
     // Carry: the gun lies flat along her chest, stock in front of her right shoulder, muzzle down past her left thigh.
     put_row(mut s, S_SHIFT, [0.01, -0.014, 0.0, -4.0, 0.0, 2.0, 2.0, 1.0, -2.0, 2.0, 2.0, -2.0, 3.0, 2.0, 2.0, 6.0, 3.0, 4.0])
-    put_row(mut s, S_GUN, [-0.078, 1.135, 0.203, 0.48, -0.86, 0.11, 0.83, 0.46, 0.20])
+    put_row(mut s, S_GUN, [-0.0396, 1.1829, 0.2053, 0.6151, -0.7352, 0.2848, 0.7017, 0.6752, 0.2275])
     elbow_to(mut s, 1, READY_ELBOW)
     s
 }

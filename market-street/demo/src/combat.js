@@ -26,7 +26,7 @@ export class Combat {
     this.wait -= dt; this.recoil *= Math.exp(-16 * dt); this.bloom *= Math.exp(-5 * dt); if (k.reload) this.startReload();
     if (this.reload >= 0) { const T = body.reloadTimes; this.reload += dt / (T?.d || RELOAD); const at = ['magazineReleasePressed', 'magazineSeated', 'boltClosed'], t = T?.at || [.14, .56, .8]; if (this.stage < 3 && this.reload > t[this.stage]) this.sound.play(at[this.stage++]); if (this.reload >= 1) { this.ammo = MAG; this.reload = -1; } }
     if (k.fire) player.hold = 1.1;
-    if (k.fire && !player.dash && this.wait <= 0 && this.reload < 0 && player.aim > .6) { if (this.ammo > 0) this.fire(player, camera, body, targets); else { this.sound.play('dryFire'); this.startReload(); } }
+    if (k.fire && !player.dash && this.wait <= 0 && this.reload < 0 && (body.ready ?? player.aim > .6)) { if (this.ammo > 0) this.fire(player, camera, body, targets); else { this.sound.play('dryFire'); this.startReload(); } }
     this.flash.visible = (this.ft = (this.ft || 0) - dt) > 0; this.glow.intensity *= Math.exp(-40 * dt); for (const t of this.tr) if (t.m.visible) { t.l -= dt; t.go += dt * 190; if (t.go > t.len) t.m.visible = false; else t.m.position.copy(t.o).addScaledVector(t.d, t.go); }
     for (const b of [this.petals, this.smoke, this.spark]) b.update(dt, camera); this.cam = camera.position; this.shells(dt);
   }
