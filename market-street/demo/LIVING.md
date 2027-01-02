@@ -14,7 +14,7 @@ Her clips (walk, run, idle, aim) give the style. `src/living.js` adds what depen
 | Slopes | Three extra rays at landing give the tilt along and across the boot. | `foot.slope` |
 | Stairs | The landing spot moves up to 16 cm until neither heel nor toes would cut into a stair. | `foot.seek`, `foot.rise` |
 | Hips | Follow the lower boot. At a run, only the boot that carries her counts. | `foot.low`, `foot.follow` |
-| Ducking | Every surface in a 34 cm wide corridor ahead is cut into slices, and the lowest point above the ground counts. Below 1.28 m it is a wall. Ears fold first, then the helmet comes down by what is missing. | `duck` |
+| Ducking | Every surface in a 34 cm wide corridor ahead is cut into slices, and the lowest point above the ground counts. Below `pass` (1.37 m) it is a wall, for her back and for her body alike. Ears fold first, then the helmet comes down by what is missing. | `duck` |
 | Side lean | If only one side of the corridor is blocked, she leans the other way. | `wall.side` |
 | Walls | Shoulders tip and turn away. Both hands stay on the gun. | `wall` |
 | Looking | The head follows `living.interest` (a world position or null), or leads into a turn. | `look` |

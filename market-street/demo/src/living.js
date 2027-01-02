@@ -12,7 +12,7 @@ export const LIVING = {
   step: { side: .010, along: .030, toes: 3, hips: 1.8, chest: 2.2, bob: .006, pace: .03 }, // how far one step may differ from the next
   rest: { pace: .16, shift: .010, turn: 1.6, glance: 7, flick: [3, 9] },   // standing: breathing pace, weight shift, looks around, seconds between ear flicks
   foot: { reach: .38, rise: 16, fall: 9, heel: 34, twist: 36, slope: 28, follow: 13, low: .34, seek: [0, .04, -.04, .08, -.08, .12, -.12, .16, -.16] }, // how far up or down a boot finds the ground, blend speeds while it swings, heel lift before it lets go, turn on the spot, steepest tilt, hips: speed and most, and how much longer or shorter a step may get to fit a stair
-  duck: { ahead: .60, far: 3.2, margin: .035, most: .30, bend: 40, knees: .30, speed: 8.5, wide: .17, ears: .15 }, // seconds and metres she looks ahead, air above her helmet, deepest duck, most bend of her back, share taken by the knees, blend speed, half width of the path her head needs, ear height
+  duck: { ahead: .60, far: 3.2, margin: .035, most: .30, pass: 1.37, bend: 40, knees: .30, speed: 8.5, wide: .17, ears: .15 }, // seconds and metres she looks ahead, air above her helmet, deepest duck, lowest thing she walks under (lower is a wall; player.js lets her body through at the same height), most bend of her back, share taken by the knees, blend speed, half width of the path her head needs, ear height
   wall: { near: .42, roll: 7, turn: 12, side: 11, speed: 7 },        // a wall closer than this tips her shoulders away, by at most so much
   gun: { off: .13 },                                                // the barrel keeps this far from the middle of a thigh
   look: { yaw: 52, pitch: 22, speed: 6.5, turn: .22 },               // how far and fast her head follows something, and how much it leads into a turn
@@ -125,7 +125,7 @@ export class Living {
     const top = 1.66 + D.ears + .05;
     o.gather(p, go, [-D.wide, D.wide], [lo + 1.1, hi + top], [z0, far], q => { let a = 9, b = -9; for (const c of q) { a = Math.min(a, c.z); b = Math.max(b, c.z); } for (let i = Math.max(0, Math.floor((a - z0) / dz)), e = Math.min(n - 1, Math.floor((b - z0) / dz)); i <= e; i++) { const s = cut(cut(q, 'z', z0 + i * dz, 1), 'z', z0 + (i + 1) * dz, -1); for (const [k, x0, x1] of [[0, .05, 9], [1, -.05, .05], [2, -9, -.05]]) { const t = cut(cut(s, 'x', x0, 1), 'x', x1, -1); for (const c of t) low[i][k] = Math.min(low[i][k], c.y - g[i]); } } });
     let need = 0, side = 0, ears = 0;
-    for (let i = 0; i < n; i++) { const m = low[i], all = Math.min(...m); if (all < 1.28) break; /* that is a wall, not a roof */ const d = Math.max(0, z0 + i * dz), soon = 1 - smooth(d, .30 + v * .12, .45 + v * D.ahead), by = c => clamp(this.tall + D.margin - c, 0, D.most);
+    for (let i = 0; i < n; i++) { const m = low[i], all = Math.min(...m); if (all < D.pass) break; /* that is a wall, not a roof */ const d = Math.max(0, z0 + i * dz), soon = 1 - smooth(d, .30 + v * .12, .45 + v * D.ahead), by = c => clamp(this.tall + D.margin - c, 0, D.most);
       ears = Math.max(ears, clamp((this.tall + D.ears - all) / .12, 0, 1) * soon); const mid = by(m[1]), l = by(m[0]), r = by(m[2]); if (!mid && !!l !== !!r) { side = Math.abs(side) > soon ? side : (l ? -1 : 1) * soon; need = Math.max(need, .25 * Math.max(l, r) * soon); } else need = Math.max(need, Math.max(mid, l, r) * soon); }
     this.need = need; this.lean = side; this.earsDown = ears;
   }
