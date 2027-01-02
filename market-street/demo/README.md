@@ -49,11 +49,12 @@ npm run dev:cats      # http://127.0.0.1:5181
 npm run build:cats    # the finished site, in dist-cat-rescue/
 ```
 
-Five levels, one cat each. Pop the drone that carries the cat, catch the cat before its time runs out, and lead it home to the cat café. A hit scares the cat away from you. Each drone is 1 point, each rescue 5, and each level finished with its cat home 5 more, all multiplied by the level. PiX-6 will not shoot a cat.
+Five levels, one cat each. Pop the drone that carries the cat, catch the cat before its time runs out, and lead it home to the cat café. A hit scares the cat away from you. Each drone is 1 point, each rescue 5, and each level finished with its cat home 5 more, all multiplied by the level. PiX-6 will not shoot a cat. Bullets are limited: drones drop them, and they stay on the street for a while. Only a cat that gets home gives back some health.
 
 | | |
 |---|---|
 | `cat-rescue/src/rescue.js` | levels, points, health, and what the cat is doing; the numbers to tune are at the top |
 | `cat-rescue/src/cats.js`, `drones.js`, `cafe.js` | the cats, the bunny, bee and bear drones, the café |
+| `cat-rescue/src/bullets.js`, `panel.js` | the bullets on the street and in her pockets; the cat-eared light panel on the right (500 dots for 100 health) |
 | `cat-rescue/src/nav.js` | where cats and drones can go on the street |
 | `cat-rescue/checks` | automatic players (`bot.cjs`), single rules (`rules.cjs`), pictures (`views.cjs`), the built page with real input (`live.cjs`) |
