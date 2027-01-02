@@ -12,7 +12,7 @@ npm run build    # the finished site, in dist/
 
 Serve `dist/` from any web server. It doesn't open from a file path.
 
-Controls: WASD run, mouse look, left click fire, right click aim, Space jump, C duck, E dodge, Shift walk, T graceful or brisk walk, R reload, V sights, Q swap shoulder, 1 to 5 cute moves, L look, O raised detail, M sound, P frame rate. Phones get touch controls and a lighter street.
+Controls: WASD run (S jogs backwards; aiming, firing or walking she keeps facing ahead and strafes), mouse look, left click fire, right click aim, Space jump, C duck, E dodge, Shift walk, T graceful or brisk walk, R reload, V sights, Q swap shoulder, 1 to 5 cute moves, L look, O raised detail, M sound, P frame rate. Phones get touch controls and a lighter street.
 
 ## What is where
 

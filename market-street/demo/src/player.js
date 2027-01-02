@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const H = 1.67, R = .26, STEP = .4; const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)); const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+/** Quickest she steps sideways and backwards, m/s. */ export const PACE = { side: 2, back: 2.6 }; const H = 1.67, R = .26, STEP = .4; const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)); const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export class Player {
   constructor(solid) { this.solid = solid; this.stoop = 0; /* how much of her height she can duck away by herself: a low branch must not stop her */ this.pos = new THREE.Vector3(1.2, .2, 2); this.vel = new THREE.Vector3(); this.yaw = 0; this.face = Math.PI; this.pitch = -.08; this.ground = true; this.safe = this.pos.clone(); this.shown = this.pos.y; this.crouch = 0; this.aim = 0; this.hold = 0; this.air = 0; this.kick = 0; this.step = 0; this.shake = 0; this.speed = 0; this.landed = 0; this.twist = 0; }
   /** True above open air, so she cannot leap off the rooftop. */
@@ -7,7 +7,7 @@ export class Player {
   update(dt, k) {
     const aiming = k.aim || this.hold > 0; this.hold -= dt; this.aim = damp(this.aim, aiming ? 1 : 0, 14, dt); this.zoom = damp(this.zoom || 0, k.aim ? 1 : 0, 12, dt); this.crouch = damp(this.crouch, k.crouch ? 1 : 0, 12, dt);
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), len = Math.min(1, Math.hypot(k.x, k.y)); const a = Math.atan2(k.x, k.y); // camera looks along -sin,-cos
-    const max = k.crouch ? 1.3 : k.aim ? 1.7 : k.walk ? this.stroll || 1.45 : 5; const sp = len * max * (aiming && !k.aim ? .75 : 1);
+    const max = k.crouch ? 1.3 : k.aim ? 1.7 : k.walk ? this.stroll || 1.45 : 5; this.square = !k.crouch && this.sideways && (len ? this.aim > .5 || k.walk || k.y < -.3 * len : this.square && this.speed > .2); /* she faces where the camera looks and steps in any direction: aiming, firing, walking, and always when backing up */ const c = Math.cos(a), fit = this.square ? c * c * (c > 0 ? 3.75 : PACE.back) + (1 - c * c) * PACE.side : 9, sp = len * Math.min(fit, max * (aiming && !k.aim ? .75 : 1));
     const wx = len ? (-sy * Math.cos(a) + cy * Math.sin(a)) * sp : 0, wz = len ? (-cy * Math.cos(a) - sy * Math.sin(a)) * sp : 0, grip = this.ground ? (len ? 11 : 14) : 2.5;
     this.vel.x = damp(this.vel.x, wx, grip, dt); this.vel.z = damp(this.vel.z, wz, grip, dt); this.coyote = this.ground ? .1 : (this.coyote || 0) - dt; this.want = k.jump ? .12 : (this.want || 0) - dt; this.jumped = false;
     if (this.want > 0 && this.coyote > 0) { this.vel.y = 5.3; this.ground = false; this.want = this.coyote = 0; this.jumped = true; }
@@ -25,7 +25,7 @@ export class Player {
     this.yawRate = wrap(this.yaw - (this.ly ?? this.yaw)) / dt; this.pitchRate = (this.pitch - (this.lp ?? this.pitch)) / dt; this.ly = this.yaw; this.lp = this.pitch;
     this.speed = Math.hypot(this.vel.x, this.vel.z); const go = this.speed > .2 ? Math.atan2(this.vel.x, this.vel.z) : this.face, look = this.yaw + Math.PI;
     // Armed: legs keep the travel direction when it is within reach of her waist, else she backs up.
-    let want = go; this.back = false; this.local = false; if (this.emote) want = look + Math.PI * .86; else if (this.dash) want = go; else if (this.aim > .5 && this.sideways && this.speed < 2.4) { want = look; this.local = true; } else if (this.aim > .5) { if (this.speed < .2) want = look; else if (Math.abs(wrap(go - look)) > 1.75) { want = go + Math.PI; this.back = true; } want = look + THREE.MathUtils.clamp(wrap(want - look), -1.1, 1.1); }
+    let want = go; this.back = false; this.local = false; if (this.emote) want = look + Math.PI * .86; else if (this.dash) want = go; else if (this.square || this.aim > .5 && this.sideways && this.speed < 2.4) { want = look; this.local = true; } else if (this.aim > .5) { if (this.speed < .2) want = look; else if (Math.abs(wrap(go - look)) > 1.75) { want = go + Math.PI; this.back = true; } want = look + THREE.MathUtils.clamp(wrap(want - look), -1.1, 1.1); }
     this.face = wrap(this.face + wrap(want - this.face) * (1 - Math.exp(-13 * dt))); this.twist = wrap(look - this.face) * this.aim; this.move = this.speed > .1 ? wrap(go - this.face) : 0;
   }
 }

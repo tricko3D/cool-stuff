@@ -1,7 +1,7 @@
 import { data } from './data.js';
 // The real robot: her game file with its clips, plus poses made on the fly (aim, reload, duck, jump) wherever a clip for them does not exist yet.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'; import { lit } from './materials.js'; import { Living, LIVING } from './living.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'; import { lit } from './materials.js'; import { Living, LIVING } from './living.js'; import { DIRS, directions } from './gait.js';
 // Swap a move by pointing its name at another clip in the file, for example { walk: 'walk_video' }.
 export const CLIPS = {};
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), I = Q(), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -15,17 +15,18 @@ export const HOLDS = {
 };
 /** Where her boots step to shoot standing: metres left and forward of where they idle, and toes turned in degrees. The left boot goes first. */
 export const STEP = { left: [.140, .110, -20], right: [-.016, -.035, -12] };
-const N = 64, MOVE = ['walk', 'walk_video', 'run', 'walk_back', 'strafe_left', 'strafe_right', 'crouch_walk'];
+const N = 64, MOVE = ['walk', 'walk_video', 'run', 'walk_back', 'strafe_left', 'strafe_right', 'crouch_walk', ...DIRS.flat().slice(2)].filter((k, i, l) => l.indexOf(k) === i);
 export async function loadSakura(url, progress) { const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync((await data(url, 8.9e6, progress)).buffer, ''); return new Sakura(g); }
 export class Sakura {
   constructor(g) {
     this.root = new THREE.Group(); this.root.add(g.scene); this.mixer = new THREE.AnimationMixer(g.scene); this.n = {};
     g.scene.traverse(o => { this.n[o.name] = o; if (!o.isMesh) return; const m = o.material; o.receiveShadow = true; o.castShadow = !m.transparent; o.frustumCulled = false; if (!m.userData.lit) { m.userData.lit = 1; if (m.name === 'eyes') { m.emissiveIntensity *= 1.6; this.eyes = m; } lit(m, { hero: 1, film: /jacket/.test(m.name), glass: /visor/.test(m.name), print: /mark|eyes/.test(m.name) }); } });
     for (const k of ['muzzle', 'eject', 'magazine']) this[k] = this.n[k]; this.gun = this.n.MPX; this.magRest = this.magazine.position.clone(); this.faces = Object.values(this.n).filter(o => o.isMesh && /^eyes/.test(o.name)); this.a = {}; const upper = new Set(); this.n.spine.traverse(o => upper.add(o.name));
-    const find = n => g.animations.find(c => c.name === (CLIPS[n] || n)); for (const name of new Set([...g.animations.map(c => c.name), ...Object.keys(CLIPS)])) { const c = find(name); if (!c) continue; const split = (up, tag) => { const a = this.mixer.clipAction(new THREE.AnimationClip(name + tag, c.duration, c.tracks.filter(t => upper.has(t.name.split('.')[0]) === up))); a.w = 0; a.play(); a.setEffectiveWeight(0); return a; }; this.a[name] = { lo: split(false, ':lo'), up: split(true, ':up'), d: c.duration, speed: c.userData?.speed || 0, extra: c.userData, loop: c.userData?.loop !== false, t: 0 }; }
+    const find = n => g.animations.find(c => c.name === (CLIPS[n] || n)); this.add = (name, c) => { const split = (up, tag) => { const a = this.mixer.clipAction(new THREE.AnimationClip(name + tag, c.duration, c.tracks.filter(t => upper.has(t.name.split('.')[0]) === up))); a.w = 0; a.play(); a.setEffectiveWeight(0); return a; }; for (const z of ['lo', 'up']) this.a[name]?.[z].stop(); this.a[name] = { lo: split(false, ':lo'), up: split(true, ':up'), d: c.duration, speed: c.userData?.speed || 0, extra: c.userData, loop: c.userData?.loop !== false, t: 0 }; };
+    for (const name of new Set([...g.animations.map(c => c.name), ...Object.keys(CLIPS)])) { const c = find(name); if (c) this.add(name, c); }
     this.phase = 0; this.w = 0; this.raise = new Spring(19, .80); this.move = new Spring(17, .86); this.ear = new Spring(12.5, .38); this.air = 0; this.duck = 0; this.time = 0;
     this.s = { yaw: new Spring(15, .62), pitch: new Spring(15, .62), roll: new Spring(12, .7), x: new Spring(13, .7), y: new Spring(15, .6), z: new Spring(13, .7), kick: new Spring(23, .66), rise: new Spring(24, .6), side: new Spring(24, .55), dip: new Spring(14, .6) };
-    this.foot = { left: { on: 0, p: V(), q: Q(), o: V() }, right: { on: 0, p: V(), q: Q(), o: V() } }; this.living = new Living(this); this.study(); this.kept = []; this.n.hips.traverse(b => { if (!b.isMesh) this.kept.push([b, b.position.clone(), b.quaternion.clone()]); });
+    this.foot = { left: { on: 0, p: V(), q: Q(), o: V() }, right: { on: 0, p: V(), q: Q(), o: V() } }; this.living = new Living(this); this.study(); directions(this); this.study(); this.kept = []; this.n.hips.traverse(b => { if (!b.isMesh) this.kept.push([b, b.position.clone(), b.quaternion.clone()]); });
   }
   /** Reads every moving clip once: when each boot is planted, and where the left heel lands, so clips blend in step. */
   study() {
@@ -58,7 +59,7 @@ export class Sakura {
   }
   update(dt, s) {
     const v = s.speed, n = this.n, W = {}, air = s.air > .08, root = this.root; this.air = damp(this.air, air ? 1 : 0, 13, dt); this.duck = damp(this.duck, this.has('crouch_idle') ? 0 : s.crouch, 20, dt);
-    if (air && this.has('fall')) W[s.vy > 0 && this.has('jump') ? 'jump' : 'fall'] = 1; else if (s.crouch > .5 && this.has('crouch_idle')) { const k = Math.min(1, v); W.crouch_idle = 1 - k; W[this.has('crouch_walk') ? 'crouch_walk' : 'walk'] = k; } else { this.landing = s.landed > 3 && this.has('land') ? .42 : (this.landing || 0) - dt; const walk = s.back && this.has('walk_back') ? 'walk_back' : 'walk', i = Math.max(0, 1 - v / .9), r = THREE.MathUtils.clamp((v - 1.8) / 2.2, 0, 1); W.idle = i; if (s.local) { const f = Math.cos(s.move), l = Math.sin(s.move); W[f > 0 ? 'walk' : 'walk_back'] = (1 - i) * f * f; W[l > 0 ? 'strafe_left' : 'strafe_right'] = (1 - i) * l * l; } else { W[walk] = (1 - i) * (1 - r); W.run = (1 - i) * r; } }
+    if (air && this.has('fall')) W[s.vy > 0 && this.has('jump') ? 'jump' : 'fall'] = 1; else if (s.crouch > .5 && this.has('crouch_idle')) { const k = Math.min(1, v); W.crouch_idle = 1 - k; W[this.has('crouch_walk') ? 'crouch_walk' : 'walk'] = k; } else { this.landing = s.landed > 3 && this.has('land') ? .42 : (this.landing || 0) - dt; const walk = s.back && this.has('walk_back') ? 'walk_back' : 'walk', i = Math.max(0, 1 - v / .9), r = THREE.MathUtils.clamp((v - 1.8) / 2.2, 0, 1); W.idle = i; if (s.local) { /* between the two nearest of eight directions, and between slow and quick */ const e = ((s.move / (Math.PI / 4)) % 8 + 8) % 8, d = Math.floor(e), m = e - d, ahead = Math.cos(s.move) > .9; for (const [q, w] of [[DIRS[d % 8], 1 - m], [DIRS[(d + 1) % 8], m]]) { const z = ahead ? r : THREE.MathUtils.smoothstep(v, 1.25, 1.9); W[q[0]] = (W[q[0]] || 0) + (1 - i) * w * (1 - z); W[q[1]] = (W[q[1]] || 0) + (1 - i) * w * z; } } else { W[walk] = (1 - i) * (1 - r); W.run = (1 - i) * r; } }
     if (this.landing > 0 && !air && s.crouch < .5) { const k = Math.min(1, this.landing / .25) * Math.max(0, 1 - v / 3); for (const q in W) W[q] *= 1 - k; W.land = k; } if (s.dodge && this.has('dodge')) { for (const k in W) W[k] = 0; W.dodge = 1; }
     const em = s.emote && this.a[s.emote.k] ? s.emote : null; if (em) { for (const k in W) W[k] = 0; W[em.k] = 1; }
     for (const m of this.faces) m.visible = m.name === 'eyes'; if (em) { let f = 'eyes'; for (const [t, k] of this.a[em.k].extra?.faces || []) if (em.t % this.a[em.k].d >= t) f = k; for (const m of this.faces) m.visible = m.name === f; }

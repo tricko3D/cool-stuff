@@ -19,6 +19,7 @@ Her clips (walk, run, idle, aim) give the style. `src/living.js` adds what depen
 | Walls | Shoulders tip and turn away. Both hands stay on the gun. | `wall` |
 | Looking | The head follows `living.interest` (a world position or null), or leads into a turn. | `look` |
 | Weight | Springs for start, stop, turn and landing. | `lean`, `drop` |
+| Directions | `src/gait.js` makes strafes, diagonals and backing up when the page loads, from her walk and run: the body comes from those clips (backwards in time when she backs up), the boots get new paths towards where she goes, set apart so that they never touch. | `STEPS` in `gait.js`, `PACE` in `player.js` |
 | Variation | Every step draws small differences; standing, they wander. | `step`, `rest` |
 
 In the air, in a dodge and in the cute moves the ground and ceiling parts fade out. `living.on = 0` turns everything off.
