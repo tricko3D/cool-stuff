@@ -1,0 +1,6 @@
+// A flat floor with one beam at a time: she either walks under it with air above her helmet, or stands upright in front of it. Never a squat on the spot.
+module.exports=async({p})=>{console.log(await p.evaluate(()=>{const g=game,P=g.player,T=g.THREE,L=g.body.living,n=g.body.n,out=[];g.start('roam');g.targets.update=()=>{};g.follow.update=()=>{};
+for(const pace of['walk','run'])for(const h of[1.2,1.3,1.36,1.38,1.42,1.5,1.6]){const G=new T.Group();for(const[s,y,z]of[[[40,.2,40],-.1,0],[[3,.14,.14],h+.07,0]]){const q=new T.BoxGeometry(...s);q.translate(0,y,z);const m=new T.Mesh(q);m.userData.cls='wood';G.add(m)}
+P.solid=L.solid=new g.solid.constructor(G);P.pos.set(0,0,-4);P.vel.set(0,0,0);P.ground=true;P.yaw=Math.PI;P.shown=0;g.keys.clear();g.keys.add('KeyW');if(pace==='walk')g.keys.add('ShiftLeft');let gap=9,stuck=0,duck=0;const a=new T.Vector3();
+for(let i=0;i<420&&P.pos.z<3;i++){const z=P.pos.z;g.tick(1/60);if(i<20)continue;n.head.updateWorldMatrix(true,false);n.head.localToWorld(a.set(0,.255,0));if(Math.abs(a.z)<.2)gap=Math.min(gap,h-a.y);if(P.pos.z-z<.002){stuck++;duck=Math.max(duck,stuck>60?L.duckBy:0)}}
+out.push(pace+' beam '+h+' '+(P.pos.z>=3?'through, air over helmet '+(gap*1000).toFixed(0)+' mm':'stopped at '+P.pos.z.toFixed(2)+', still ducking '+(duck*1000).toFixed(0)+' mm'))}return out.join('\n')}))}
